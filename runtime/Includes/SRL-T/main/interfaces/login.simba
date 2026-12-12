@@ -601,7 +601,8 @@ if Login.EnterField('Login:', 'my user name') and
 function TLogin.EnterGame(): Boolean;
 var
   current, timeout, failsafe: UInt64;
-  wb, btn: TBox;
+  wb, area: TBox;
+  tpa: TPointArray;
 begin
   current  := GetTickCount();
   timeout  := current + 15000;
@@ -616,16 +617,20 @@ begin
     begin
       if GameClient.IsLoggedIn(5000) then exit(True);
     end
-    // osrs-bot: the new "Play Now" text can be unreadable by OCR (white on the
-    // seasonal background / different font). Fall back to anchoring on the
-    // reliably-read yellow "Welcome" text and clicking the play button just below
-    // it (the button sits ~25-75px under the Welcome line, same horizontal span).
+    // osrs-bot: the new "Play Now" button text isn't read by OCR (its font has no
+    // template), so anchor on the reliably-read yellow "Welcome" line and find the
+    // button by COLOUR: its text is pure white ($FFFFFF) and sits just below
+    // Welcome, while "Welcome" and the player name are yellow - so the only white
+    // in that band is the play button. Resolution- and font-independent.
     else if Self.FindText('Welcome', wb) then
     begin
-      btn := [wb.X1, wb.Y2 + 25, wb.X2, wb.Y2 + 75];
-      Mouse.Move(btn);
-      Mouse.Click(MOUSE_LEFT);
-      if GameClient.IsLoggedIn(5000) then Exit(True);
+      area := [wb.X1 - 60, wb.Y2, wb.X2 + 60, wb.Y2 + wb.Height() * 6];
+      if SRL.FindColors(tpa, CTS0($FFFFFF), area) > 0 then
+      begin
+        Mouse.Move(tpa.Mean());
+        Mouse.Click(MOUSE_LEFT);
+        if GameClient.IsLoggedIn(5000) then Exit(True);
+      end;
     end;
 
     current := GetTickCount();
