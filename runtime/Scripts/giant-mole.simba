@@ -1486,6 +1486,18 @@ begin
   end;
 end;
 
+// Shared antiban like the other Elixer scripts: skills/zoom here, inherited wires
+// the biohash mouse, shared tasks, breaks/sleeps from the Antiban Manager tab and
+// the Elixer attention engine.
+procedure TAntiban.Setup(); override;
+begin
+  Self.Skills  := [ESkill.ATTACK, ESkill.STRENGTH, ESkill.DEFENCE, ESkill.HITPOINTS,
+                   ESkill.RANGE, ESkill.PRAYER, ESkill.TOTAL];
+  Self.MinZoom := 18;
+  Self.MaxZoom := 22;
+  inherited;
+end;
+
 function TAntiban.NextBreak(): PBreakTask;
 var
   I : Int32;
@@ -2135,7 +2147,6 @@ begin
   Objects.Setup(Map.Objects, @Map.Walker);
   Banks._FilterLocation([7700, 36958, 50], True);
 
-  Mouse.Speed := 28;
   Self.PotionConsumeTimer.Init(0);
   Self.FoodConsumeTimer.Init(0);
   Self.StaminaTimer.Init(10*ONE_SECOND);
@@ -2145,6 +2156,8 @@ begin
   Options.SetZoomLevel(20);
   Self.CrashDetection.Init;
 
+  Antiban.SetupBiometrics();
+  Antiban.Setup();
   Antiban.OnStartBreak := @Self.StartBreak;
   Antiban.OnFinishBreak := @Self.FinishBreak;
   Antiban.OnStartSleep := @Self.StartSleep;
@@ -2210,7 +2223,11 @@ begin
 
 
   Self.ScreenWalk := True;
-  Self.MaxRuntime := Config.MaxRuntime * ONE_MINUTE;
+  // Config.MaxRuntime is the shared "Max time" (minutes); 0 = no limit.
+  if Config.MaxRuntime > 0 then
+    Self.MaxRuntime := Config.MaxRuntime * ONE_MINUTE
+  else
+    Self.MaxRuntime := High(Int32);
   Self.MaxKillcount := Config.MaxKillCount;
   AddOnTerminate(@Self.OnTerminate);
 
@@ -2572,22 +2589,6 @@ function TTabSheet.BuildEdit(Name : String; TL, WH : array[0..1] of Int32; Text 
   Result.SetText(Text);
 end;
 
-function TTabSheet.BuildImage(Name : String; TL: array[0..1] of Int32; ImagePath : String): TImage;
-var
-  Image: TPicture;
-begin
-  Image.Init();
-  Image.LoadFromFile(ImagePath);
-
-  Result.Init(Self.getParent);
-  Result.setParent(Self.getParent);
-  Result.SetName(Name);
-  Result.setTop(TControl.AdjustToDPI(TL[0]));
-  Result.setLeft(TControl.AdjustToDPI(TL[1]));
-  Result.SetPicture(Image);
-  Result.setAutoSize(True);
-end;
-
 procedure TMoleSettingsTab.OnAttackSpeedButtonClick(Sender : TObject);
 var
   AttackSpeed : Int32;
@@ -2619,35 +2620,13 @@ begin
   TLabel(Self.GetChild('attack_range')).setCaption(ToStr(AttackRange));
 end;
 
-procedure TMoleSettingsTab.StartScript(Sender : TObject);
+procedure TMoleForm.StartScript(sender: TObject); override;
 var
-  PC : TPageControl;
-  Form : TForm;
-  AM : TTabSheet;
   MS : TTabSheet;
 begin
-  Sender;
-  PC := Self.getParent;
-  Form := PC.getParent;
-  AM := PC.GetChild('account_manager');
-  MS := PC.GetChild('mole_settings');
-
-  case TButton(AM.GetChild('break')).getCaption of
-    'Random' : Antiban.SetupBreaks;
-    'Custom' : Antiban.AddBreak(
-      StrToInt(TEdit(AM.GetChild('break_after')).getText) * ONE_MINUTE,
-      StrToInt(TEdit(AM.GetChild('break_for')).getText) * ONE_MINUTE,
-      0.4, 0.7
-    );
-  end;
-
-  if TButton(AM.GetChild('sleep')).getCaption = 'On' then begin
-    Antiban.AddSleep(
-      TEdit(AM.GetChild('sleep_at')).getText,
-      StrToInt(TEdit(Am.GetChild('sleep_for')).getText) * ONE_HOUR,
-      0.2, 0.9
-    );
-  end;
+  // Breaks/sleeps come from the shared Antiban Manager tab, the runtime limit
+  // from the WaspLib Settings tab ("Max time", minutes, 0 = no limit).
+  MS := Self.PageControl.GetChild('mole_settings');
 
   MoleForm.MoleConfig := [
     Login.GetPlayer.User,
@@ -2658,12 +2637,11 @@ begin
     StrToInt(TLabel(MS.GetChild('attack_speed')).getCaption),
     StrToInt(TLabel(MS.GetChild('attack_range')).getCaption),
     TEdit(MS.GetChild('food')).getText,
-    StrToInt(TEdit(MS.GetChild('max_runtime')).getText) * ONE_MINUTE,
+    WLSettings.MaxTime(),
     StrToInt(TEdit(MS.GetChild('max_kill_count')).getText)
   ];
 
-  Form.SetOnClose(nil);
-  Form.Close();
+  inherited;
 end;
 
 procedure TMoleForm.OpenWiki(Sender: TObject); begin
@@ -2671,67 +2649,12 @@ procedure TMoleForm.OpenWiki(Sender: TObject); begin
   OpenWebPage('https://oldschool.runescape.wiki/')
 end;
 
-procedure TMoleSettingsTab.OnOpenSettingsTab(Sender: TObject);
-var
-  Parent : TPageControl := Self.getParent;
-begin
-  Sender;
-  TImage(Parent.GetChild('mole')).setVisible(True);
-  TImage(Parent.GetChild('bowfa_attr')).setVisible(True);
-  TImage(Parent.GetChild('attr_arrows')).setVisible(True);
-end;
-
-procedure TMoleSettingsTab.OnHideSettingsTab(Sender: TObject);
-var
-  Parent : TPageControl := Self.getParent;
-begin
-  Sender;
-  TImage(Parent.GetChild('mole')).setVisible(False);
-  TImage(Parent.GetChild('bowfa_attr')).setVisible(False);
-  TImage(Parent.GetChild('attr_arrows')).setVisible(False);
-end;
-
-procedure TMoleSettingsTab.DownloadResources();
-var
-  Version : String := {$MACRO SCRIPT_REVISION};
-begin
-  if (not DirectoryExists(AppPath+'\Resources\')) then
-    CreateDirectory(AppPath+'\Resources');
-
-  if not DirectoryExists(AppPath + '\Resources\xj\') then
-    CreateDirectory(AppPath + '\Resources\xj');
-
-  if (not FileExists(AppPath+'Resources\xj\bowfa_attributes'+ Version + '.png')) then
-    DownloadToFile('https://raw.githubusercontent.com/TwistedSlayerHelm/Images/refs/heads/main/gui/bowfa_attributes1.png', AppPath + 'Resources\xj\bowfa_attributes'+ Version + '.png');
-
-  if (not FileExists(AppPath+'Resources\xj\attribute_arrows '+ Version + '.png')) then
-    DownloadToFile('https://raw.githubusercontent.com/TwistedSlayerHelm/Images/refs/heads/main/gui/attribute_arrows1.png', AppPath + 'Resources\xj\attribute_arrows'+ Version + '.png');
-
-  if (not FileExists(AppPath+'Resources\xj\mole'+ Version + '.png')) then
-    DownloadToFile('https://raw.githubusercontent.com/TwistedSlayerHelm/Images/refs/heads/main/gui/mole1.png', AppPath + 'Resources\xj\mole'+ Version + '.png');
-end;
-
 procedure TMoleSettingsTab.BuildSettings();
 var
   I : Int32;
-  Version : String := {$MACRO SCRIPT_REVISION};
-  Parent : TPageControl := Self.getParent;
 begin
-  Self.DownloadResources;
-
   Self.SetCaption('Settings');
   Self.SetName('mole_settings');
-
-  Self.setOnShow(@Self.OnOpenSettingsTab);
-  Self.SetOnHide(@Self.OnHideSettingsTab);
-
-  Self.BuildImage('mole', [215,520], 'Resources\xj\mole'+ Version + '.png');
-  Self.BuildImage('bowfa_attr', [215,25], 'Resources\xj\bowfa_attributes'+ Version + '.png');
-  Self.BuildImage('attr_arrows', [0,0], 'Resources\xj\attribute_arrows'+ Version + '.png');
-
-  TImage(Parent.getChild('mole')).setVisible(False);
-  TImage(Parent.getChild('bowfa_attr')).setVisible(False);
-  TImage(Parent.getChild('attr_arrows')).setVisible(False);
 
   Self.BuildLabel('wiki_label', [345, 255], 'https://oldschool.runescape.wiki/ (CLICK ME)', 9);
   TLabel(Self.GetChild('wiki_label')).setOnClick(@TMoleForm.OpenWiki);
@@ -2813,87 +2736,8 @@ begin
   Self.BuildLabel('food_label', [7, 460], 'Food (blank if none)', 12);
   Self.BuildEdit('food', [25,460], [170,25], '');
 
-  Self.BuildLabel('max_runtime_label', [70, 460], 'Max Runtime (minutes)', 12);
-  Self.BuildEdit('max_runtime', [88,460], [170,25], '500');
-
-  Self.BuildLabel('max_kill_count_label', [133, 460], 'Max Kill Count', 12);
-  Self.BuildEdit('max_kill_count', [151,460], [170,25], '500');
-
-  Self.BuildButton('start_script', [100,100], [50,50], 'Start');
-  TButton(Self.GetChild('start_script')).setAlign(alBottom);
-  TButton(Self.GetChild('start_script')).setOnClick(@Self.StartScript);
-end;
-
-procedure TMoleForm.OnBreakButtonClick(Sender : TObject);
-var
-  Button : TButton := Sender;
-  Parent : TTabSheet := Button.getParent;
-begin
-  case Button.getCaption of
-    'Custom': Button.setCaption('Off');
-    'Off': Button.setCaption('Random');
-    'Random': Button.setCaption('Custom');
-  end;
-
-  TLabel(Parent.GetChild('break_after_label')).setVisible(Button.getCaption = 'Custom');
-  TLabel(Parent.GetChild('break_after')).setVisible(Button.getCaption = 'Custom');
-  TLabel(Parent.GetChild('break_for_label')).setVisible(Button.getCaption = 'Custom');
-  TLabel(Parent.GetChild('break_for')).setVisible(Button.getCaption = 'Custom');
-end;
-
-procedure TMoleForm.OnSleepButtonClick(Sender : TObject);
-var
-  Button : TButton := Sender;
-  Parent : TTabSheet := Button.getParent;
-begin
-  case Button.getCaption of
-    'Off': Button.setCaption('On');
-    'On': Button.setCaption('Off');
-  end;
-
-  TLabel(Parent.GetChild('sleep_at_label')).setVisible(Button.getCaption = 'On');
-  TLabel(Parent.GetChild('sleep_at')).setVisible(Button.getCaption = 'On');
-  TLabel(Parent.GetChild('sleep_for_label')).setVisible(Button.getCaption = 'On');
-  TLabel(Parent.GetChild('sleep_for')).setVisible(Button.getCaption = 'On');
-end;
-
-procedure TMoleForm.OpenSettingsTab(Sender : TObject); begin
-  Sender;
-  Self.PageControl.setActivePage(Self.SettingsTab);
-end;
-
-function TMoleForm.CreateAccountManager(): TTabSheet; override;
-var
-  AMPanel : TTabSheet;
-begin
-  Result := inherited;
-
-  AMPanel := Result.GetChild('am_panel'); 
-
-  Result.BuildButton('open_settings', [100,100], [50,50], 'Settings');
-  TButton(Result.GetChild('open_settings')).setAlign(alBottom);
-  TButton(Result.GetChild('open_settings')).setOnClick(@OpenSettingsTab);
-
-  Result.BuildLabel('break_label', [200,35], 'Breaks', 12);
-  Result.BuildButton('break', [225,35], [120,25], 'Custom');
-  TButton(Result.GetChild('break')).setOnClick(@Self.OnBreakButtonClick);
-
-  Result.BuildLabel('break_after_label', [260,35], 'Break after (minutes):', 9);
-  Result.BuildEdit('break_after', [275,35], [150,25], ToStr(Random(20, 100)));
-
-  Result.BuildLabel('break_for_label', [305,35], 'Break for (minutes):', 9);
-  Result.BuildEdit('break_for', [320,35], [150,25], ToStr(Random(10, 30)));
-
-  Result.BuildLabel('sleep_setting', [200,250], 'Sleep', 12);
-  Result.BuildButton('sleep', [225,250], [120,25], 'On');
-  TButton(Result.GetChild('sleep')).setOnClick(@Self.OnSleepButtonClick);
-
-  Result.BuildLabel('sleep_at_label', [260,250], 'Sleep at (24HR HH:MM:SS):', 9);
-  Result.BuildEdit('sleep_at', [275,250], [150,25], ToStr(Random(10, 23)) + ':' + ToStr(Random(10,59)) + ':00');
-
-  Result.BuildLabel('sleep_for_label', [305,250], 'Sleep for (hours):', 9);
-  Result.BuildEdit('sleep_for', [320,250], [150,25], ToStr(Random(1, 24)));
-
+  Self.BuildLabel('max_kill_count_label', [70, 460], 'Max Kill Count', 12);
+  Self.BuildEdit('max_kill_count', [88,460], [170,25], '500');
 end;
 
 procedure TMoleForm.Setup(caption: String = 'Script Form'; size: TPoint = [750, 500]; allowResize: Boolean = False); override;
@@ -2901,6 +2745,7 @@ begin
   caption := 'Giant Mole Fighter'; size := [750,600];
   inherited;
 
+  Self.Start.SetOnClick(@Self.StartScript);
 
   Self.CreateAccountManager;
 
@@ -2908,7 +2753,8 @@ begin
   Self.AddTab(Self.SettingsTab);
   Self.SettingsTab.BuildSettings;
 
-  Self.Start.setVisible(False);
+  Self.CreateAntibanManager();
+  Self.CreateWaspLibSettings();
 end;
 
 begin
