@@ -163,8 +163,6 @@ type
     HighLvlAlt,
     DoFarmRuns,
     DoBHRuns,
-    TakeBreaks,
-    TakeSleeps,
     capeisred,
     capeisblue,
     FinishGame,
@@ -187,20 +185,13 @@ type
     frunEnabled,        // farm run
     brunEnabled,        // bh run
     bhusebestlogEnabled,// best log BH
-    bhcraftclockworksEnabled,  // clockworks BH
-    tbreakenabled,             // take breaks
-    tsleepenabled: Boolean;    // Take sleeps
-    maxrunforint,       // max run for
+    bhcraftclockworksEnabled: Boolean;  // clockworks BH
     gamecountint,       // how many games to play
     bhlogint,           // blog type BH
     bhrunint,           // run interval BH
-    breakintervalint,   // break interval
-    breaklengthint,     // break length
-    sleeplengthint,     // sleep length
     loginindexint: int32;      // login index
     bhseed,                    // string BH
-    rsnstr,                    // rsn string
-    sleepintervalstr: string;  // sleep interval string
+    rsnstr: string;            // rsn string
   end;
 
 var
@@ -220,7 +211,7 @@ end;
 
 procedure TIniConfig.Init();
 var
-  frun, brun, tbreak, tsleep, highnpc, highalt,
+  frun, brun, highnpc, highalt,
   bhbestlog, bhclockworks: string;
 begin
    frun := ReadINI('Soul Wars General', 'Farm runs', AppPath+'Configs/StudentsSettings');
@@ -228,12 +219,6 @@ begin
 
    brun := ReadINI('Soul Wars General', 'BH runs', AppPath+'Configs/StudentsSettings');
    Self.brunEnabled := StrToBoolDef(brun, False);
-
-   tbreak := ReadINI('Soul Wars General', 'Take breaks', AppPath+'Configs/StudentsSettings');
-   Self.tbreakenabled := StrToBoolDef(tbreak, False);
-
-   tsleep := ReadINI('Soul Wars General', 'Take sleeps', AppPath+'Configs/StudentsSettings');
-   Self.tsleepenabled := StrToBoolDef(tsleep, False);
 
    highnpc := ReadINI('Soul Wars General', 'Use higher level npc', AppPath+'Configs/StudentsSettings');
    Self.npcenabled := StrToBoolDef(highnpc, False);
@@ -243,13 +228,7 @@ begin
 
    SWConfig.rsnstr := ReadINI('Soul Wars General', 'RSN to boost', AppPath+'Configs/StudentsSettings');
 
-   SWConfig.breakintervalint := StrToIntDef(ReadINI('Soul Wars General', 'Break interval', AppPath+'Configs/StudentsSettings'), 60);
-   SWConfig.maxrunforint := StrToIntDef(ReadINI('Soul Wars General', 'Max run for', AppPath+'Configs/StudentsSettings'), 600);
    SWConfig.gamecountint := StrToIntDef(ReadINI('Soul Wars General', 'Games to play', AppPath+'Configs/StudentsSettings'), 100);
-
-   SWConfig.breaklengthint := StrToIntDef(ReadINI('Soul Wars General', 'Break length', AppPath+'Configs/StudentsSettings'), 15);
-   SWConfig.sleepintervalstr := ReadINI('Soul Wars General', 'Sleep interval', AppPath+'Configs/StudentsSettings');
-   SWConfig.sleeplengthint := StrToIntDef(ReadINI('Soul Wars General', 'Sleep length', AppPath+'Configs/StudentsSettings'), 8);
 
    SWConfig.bhlogint := StrToIntDef(ReadINI('Soul Wars BH Tab', 'BH logs', AppPath+'Configs/StudentsSettings'), 0);
    BHIncludeGUILogType := ELogType(SWConfig.bhlogint);
@@ -276,13 +255,6 @@ procedure TIniConfig.Write();
 begin
   WriteIni('Soul Wars General', 'Farm runs', ToStr(Self.frunEnabled), AppPath+'Configs/StudentsSettings');
   WriteIni('Soul Wars General', 'BH runs', ToStr(Self.brunEnabled), AppPath+'Configs/StudentsSettings');
-  WriteIni('Soul Wars General', 'Take breaks', ToStr(Self.tbreakenabled), AppPath+'Configs/StudentsSettings');
-  WriteIni('Soul Wars General', 'Take sleeps', ToStr(Self.tsleepenabled), AppPath+'Configs/StudentsSettings');
-  WriteIni('Soul Wars General', 'Break interval', ToStr(Self.breakintervalint), AppPath+'Configs/StudentsSettings');
-  WriteIni('Soul Wars General', 'Break length', ToStr(Self.breaklengthint), AppPath+'Configs/StudentsSettings');
-  WriteIni('Soul Wars General', 'Sleep interval', Self.sleepintervalstr, AppPath+'Configs/StudentsSettings');
-  WriteIni('Soul Wars General', 'Sleep length', ToStr(Self.sleeplengthint), AppPath+'Configs/StudentsSettings');
-  WriteIni('Soul Wars General', 'Max run for', ToStr(Self.maxrunforint), AppPath+'Configs/StudentsSettings');
   WriteIni('Soul Wars General', 'Games to play', ToStr(Self.gamecountint), AppPath+'Configs/StudentsSettings');
   WriteIni('Soul Wars General', 'RSN to boost', Self.rsnstr, AppPath+'Configs/StudentsSettings');
   WriteIni('Soul Wars General', 'Use higher level npc', ToStr(Self.npcenabled), AppPath+'Configs/StudentsSettings');
@@ -302,8 +274,8 @@ end;
 procedure TScriptForm.StartScript(Sender: TObject); override;
 var
   MaxRun, GameLimit: Int32;
-  e_Run, e_BA, e_BF, e_SA, e_SF, g_Lim, d_rsn: TEdit;
-  cb_Breaks, cb_Sleeps, cb_HLNPC, cb_HLA, FarmRuns, BHRuns: TCheckBox;
+  g_Lim, d_rsn: TEdit;
+  cb_HLNPC, cb_HLA, FarmRuns, BHRuns: TCheckBox;
   Rol: TComboBox;
 begin
   inherited;
@@ -318,28 +290,10 @@ begin
   d_rsn := Self.Form.GetChild('box_rsn_edit');
   Bot.dRSN := d_rsn.getText;
 
-{ Time settings }
-  e_Run            := Self.Form.GetChild('box_run_edit');
-  MaxRun           := StrToInt(e_Run.getText);
+{ Time settings: "Max time" from the shared WaspLib Settings tab, in minutes; 0 = no limit.
+  Breaks/sleeps come from the shared Antiban Manager tab. }
+  MaxRun           := WLSettings.MaxTime();
   Bot.ShutdownTime := (MaxRun * 60000) + Random(- (MaxRun * 6000), (MaxRun * 6000));
-
-  cb_Breaks        := Self.Form.GetChild('cb_breaks_checkbox');
-  Bot.TakeBreaks   := cb_Breaks.IsChecked;
-  if Bot.TakeBreaks then
-  begin
-    e_BA           := Self.Form.GetChild('box_ba_edit');
-    e_BF           := Self.Form.GetChild('box_bf_edit');
-    Antiban.AddBreak(ONE_MINUTE*StrToInt(e_BA.getText),ONE_MINUTE*StrToInt(e_BF.getText), 0.15, 1.0);
-  end;
-
-  cb_Sleeps        := Self.Form.GetChild('cb_sleeps_checkbox');
-  Bot.TakeSleeps   := cb_Sleeps.IsChecked;
-  if Bot.TakeSleeps then
-  begin
-    e_SA           := Self.Form.GetChild('box_sa_edit');
-    e_SF           := Self.Form.GetChild('box_sf_edit');
-    Antiban.AddSleep(e_SA.getText, StrToInt(e_SF.getText) * ONE_HOUR, 0.1, 1.0);
-  end;
 
 { Script settings }
 
@@ -358,26 +312,10 @@ begin
   BHRuns := Self.Form.GetChild('cb_bhruns_checkbox');
   Bot.DoBHRuns    := (BHRuns.getState = cbChecked);
 
-  SWConfig.maxrunforint := MaxRun;
   SWConfig.gamecountint := GameLimit;
-
-  SWConfig.tbreakenabled := Bot.TakeBreaks;
-  SWConfig.tsleepenabled := Bot.TakeSleeps;
 
   SWConfig.npcenabled := Bot.HighLvlNPC;
   SWConfig.altenabled := Bot.HighLvlAlt;
-
-  if Bot.TakeBreaks then
-  begin
-    SWConfig.breakintervalint := StrToInt(e_BA.getText);
-    SWConfig.breaklengthint := StrToInt(e_BF.getText);
-  end;
-
-  if Bot.TakeSleeps then
-  begin
-    SWConfig.sleepintervalstr := e_SA.getText;
-    SWConfig.sleeplengthint := StrToInt(e_SF.getText);
-  end;
 
   SWConfig.rsnstr := d_rsn.getText;
 
@@ -397,114 +335,21 @@ function TScriptForm.CreateSettingsTab(): TTabSheet;
   end;
 
 var
-  lb_Time,lb_Script: TLabel;
-  cb_Breaks,cb_Sleeps,cb_HLNPC,cb_HLA,cb_farmruns,cb_bhruns: TLabeledCheckBox;
-  box_Run,box_BA,box_BF,
-  box_SA,box_SF,box_GL,box_rsn: TLabeledEdit;
+  lb_Script: TLabel;
+  cb_HLNPC,cb_HLA,cb_farmruns,cb_bhruns: TLabeledCheckBox;
+  box_GL,box_rsn: TLabeledEdit;
   lcb_Rol: TLabeledComboBox;
 begin
   Result.Init(nil);
   Result.SetCaption('Script settings');
   Result.SetName('Settings_Tab');
 
-{ Setup time settings }
-  with lb_Time do
-  begin
-    Create(Result);
-    SetLeft(125);
-    SetTop(10);
-    SetFontColor($800080);
-    GetFont().SetSize(15);
-    SetCaption('Time Settings');
-  end;
-
-  with box_Run do
-  begin
-    Create(Result);
-    SetLeft(562);
-    SetTop(310);
-    SetName('box_Run');
-    SetCaption('Run for');
-    SetToolTip('Time in minutes');
-    SetText('300');
-    SetFontColor($800080);
-  end;
-
-  with cb_Breaks do
-  begin
-    Create(Result);
-    SetLeft(5);
-    SetTop(55);
-    SetName('cb_breaks');
-    SetCaption('Take breaks');
-    SetFontColor($800080);
-  end;
-
-  with box_BA do
-  begin
-    Create(Result);
-    SetLeft(5);
-    SetTop(75);
-    SetName('box_ba');
-    SetCaption('Break after');
-    SetToolTip('Time in minutes');
-    SetText('60');
-    SetFontColor($800080);
-  end;
-
-  with box_BF do
-  begin
-    Create(Result);
-    SetLeft(5);
-    SetTop(125);
-    SetName('box_bf');
-    SetCaption('Break for');
-    SetToolTip('Time in minutes');
-    SetText('15');
-    SetFontColor($800080);
-  end;
-
-  with cb_Sleeps do
-  begin
-    Create(Result);
-    SetLeft(200);
-    SetTop(55);
-    SetName('cb_sleeps');
-    SetCaption('Take sleeps');
-    SetFontColor($800080);
-  end;
-
-  with box_SA do
-  begin
-    Create(Result);
-    SetLeft(200);
-    SetTop(75);
-    SetName('box_sa');
-    SetCaption('Sleep at');
-    SetToolTip('Time in 24Hr format');
-    SetText('11:00:00');
-    SetFontColor($800080);
-  end;
-
-  with box_SF do
-  begin
-    Create(Result);
-    SetLeft(200);
-    SetTop(125);
-    SetName('box_sf');
-    SetCaption('Sleep for');
-    SetToolTip('Time in hours');
-    SetText('2');
-    SetFontColor($800080);
-  end;
-
 { Setup general settings }
   with lb_Script do
   begin
     Create(Result);
-    SetLeft(562);
+    SetLeft(TControl.AdjustToDPI(25));
     SetTop(10);
-    SetFontColor($800080);
     GetFont().SetSize(15);
     SetCaption('General settings');
   end;
@@ -512,12 +357,11 @@ begin
   with lcb_rol do
   begin
     Create(Result);
-    SetLeft(562);
+    SetLeft(TControl.AdjustToDPI(15));
     SetTop(45);
     SetName('lcb_rol');
     SetCaption('Role');
     AddItemArray(['Alt', 'ReceivesZeal']);
-    SetFontColor($800080);
     SetItemIndex(0);
     ComboBox.SetFontColor(0);
     ComboBox.SetOnChange(@Self.UpdateSList);
@@ -526,72 +370,63 @@ begin
   with box_rsn do
   begin
     Create(Result);
-    SetLeft(562);
+    SetLeft(TControl.AdjustToDPI(15));
     SetTop(90);
     SetName('box_rsn');
     SetCaption('Type RSN of ReceivesZeal');
     SetToolTip('The account that is being boosted');
     SetText('RSN HERE');
-    SetFontColor($800080);
   end;
 
   with cb_HLNPC do
   begin
     Create(Result);
-    SetLeft(562);
+    SetLeft(TControl.AdjustToDPI(15));
     SetTop(135);
     SetName('cb_hlnpc');
     SetCaption('Use 4 frag NPC');
     SetToolTip('Uses souls that drop 4 frags on kill');
-    SetFontColor($800080);
   end;
 
   with cb_HLA do
   begin
     Create(Result);
-    SetLeft(562);
+    SetLeft(TControl.AdjustToDPI(15));
     SetTop(170);
     SetName('cb_hla');
     SetCaption('Alt account is high lvl');
     SetToolTip('Enable if your alt is consistently hitting >28 frags');
-    SetFontColor($800080);
   end;
 
   with box_GL do
   begin
     Create(Result);
-    SetLeft(TControl.AdjustToDPI(562));
+    SetLeft(TControl.AdjustToDPI(15));
     SetTop(TControl.AdjustToDPI(270));
     SetName('box_gl');
     SetCaption('Game limit');
     SetToolTip('How many to games to play');
     SetText('100');
     SetMaxLength(6);
-    SetFontColor($800080);
   end;
 
   with cb_farmruns do
   begin
     Create(Result);
-    SetLeft(TControl.AdjustToDPI(562));
+    SetLeft(TControl.AdjustToDPI(15));
     SetTop(TControl.AdjustToDPI(220));
     SetName('cb_farmruns');
-    SetFontColor($800080);
     SetCaption('Farm runs');
   end;
 
   with cb_bhruns do
   begin
     Create(Result);
-    SetLeft(TControl.AdjustToDPI(562));
+    SetLeft(TControl.AdjustToDPI(15));
     SetTop(TControl.AdjustToDPI(240));
     SetName('cb_bhruns');
-    SetFontColor($800080);
     SetCaption('Birdhouse runs');
   end;
-
-   if (SWConfig.maxrunforint <> 0) then
-    box_Run.SetText(ToStr(SWConfig.maxrunforint));
 
   if (SWConfig.gamecountint <> 0) then
     box_GL.SetText(ToStr(SWConfig.gamecountint));
@@ -608,63 +443,21 @@ begin
   if SWConfig.altenabled then
     cb_HLA.CheckBox.SetChecked(True);
 
-  if SWConfig.tbreakenabled then
-  begin
-    cb_Breaks.CheckBox.SetChecked(True);
-    box_BA.SetText(ToStr(SWConfig.breakintervalint));
-    box_BF.SetText(ToStr(SWConfig.breaklengthint));
-  end;
-
-  if SWConfig.tsleepenabled then
-  begin
-    cb_Sleeps.CheckBox.SetChecked(True);
-    box_SA.SetText(SWConfig.sleepintervalstr);
-    box_SF.SetText(ToStr(SWConfig.sleeplengthint));
-  end;
-
   box_rsn.SetText(SWConfig.rsnstr);
 end;
 
 procedure TScriptForm.Setup(caption: String = 'Script Form'; size: TPoint = [750, 500]; allowResize: Boolean = False); override;
-var
-  Img: TPicture;
-  BGImg: TImage;
-  SButton: TButton;
 begin
   inherited;
 
-  Img.init();
-
-  try
-    Img.LoadFromFile('Resources\SSWGUI.png')
-  except
-    writeln('Could not load the gui image')
-  finally
-  end;
-
-  with BGImg do
-  begin
-    Init(Self.PageControl);
-    SetParent(Self.PageControl);
-    SetBounds(0,0,Self.Form.getWidth,Self.Form.getHeight);
-    SetPicture(Img);
-  end;
-
-  Self.Start.setVisible(False);
-  with SButton do
-  begin
-    Create(Self.Form);
-    SetBounds(Self.Form.GetRight-190, Self.Form.GetBottom-70, 180, 60);
-    GetFont.SetName('Bahnschrift');
-    GetFont.SetSize(15);
-    SetCaption('Run');
-    SetOnClick(@Self.StartScript);
-  end;
+  Self.Start.SetOnClick(@Self.StartScript);
 
   Self.AddTab(CreateSettingsTab());
   Self.CreateAccountManager();
   Self.CreateFarmRunSettingsTab();
   Self.CreateBirdhouseRunSettings();
+  Self.CreateAntibanManager();
+  Self.CreateWaspLibSettings();
 end;
 
 function TMinimap.IsUnloadedVisible(out unloadedBlackTPA: TPointArray): Boolean; // Skunk
@@ -823,19 +616,21 @@ begin
     Exit;
 end;
 
-procedure TScript.DoLoseFocus();
-Var T: Int32;
+// Shared antiban like the other Elixer scripts: skills/zoom here, inherited wires
+// the biohash mouse, shared tasks, breaks/sleeps from the Antiban Manager tab and
+// the Elixer attention engine.
+procedure TAntiban.Setup(); override;
 begin
-  T := SRL.NormalRange(1700,8000);
-  Antiban.DebugLn('Losing focus for '+SRL.MsToTime(T, Time_Short));
-  Antiban.LoseFocus(T);
+  Self.Skills  := [ESkill.HITPOINTS, ESkill.PRAYER, ESkill.TOTAL];
+  Self.MinZoom := 20;
+  Self.MaxZoom := 25;
+  inherited;
 end;
 
 procedure TScript.SetupAntiban();
 begin
-  Antiban.AddTask((ONE_MINUTE*1)*Self.ABTimeMod,  @Mouse.RandomMovement);
-  Antiban.AddTask((ONE_MINUTE*4)*Self.ABTimeMod,  @Self.DoLoseFocus);
-  Antiban.AddBreak(ONE_MINUTE*240, ONE_MINUTE*5, 0.1, 1.0);
+  Antiban.SetupBiometrics();
+  Antiban.Setup();
 end;
 
 function TScript.WithdrawHelper(item : TItem; quant : Int32) : Boolean; // CJ
@@ -1861,20 +1656,26 @@ end;
 
 procedure TScript.DoAntiban();
 var
-  attempts : Int32;
-  AntibanTime : Int64;
+  attempts, i : Int32;
+  breakDue, sleepDue : Boolean;
 begin
   if Role.Contains('Alt') then
     Exit;
 
-  AntibanTime := Self.TrueRunTime.ElapsedTime();
-
   Self.TrueRunTime.Pause();
 
-  if Self.TakeBreaks and ((Round(Antiban.Breaks[0].NextAtTime - AntibanTime)) <= 0) then
+  // Tell the alt before any due break/sleep (the shared antiban has several).
+  for i := 0 to High(Antiban.Breaks) do
+    if GetTimeRunning() > Antiban.Breaks[i].NextAtTime then
+      breakDue := True;
+  for i := 0 to High(Antiban.Sleeps) do
+    if GetTimeRunning() > Antiban.Sleeps[i].NextAtTime then
+      sleepDue := True;
+
+  if breakDue then
     Self.WriteCommsLoops(3000, False, True, False, False, False, False, Self.WorldInt, 'Something is wrong, failed to write at start of antiban');
 
-  if Self.TakeSleeps and ((Round(Antiban.Sleeps[0].NextAtTime - AntibanTime)) <= 0) then
+  if sleepDue then
     Self.WriteCommsLoops(3000, False, False, True, False, False, False, Self.WorldInt, 'Something is wrong, failed to write at start of antiban');
 
   Antiban.DoAntiban();
@@ -1966,15 +1767,16 @@ begin
     WriteLn(padR('| Zeal: ' + FloatToStr(Self.ZealGains), 30, ' ') + '|');
     WriteLn(padR('| Zeal/Hr: ' + FloatToStr(Round(Self.ZealGains / (RunTime / 3600000))), 30, ' ') + '|');
   end;
-  if Self.TakeBreaks then
-    WriteLn(padR('| Next break: ' + SRL.MsToTime(Max(0, Round(Antiban.Breaks[0].NextAtTime - RunTime)), Time_Short), 30, ' ') + '|');
-  if Self.TakeSleeps then
-    WriteLn(padR('| Next sleep: ' + SRL.MsToTime(Max(0, Round(Antiban.Sleeps[0].NextAtTime - RunTime)), Time_Short), 30, ' ') + '|');
+  if Antiban.Breaks <> [] then
+    WriteLn(padR('| Next break: ' + SRL.MsToTime(Max(0, Round(Antiban.Breaks[0].NextAtTime - GetTimeRunning())), Time_Short), 30, ' ') + '|');
+  if Antiban.Sleeps <> [] then
+    WriteLn(padR('| Next sleep: ' + SRL.MsToTime(Max(0, Round(Antiban.Sleeps[0].NextAtTime - GetTimeRunning())), Time_Short), 30, ' ') + '|');
   if Self.DoBHRuns then
     WriteLn(padR('| Next BH run: ' + SRL.MsToTime(BirdHouseRunner.ScriptIntervalTimer.TimeRemaining(), TTimeFormat.Time_Short), 30, ' ') + '|');
   if Self.DoFarmRuns then
     WriteLn(padR('| Next farm run: ' + SRL.MsToTime(FarmRunner.ReadyTimer.TimeRemaining(), TTimeFormat.Time_Short), 30, ' ') + '|');
-  WriteLn(padR('| Shutdown: ' + ToStr(SRL.MsToTime(Self.ShutdownTime - GetTimeRunning, Time_Short)), 30, ' ') + '|');
+  if Self.ShutdownTime > 0 then
+    WriteLn(padR('| Shutdown: ' + ToStr(SRL.MsToTime(Self.ShutdownTime - GetTimeRunning, Time_Short)), 30, ' ') + '|');
   WriteLn('|=============================|');
   WriteLn('|=-=-=-=-= ~ Elixer ~ =-=-=-=-|');
   WriteLn('|=============================|');
@@ -1989,8 +1791,6 @@ begin
   if (not GameClient.IsLoggedIn()) then
     Login.LoginPlayer(False);
 
-  Mouse.Speed                   := SRL.NormalRange(18, 24);
-  Mouse.MissChance              := 3;
   Mouse.Distribution            := MOUSE_DISTRIBUTION_GAUSS;
   Self.SetupAntiban();
   Self.RSW.OnWalkingEvent       := @OnWalkEventSW;
@@ -2281,12 +2081,6 @@ begin
   //WaspClient.CheckSubscription(True);
   SettingsHandler.CheckGPUPlugin();
 
-  if (not DirectoryExists(AppPath+'\Resources\')) then
-    CreateDirectory(AppPath+'\Resources');
-
-  if (not FileExists(AppPath+'\Resources\SSWGUI.png')) then
-    DownloadToFile('https://raw.githubusercontent.com/TwistedSlayerHelm/Images/refs/heads/main/gui/SSWGUI.png', AppPath+'\Resources\SSWGUI.png');
-
   if not FileExists(AppPath+'\Data\soul_wars.dat') then
     CloseFile(CreateFile(AppPath+'\Data\soul_wars.dat'));
 
@@ -2297,7 +2091,6 @@ begin
     SWConfig.Init();
 
   GUI.Setup('Soul Wars', [750,466]);
-  GUI.PageControl.SetAllChildsFontColor($800080);
   GUI.Run;
 
   {$IFNDEF SRL_DISABLE_REMOTEINPUT}
