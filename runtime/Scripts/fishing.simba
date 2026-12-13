@@ -37,7 +37,7 @@ Type
     Fish,MiscItems,CookedFish,RawFish   : TItemArray;
     FireObj,BankObj,DBObj,RingObj       : TGameObject;
     ChangeSpot,WalkSearch,CanUseSpec,
-    LowCmbLvl,TakeBreaks,TakeSleeps,
+    LowCmbLvl,
     UseSpec,Cooking,PIsMember,DidCount,
     ScreenReport,Bhanded,DoErode,
     WearingStaff,HarpoonEquipped        : Boolean;
@@ -433,8 +433,7 @@ procedure TScriptForm.StartScript(Sender: TObject); override;
 var
   S: TObject;
   MaxRun: Int32;
-  e_Run,e_BA,e_BF,e_SA,e_SF: TEdit;
-  cb_Breaks,cb_Sleeps,Cook,Spec,Barehanded: TCheckBox;
+  Cook,Spec,Barehanded: TCheckBox;
   Loc,Fish,Mode: TComboBox;
 begin
   inherited;
@@ -442,28 +441,10 @@ begin
   Self.Form.Close();
   Bot.WriteMsg('Starting script');
 
-{ Time settings }
-  e_Run            := Self.Form.GetChild('box_run_edit');
-  MaxRun           := StrToInt(e_Run.getText);
+{ Time settings: "Max time" from the shared WaspLib Settings tab, in minutes; 0 = no limit.
+  Breaks/sleeps come from the shared Antiban Manager tab. }
+  MaxRun           := WLSettings.MaxTime();
   Bot.ShutdownTime := (MaxRun * 60000) + Random(- (MaxRun * 6000), (MaxRun * 6000));
-
-  cb_Breaks        := Self.Form.GetChild('cb_breaks_checkbox');
-  Bot.TakeBreaks   := cb_Breaks.IsChecked;
-  if Bot.TakeBreaks then
-  begin
-    e_BA           := Self.Form.GetChild('box_ba_edit');
-    e_BF           := Self.Form.GetChild('box_bf_edit');
-    Antiban.AddBreak(ONE_MINUTE*StrToInt(e_BA.getText),ONE_MINUTE*StrToInt(e_BF.getText), 0.15, 1.0);
-  end;
-
-  cb_Sleeps        := Self.Form.GetChild('cb_sleeps_checkbox');
-  Bot.TakeSleeps   := cb_Sleeps.IsChecked;
-  if Bot.TakeSleeps then
-  begin
-    e_SA           := Self.Form.GetChild('box_sa_edit');
-    e_SF           := Self.Form.GetChild('box_sf_edit');
-    Antiban.AddSleep(e_SA.getText, StrToInt(e_SF.getText) * ONE_HOUR, 0.1, 1.0);
-  end;
 
 { Script settings }
   Loc     := Self.Form.GetChild('lcb_loc_combobox');
@@ -653,116 +634,20 @@ function TScriptForm.CreateSettingsTab(): TTabSheet;
     Mode.setItemIndex(0);
   end;
 var
-  lb_Time,lb_Script: TLabel;
-  cb_Breaks,cb_Sleeps,
+  lb_Script: TLabel;
   cb_Cook,cb_Spec,cb_bhanded: TLabeledCheckBox;
-  box_Run,box_BA,box_BF,
-  box_SA,box_SF: TLabeledEdit;
   lcb_Loc,lcb_Fish,lcb_Mode: TLabeledComboBox;
 begin
   Result.Init(nil);
   Result.SetCaption('Script settings');
   Result.SetName('Settings_Tab');
 
-{ Setup time settings }
-  with lb_Time do
-  begin
-    Create(Result);
-    SetLeft(TControl.AdjustToDPI(25));
-    SetTop(TControl.AdjustToDPI(10));
-    SetFontColor(2145591);
-    GetFont().SetSize(15);
-    SetCaption('Time settings');
-  end;
-
-  with box_Run do
-  begin
-    Create(Result);
-    SetLeft(TControl.AdjustToDPI(5));
-    SetTop(TControl.AdjustToDPI(45));
-    SetName('box_Run');
-    SetCaption('Max run time');
-    SetToolTip('Time in minutes');
-    SetText('300');
-    SetFontColor($00FFFF);
-  end;
-
-  with cb_Breaks do
-  begin
-    Create(Result);
-    SetLeft(TControl.AdjustToDPI(25));
-    SetTop(TControl.AdjustToDPI(105));
-    SetName('cb_breaks');
-    SetCaption('Take breaks');
-    SetFontColor($00FFFF);
-    SetChecked(True);
-  end;
-
-  with box_BA do
-  begin
-    Create(Result);
-    SetLeft(TControl.AdjustToDPI(5));
-    SetTop(TControl.AdjustToDPI(125));
-    SetName('box_ba');
-    SetCaption('Break after');
-    SetToolTip('Time in minutes');
-    SetText(ToStr(RandomRange(55,150)));
-    SetFontColor($00FFFF);
-  end;
-
-  with box_BF do
-  begin
-    Create(Result);
-    SetLeft(TControl.AdjustToDPI(5));
-    SetTop(TControl.AdjustToDPI(170));
-    SetName('box_bf');
-    SetCaption('Break for');
-    SetToolTip('Time in minutes');
-    SetText(ToStr(RandomRange(7,25)));
-    SetFontColor($00FFFF);
-  end;
-
-  with cb_Sleeps do
-  begin
-    Create(Result);
-    SetLeft(TControl.AdjustToDPI(25));
-    SetTop(TControl.AdjustToDPI(220));
-    SetName('cb_sleeps');
-    SetCaption('Take sleeps');
-    SetFontColor($00FFFF);
-  end;
-
-  with box_SA do
-  begin
-    Create(Result);
-    SetLeft(TControl.AdjustToDPI(5));
-    SetTop(TControl.AdjustToDPI(240));
-    SetName('box_sa');
-    SetCaption('Sleep at');
-    SetToolTip('Time in 24Hr format');
-    SetText('11:00:00');
-    SetFontColor($00FFFF);
-  end;
-
-  with box_SF do
-  begin
-    Create(Result);
-    SetLeft(TControl.AdjustToDPI(5));
-    SetTop(TControl.AdjustToDPI(285));
-    SetName('box_sf');
-    SetCaption('Sleep for');
-    SetToolTip('Time in hours');
-    SetText('2');
-    SetFontColor($00FFFF);
-  end;
-
 { Setup general settings }
   with lb_Script do
   begin
     Create(Result);
-    SetLeft(TControl.AdjustToDPI(300));
+    SetLeft(TControl.AdjustToDPI(25));
     SetTop(TControl.AdjustToDPI(10));
-    SetFontColor(2145591);
     GetFont().SetSize(15);
     SetCaption('General settings');
   end;
@@ -770,7 +655,7 @@ begin
   with lcb_Loc do
   begin
     Create(Result);
-    SetLeft(TControl.AdjustToDPI(290));
+    SetLeft(TControl.AdjustToDPI(15));
     SetTop(TControl.AdjustToDPI(45));
     SetName('lcb_loc');
     SetCaption('Location');
@@ -786,7 +671,7 @@ begin
   with lcb_Fish do
   begin
     Create(Result);
-    SetLeft(TControl.AdjustToDPI(290));
+    SetLeft(TControl.AdjustToDPI(15));
     SetTop(TControl.AdjustToDPI(90));
     SetName('lcb_fish');
     SetCaption('Fishing for');
@@ -796,7 +681,7 @@ begin
   with lcb_Mode do
   begin
     Create(Result);
-    SetLeft(TControl.AdjustToDPI(290));
+    SetLeft(TControl.AdjustToDPI(15));
     SetTop(TControl.AdjustToDPI(135));
     SetName('lcb_mode');
     SetCaption('Mode');
@@ -806,7 +691,7 @@ begin
   with cb_Cook do
   begin
     Create(Result);
-    SetLeft(TControl.AdjustToDPI(290));
+    SetLeft(TControl.AdjustToDPI(15));
     SetTop(TControl.AdjustToDPI(182));
     SetName('cb_cook');
     SetCaption('Cook fish');
@@ -817,7 +702,7 @@ begin
   with cb_bhanded do
   begin
     Create(Result);
-    SetLeft(TControl.AdjustToDPI(290));
+    SetLeft(TControl.AdjustToDPI(15));
     SetTop(TControl.AdjustToDPI(221));
     SetName('cb_bhanded');
     SetCaption('Barehanded fishing');
@@ -827,7 +712,7 @@ begin
   with cb_Spec do
   begin
     Create(Result);
-    SetLeft(TControl.AdjustToDPI(290));
+    SetLeft(TControl.AdjustToDPI(15));
     SetTop(TControl.AdjustToDPI(201));
     SetName('cb_spec');
     SetCaption('Dragon harpoon spec');
@@ -835,41 +720,15 @@ begin
 end;
 
 procedure TScriptForm.Setup(caption: String = 'Script Form'; size: TPoint = [750, 500]; allowResize: Boolean = False); override;
-var
-  Img: TPicture;
-  BGImg: TImage;
-  SButton: TButton;
 begin
   inherited;
 
-  // Background image is optional: only used if the local file exists (never downloaded).
-  if FileExists(AppPath+'\Resources\AFGUIBG2.png') then
-  begin
-    Img.init();
-    Img.LoadFromFile(AppPath+'\Resources\AFGUIBG2.png');
-    with BGImg do
-    begin
-      Init(Self.PageControl);
-      SetParent(Self.PageControl);
-      SetPicture(Img);
-      SetBounds(0,0,Self.Form.getWidth,Self.Form.getHeight);
-      SetStretch(True);
-    end;
-  end;
-
-  Self.Start.setVisible(False);
-  with SButton do
-  begin
-    Create(Self.Form);
-    SetBounds(Self.Form.GetRight-190, Self.Form.GetBottom-70, 180, 60);
-    GetFont.SetName('Bahnschrift');
-    GetFont.SetSize(15);
-    SetCaption('Start!');
-    SetOnClick(@Self.StartScript);
-  end;
+  Self.Start.SetOnClick(@Self.StartScript);
 
   Self.AddTab(CreateSettingsTab());
   Self.CreateAccountManager();
+  Self.CreateAntibanManager();
+  Self.CreateWaspLibSettings();
 end;
 
 { Import SRL-F snippets }
@@ -1221,20 +1080,23 @@ begin
            Self.FishingFor
           ];
 
-  if Self.TakeBreaks then
+  if Antiban.Breaks <> [] then
   begin
     SArr += 'Until break';
-    VArr += Antiban.TimeUntilBreak(Antiban.Breaks[1]);
+    VArr += Antiban.TimeUntilBreak(Antiban.Breaks[0]);
   end;
 
-  if Self.TakeSleeps then
+  if Antiban.Sleeps <> [] then
   begin
     SArr += 'Until sleep';
     VArr += SRL.MsToTime(Max(0, Round(Antiban.Sleeps[0].NextAtTime - GetTimeRunning)), TIME_BARE);
   end;
 
-  SArr += 'Shutdown';
-  VArr += ToStr(SRL.MsToTime(Self.ShutdownTime - GetTimeRunning, Time_Short));
+  if Self.ShutdownTime > 0 then
+  begin
+    SArr += 'Shutdown';
+    VArr += ToStr(SRL.MsToTime(Self.ShutdownTime - GetTimeRunning, Time_Short));
+  end;
 
   ProgReport(1, 'AeroFisher','Flight & Student', Self.Version, SArr, VArr);
 end;
@@ -1249,7 +1111,7 @@ end;
 procedure BreakResume(Task: PBreakTask);
 Var T: PBreakTask;
 begin
-  if GetTimeRunning() > Bot.ShutdownTime then
+  if (Bot.ShutdownTime > 0) and (GetTimeRunning() > Bot.ShutdownTime) then
     TerminateScript('Time to shutdown');
 
   Bot.TrueRunTime.Resume;
@@ -1266,7 +1128,7 @@ end;
 procedure SleepResume(Task: PSleepTask);
 Var T: PSleepTask;
 begin
-  if GetTimeRunning() > Bot.ShutdownTime then
+  if (Bot.ShutdownTime > 0) and (GetTimeRunning() > Bot.ShutdownTime) then
     TerminateScript('Time to shutdown');
 
   Bot.TrueRunTime.Resume;
@@ -1468,26 +1330,15 @@ begin
     Antiban.Skills += ESkill.AGILITY;
   end;
 
-  Antiban.AddTask((ONE_MINUTE*1)*Self.ABTimeMod,  @Mouse.RandomMovement);
-  Antiban.AddTask((ONE_MINUTE*4)*Self.ABTimeMod,  @Self.DoLoseFocus);
-  Antiban.AddTask((ONE_MINUTE*5)*Self.ABTimeMod,  @Antiban.HoverMSPlayers);
-  Antiban.AddTask((ONE_MINUTE*6)*Self.ABTimeMod,  @Antiban.HoverMSItems);
-  Antiban.AddTask((ONE_MINUTE*6)*Self.ABTimeMod,  @Antiban.HoverMSNPCs);
-  Antiban.AddTask((ONE_MINUTE*7)*Self.ABTimeMod,  @Antiban.RandomRotate);
-  Antiban.AddTask((ONE_MINUTE*15)*Self.ABTimeMod, @Antiban.HoverSkills);
-  Antiban.AddBreak(ONE_MINUTE*18, ONE_SECOND*40, 0.2, 0.0);
+  // Shared antiban like the other Elixer scripts: biohash mouse, shared tasks,
+  // breaks/sleeps from the Antiban Manager tab and the Elixer attention engine.
+  Antiban.SetupBiometrics();
+  Antiban.Setup();
 
-  if Self.TakeBreaks then
-  begin
-    Antiban.OnStartBreak  := @BreakPause;
-    Antiban.OnFinishBreak := @BreakResume;
-  end;
-
-  if Self.TakeSleeps then
-  begin
-    Antiban.OnStartSleep  := @SleepPause;
-    Antiban.OnFinishSleep := @SleepResume;
-  end;
+  Antiban.OnStartBreak  := @BreakPause;
+  Antiban.OnFinishBreak := @BreakResume;
+  Antiban.OnStartSleep  := @SleepPause;
+  Antiban.OnFinishSleep := @SleepResume;
 end;
 
 procedure TScript.DoBanking(); forward;
@@ -2938,8 +2789,6 @@ var
 begin
   Self.Version            := 'Rev '+{$MACRO SCRIPT_REVISION};
 
-  Mouse.Speed             := Random(16, 22);
-  Mouse.MissChance        := 7;
   Mouse.Distribution      := MOUSE_DISTRIBUTION_GAUSS;
   ItemFinder.Similarity   := 0.9999;
 
@@ -3425,7 +3274,7 @@ begin
 
   Self.CheckForTools();
 
-  while (GetTimeRunning() < Self.ShutdownTime) do
+  while (Self.ShutdownTime = 0) or (GetTimeRunning() < Self.ShutdownTime) do
   begin
     if (not GameClient.IsLoggedIn) then
     begin
@@ -3473,7 +3322,6 @@ end;
 
 begin
   GUI.Setup('Fishing', [755,425]);
-  GUI.PageControl.SetAllChildsFontColor($00FFFF);
   GUI.Run;
 
   {$IFNDEF SRL_DISABLE_REMOTEINPUT}
