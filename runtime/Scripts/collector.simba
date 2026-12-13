@@ -186,8 +186,6 @@ type
     Transport            : TUniversalTransport;
     Worlds, ICount       : TIntegerArray;
     WalkSearch,
-    TakeBreaks,
-    TakeSleeps,
     Restore,
     worldIsCrashed,
     gamesnecklace,
@@ -227,23 +225,16 @@ type
     frunEnabled,        // farm run
     brunEnabled,        // bh run
     bhusebestlogEnabled,// best log BH
-    bhcraftclockworksEnabled,  // clockworks BH
-    tbreakenabled,             // take breaks
-    tsleepenabled: Boolean;    // Take sleeps
-    maxrunforint,       // max run for
+    bhcraftclockworksEnabled: Boolean;  // clockworks BH
     collectcountint,    // how much to collect
     runepouchint,       // rune pouch
     bhlogint,           // blog type BH
     bhrunint,           // run interval BH
-    breakintervalint,   // break interval
-    breaklengthint,     // break length
-    sleeplengthint,     // sleep length
     loginindexint,      // login index
     collectforint,      // collect for
     methodint,          // method
     bloomtoolint: int32;         // bloom tool int
-    bhseed,                    // string BH
-    sleepintervalstr: string;  //sleep interval string
+    bhseed: string;            // string BH
   end;
 
 var
@@ -263,7 +254,7 @@ end;
 
 procedure TIniConfig.Init();
 var
-  frun, brun, hcmode, tbreak, tsleep,
+  frun, brun, hcmode,
   bhbestlog, bhclockworks : string;
 begin
    frun := ReadINI('Collector General', 'Farm runs', AppPath+'Configs/StudentsSettings');
@@ -275,23 +266,11 @@ begin
    hcmode := ReadINI('Collector General', 'HC mode', AppPath+'Configs/StudentsSettings');
    self.hcEnabled := StrToBoolDef(hcmode, False);
 
-   tbreak := ReadINI('Collector General', 'Take breaks', AppPath+'Configs/StudentsSettings');
-   self.tbreakenabled := StrToBoolDef(tbreak, False);
-
-   tsleep := ReadINI('Collector General', 'Take sleeps', AppPath+'Configs/StudentsSettings');
-   self.tsleepenabled := StrToBoolDef(tsleep, False);
-
    SCConfig.runepouchint := StrToIntDef(ReadINI('Collector General', 'RPouch', AppPath+'Configs/StudentsSettings'), 0);
    SCConfig.collectforint := StrToIntDef(ReadINI('Collector General', 'Collect for', AppPath+'Configs/StudentsSettings'), 0);
    SCConfig.methodint := StrToIntDef(ReadINI('Collector General', 'Method', AppPath+'Configs/StudentsSettings'), 0);
    SCConfig.bloomtoolint := StrToIntDef(ReadINI('Collector General', 'Bloom tool', AppPath+'Configs/StudentsSettings'), 0);
-   SCConfig.breakintervalint := StrToIntDef(ReadINI('Collector General', 'Break interval', AppPath+'Configs/StudentsSettings'), 60);
-   SCConfig.maxrunforint := StrToIntDef(ReadINI('Collector General', 'Max run for', AppPath+'Configs/StudentsSettings'), 600);
    SCConfig.collectcountint := StrToIntDef(ReadINI('Collector General', 'Collect how many', AppPath+'Configs/StudentsSettings'), 2000);
-
-   SCConfig.breaklengthint := StrToIntDef(ReadINI('Collector General', 'Break length', AppPath+'Configs/StudentsSettings'), 15);
-   SCConfig.sleepintervalstr := ReadINI('Collector General', 'Sleep interval', AppPath+'Configs/StudentsSettings');
-   SCConfig.sleeplengthint := StrToIntDef(ReadINI('Collector General', 'Sleep length', AppPath+'Configs/StudentsSettings'), 8);
 
    SCConfig.bhlogint := StrToIntDef(ReadINI('Collector BH Tab', 'BH logs', AppPath+'Configs/StudentsSettings'), 0);
    BHIncludeGUILogType := ELogType(SCConfig.bhlogint);
@@ -319,16 +298,9 @@ begin
   WriteIni('Collector General', 'Farm runs', ToStr(self.frunEnabled), AppPath+'Configs/StudentsSettings');
   WriteIni('Collector General', 'BH runs', ToStr(self.brunEnabled), AppPath+'Configs/StudentsSettings');
   WriteIni('Collector General', 'HC mode', ToStr(self.hcEnabled), AppPath+'Configs/StudentsSettings');
-  WriteIni('Collector General', 'Take breaks', ToStr(self.tbreakenabled), AppPath+'Configs/StudentsSettings');
-  WriteIni('Collector General', 'Take sleeps', ToStr(self.tsleepenabled), AppPath+'Configs/StudentsSettings');
-  WriteIni('Collector General', 'Break interval', ToStr(self.breakintervalint), AppPath+'Configs/StudentsSettings');
-  WriteIni('Collector General', 'Break length', ToStr(self.breaklengthint), AppPath+'Configs/StudentsSettings');
-  WriteIni('Collector General', 'Sleep interval', Self.sleepintervalstr, AppPath+'Configs/StudentsSettings');
-  WriteIni('Collector General', 'Sleep length', ToStr(self.sleeplengthint), AppPath+'Configs/StudentsSettings');
   WriteIni('Collector General', 'Collect for', ToStr(Self.collectforint), AppPath+'Configs/StudentsSettings');
   WriteIni('Collector General', 'Method', ToStr(self.methodint), AppPath+'Configs/StudentsSettings');
   WriteIni('Collector General', 'Bloom tool', ToStr(self.bloomtoolint), AppPath+'Configs/StudentsSettings');
-  WriteIni('Collector General', 'Max run for', ToStr(self.maxrunforint), AppPath+'Configs/StudentsSettings');
   WriteIni('Collector General', 'Collect how many', ToStr(self.collectcountint), AppPath+'Configs/StudentsSettings');
   WriteIni('Collector General', 'RPouch', ToStr(self.runepouchint), AppPath+'Configs/StudentsSettings');
 
@@ -346,8 +318,8 @@ end;
 procedure TScriptForm.StartScript(Sender: TObject); override;
 var
   MaxRun, ColLimit: Int32;
-  e_Run,e_BA,e_BF,e_SA,e_SF, c_lim: TEdit;
-  cb_Breaks,cb_Sleeps, Hardcore, FarmRuns, BHRuns: TCheckBox;
+  c_lim: TEdit;
+  Hardcore, FarmRuns, BHRuns: TCheckBox;
   Method, Bloom, Col, RPouch: TComboBox;
 
 begin
@@ -360,28 +332,10 @@ begin
   ColLimit := StrToInt(C_lim.getText);
   Bot.Collectlimit := (ColLimit);
 
-  { Time settings }
-  e_Run            := Self.Form.GetChild('box_run_edit');
-  MaxRun           := StrToInt(e_Run.getText);
+  { Time settings: "Max time" from the shared WaspLib Settings tab, in minutes; 0 = no limit.
+    Breaks/sleeps come from the shared Antiban Manager tab. }
+  MaxRun           := WLSettings.MaxTime();
   Bot.ShutdownTime := (MaxRun * 60000) + Random(- (MaxRun * 6000), (MaxRun * 6000));
-
-  cb_Breaks        := Self.Form.GetChild('cb_breaks_checkbox');
-  Bot.TakeBreaks   := cb_Breaks.IsChecked;
-  if Bot.TakeBreaks then
-  begin
-    e_BA           := Self.Form.GetChild('box_ba_edit');
-    e_BF           := Self.Form.GetChild('box_bf_edit');
-    Antiban.AddBreak(ONE_MINUTE*StrToInt(e_BA.getText),ONE_MINUTE*StrToInt(e_BF.getText), 0.15, 1.0);
-  end;
-
-  cb_Sleeps        := Self.Form.GetChild('cb_sleeps_checkbox');
-  Bot.TakeSleeps   := cb_Sleeps.IsChecked;
-  if Bot.TakeSleeps then
-  begin
-    e_SA           := Self.Form.GetChild('box_sa_edit');
-    e_SF           := Self.Form.GetChild('box_sf_edit');
-    Antiban.AddSleep(e_SA.getText, StrToInt(e_SF.getText) * ONE_HOUR, 0.1, 1.0);
-  end;
 
   { Script settings }
   Method  := Self.Form.GetChild('lcb_method_combobox');
@@ -406,23 +360,7 @@ begin
   SCConfig.methodint := Method.getItemIndex();
   SCConfig.bloomtoolint := Bloom.getItemIndex();
 
-  SCConfig.maxrunforint := MaxRun;
   SCConfig.collectcountint := ColLimit;
-
-  SCConfig.tbreakenabled := Bot.TakeBreaks;
-  SCConfig.tsleepenabled := Bot.TakeSleeps;
-
-  if Bot.TakeBreaks then
-  begin
-    SCConfig.breakintervalint := StrToInt(e_BA.getText);
-    SCConfig.breaklengthint := StrToInt(e_BF.getText);
-  end;
-
-  if Bot.TakeSleeps then
-  begin
-    SCConfig.sleepintervalstr := e_SA.getText;
-    SCConfig.sleeplengthint := StrToInt(e_SF.getText);
-  end;
 
   SCConfig.hcEnabled := Bot.isSafe;
   SCConfig.frunEnabled := Bot.DoFarmRuns;
@@ -530,78 +468,19 @@ begin
 end;
 
 var
-  lb_Time, lb_Script: TLabel;
-  cb_Breaks, cb_Sleeps, cb_hardcore, cb_farmruns, cb_bhruns: TLabeledCheckBox;
-  box_Run, box_BA, box_BF,
-  box_SA, box_SF, box_CL: TLabeledEdit;
+  lb_Script: TLabel;
+  cb_hardcore, cb_farmruns, cb_bhruns: TLabeledCheckBox;
+  box_CL: TLabeledEdit;
   lcb_Method, lcb_Col, lcb_bloom, lcb_rpouch: TLabeledComboBox;
 begin
   Result.Init(nil);
   Result.SetCaption('Script settings');
   Result.SetName('Settings_Tab');
 
-  { Setup time settings }
-  with lb_Time do
-  begin
-    Create(Result);
-    SetLeft(TControl.AdjustToDPI(125));
-    SetTop(TControl.AdjustToDPI(10));
-    SetFontColor($000000);
-    GetFont().SetSize(15);
-    SetCaption('Time Settings');
-  end;
-
-  with box_Run do
-  begin
-    Create(Result);
-    SetLeft(TControl.AdjustToDPI(562));
-    SetTop(TControl.AdjustToDPI(310));
-    SetName('box_Run');
-    SetCaption('Run for');
-    SetToolTip('Time in minutes');
-    SetText('300');
-    SetMaxLength(5);
-    SetFontColor($000000);
-  end;
-
-  with cb_Breaks do
-  begin
-    Create(Result);
-    SetLeft(TControl.AdjustToDPI(5));
-    SetTop(TControl.AdjustToDPI(55));
-    SetName('cb_breaks');
-    SetCaption('Take breaks');
-    SetFontColor($000000);
-  end;
-
-  with box_BA do
-  begin
-    Create(Result);
-    SetLeft(TControl.AdjustToDPI(5));
-    SetTop(TControl.AdjustToDPI(75));
-    SetName('box_ba');
-    SetCaption('Break after');
-    SetToolTip('Time in minutes');
-    SetText('60');
-    SetFontColor($000000);
-  end;
-
-  with box_BF do
-  begin
-    Create(Result);
-    SetLeft(TControl.AdjustToDPI(5));
-    SetTop(TControl.AdjustToDPI(125));
-    SetName('box_bf');
-    SetCaption('Break for');
-    SetToolTip('Time in minutes');
-    SetText('15');
-    SetFontColor($000000);
-  end;
-
   with box_CL do
   begin
     Create(Result);
-    SetLeft(TControl.AdjustToDPI(562));
+    SetLeft(TControl.AdjustToDPI(25));
     SetTop(TControl.AdjustToDPI(270));
     SetName('box_cl');
     SetCaption('Collect Limit');
@@ -611,45 +490,11 @@ begin
     SetFontColor($000000);
   end;
 
-  with cb_Sleeps do
-  begin
-    Create(Result);
-    SetLeft(TControl.AdjustToDPI(200));
-    SetTop(TControl.AdjustToDPI(55));
-    SetName('cb_sleeps');
-    SetCaption('Take sleeps');
-    SetFontColor($000000);
-  end;
-
-  with box_SA do
-  begin
-    Create(Result);
-    SetLeft(TControl.AdjustToDPI(200));
-    SetTop(TControl.AdjustToDPI(75));
-    SetName('box_sa');
-    SetCaption('Sleep at');
-    SetToolTip('Time in 24Hr format');
-    SetText('11:00:00');
-    SetFontColor($000000);
-  end;
-
-  with box_SF do
-  begin
-    Create(Result);
-    SetLeft(TControl.AdjustToDPI(200));
-    SetTop(TControl.AdjustToDPI(125));
-    SetName('box_sf');
-    SetCaption('Sleep for');
-    SetToolTip('Time in hours');
-    SetText('2');
-    SetFontColor($000000);
-  end;
-
   { Setup general settings }
   with lb_Script do
   begin
     Create(Result);
-    SetLeft(TControl.AdjustToDPI(562));
+    SetLeft(TControl.AdjustToDPI(25));
     SetTop(TControl.AdjustToDPI(10));
     SetFontColor($000000);
     GetFont().SetSize(15);
@@ -659,7 +504,7 @@ begin
   with lcb_Col do
   begin
     Create(Result);
-    SetLeft(TControl.AdjustToDPI(562));
+    SetLeft(TControl.AdjustToDPI(25));
     SetTop(TControl.AdjustToDPI(45));
     SetName('lcb_Col');
     SetCaption('Collect');
@@ -673,7 +518,7 @@ begin
   with lcb_Method do
   begin
     Create(Result);
-    SetLeft(TControl.AdjustToDPI(562));
+    SetLeft(TControl.AdjustToDPI(25));
     SetTop(TControl.AdjustToDPI(80));
     SetName('lcb_Method');
     SetCaption('Method');
@@ -684,8 +529,8 @@ begin
   with lcb_bloom do
   begin
     Create(Result);
-    SetLeft(562);
-    SetTop(115);
+    SetLeft(TControl.AdjustToDPI(25));
+    SetTop(TControl.AdjustToDPI(115));
     SetName('lcb_bloom');
     SetCaption('Bloom with');
     SetFontColor($000000);
@@ -725,7 +570,7 @@ begin
   with lcb_rpouch do
   begin
     Create(Result);
-    SetLeft(TControl.AdjustToDPI(562));
+    SetLeft(TControl.AdjustToDPI(25));
     SetTop(TControl.AdjustToDPI(150));
     SetName('lcb_rpouch');
     SetCaption('Rune pouch');
@@ -739,7 +584,7 @@ begin
   with cb_farmruns do
   begin
     Create(Result);
-    SetLeft(TControl.AdjustToDPI(562));
+    SetLeft(TControl.AdjustToDPI(25));
     SetTop(TControl.AdjustToDPI(190));
     SetName('cb_farmruns');
     SetFontColor($000000);
@@ -749,7 +594,7 @@ begin
   with cb_bhruns do
   begin
     Create(Result);
-    SetLeft(TControl.AdjustToDPI(562));
+    SetLeft(TControl.AdjustToDPI(25));
     SetTop(TControl.AdjustToDPI(210));
     SetName('cb_bhruns');
     SetFontColor($000000);
@@ -759,14 +604,12 @@ begin
   with cb_hardcore do
   begin
     Create(Result);
-    SetLeft(TControl.AdjustToDPI(562));
+    SetLeft(TControl.AdjustToDPI(25));
     SetTop(TControl.AdjustToDPI(230));
     SetName('cb_hardcore');
     SetFontColor($000000);
     SetCaption('Hardcore acc mode');
   end;
-  if (SCConfig.maxrunforint <> 0) then
-    box_Run.SetText(ToStr(SCConfig.maxrunforint));
 
   if (SCConfig.collectcountint <> 0) then
     box_CL.SetText(ToStr(SCConfig.collectcountint));
@@ -782,60 +625,18 @@ begin
 
   if SCConfig.brunEnabled then
     cb_bhruns.CheckBox.SetChecked(True);
-
-  if SCConfig.tbreakenabled then
-  begin
-    cb_Breaks.CheckBox.SetChecked(True);
-    box_BA.SetText(ToStr(SCConfig.breakintervalint));
-    box_BF.SetText(ToStr(SCConfig.breaklengthint));
-  end;
-
-  if SCConfig.tsleepenabled then
-  begin
-    cb_Sleeps.CheckBox.SetChecked(True);
-    box_SA.SetText(SCConfig.sleepintervalstr);
-    box_SF.SetText(ToStr(SCConfig.sleeplengthint));
-  end;
 end;
 
 procedure TScriptForm.Setup(caption: String = 'Script Form'; size: TPoint = [750, 500]; allowResize: Boolean = False); override;
-var
-  Img: TPicture;
-  BGImg: TImage;
-  SButton: TButton;
 begin
   inherited;
 
-  Img.init();
-
-  try
-    Img.LoadFromFile('Resources\SCOL2GUI.png');
-  except
-    writeln('Could not load the gui image')
-  finally
-  end;
-
-  with BGImg do
-  begin
-    Init(Self.PageControl);
-    SetParent(Self.PageControl);
-    SetBounds(0,0,Self.Form.getWidth,Self.Form.getHeight);
-    SetPicture(Img);
-  end;
-
-  Self.Start.setVisible(False);
-  with SButton do
-  begin
-    Create(Self.Form);
-    SetBounds(Self.Form.GetRight-190, Self.Form.GetBottom-70, 180, 60);
-    GetFont.SetName('Bahnschrift');
-    GetFont.SetSize(15);
-    SetCaption('Run');
-    SetOnClick(@Self.StartScript);
-  end;
+  Self.Start.SetOnClick(@Self.StartScript);
 
   Self.AddTab(CreateSettingsTab());
   Self.CreateAccountManager();
+  Self.CreateAntibanManager();
+  Self.CreateWaspLibSettings();
   Self.CreateFarmRunSettingsTab();
   Self.CreateBirdhouseRunSettings();
 end;
@@ -947,15 +748,16 @@ begin
   WriteLn(padR('| Items/Hr: ' + IntToStr(Round(CollectCount / (GetTimeRunning() / 3600000))), 31, ' ') + '|');
   WriteLn(padR('| Profit: ' + IntToStr(ProfitCalc), 31, ' ') + '|');
   WriteLn(padR('| Profit/Hr: ' + IntToStr(Round(ProfitCalc / (GetTimeRunning() / 3600000))), 31, ' ') + '|');
-  if Self.TakeBreaks then
+  if Antiban.Breaks <> [] then
     WriteLn(padR('| Next break: ' + SRL.MsToTime(Max(0, Round(Antiban.Breaks[0].NextAtTime - GetTimeRunning)), Time_Short), 31, ' ') + '|');
-  if Self.TakeSleeps then
+  if Antiban.Sleeps <> [] then
     WriteLn(padR('| Next sleep: ' + SRL.MsToTime(Max(0, Round(Antiban.Sleeps[0].NextAtTime - GetTimeRunning)), Time_Short), 31, ' ') + '|');
   if self.DoBHRuns then
     WriteLn(padR('| Next BH run: ' + SRL.MsToTime(BirdHouseRunner.ScriptIntervalTimer.TimeRemaining(), TTimeFormat.Time_Short), 31, ' ') + '|');
   if self.DoFarmRuns then
     WriteLn(padR('| Next farm run: ' + SRL.MsToTime(FarmRunner.ReadyTimer.TimeRemaining(), TTimeFormat.Time_Short), 31, ' ') + '|');
-  WriteLn(padR('| Shutdown: ' + ToStr(SRL.MsToTime(Self.ShutdownTime - GetTimeRunning, Time_Short)), 31, ' ') + '|');
+  if Self.ShutdownTime > 0 then
+    WriteLn(padR('| Shutdown: ' + ToStr(SRL.MsToTime(Self.ShutdownTime - GetTimeRunning, Time_Short)), 31, ' ') + '|');
   WriteLn('|==============================|');
   WriteLn('|=-=-= ~ Elixer Scripts ~ =-=-=|');
   WriteLn('|==============================|');
@@ -1710,12 +1512,16 @@ begin
   end;
 end;
 
-procedure TScript.DoLoseFocus();
-var T: Int32;
+// Shared antiban like the other Elixer scripts: skills/zoom here, inherited wires
+// the biohash mouse, shared tasks, breaks/sleeps from the Antiban Manager tab and
+// the Elixer attention engine. Zoom 0-10 covers both the collecting (0-5) and
+// Ferox banking (5-10) ranges this script sets itself.
+procedure TAntiban.Setup(); override;
 begin
-  T := SRL.NormalRange(1700,8000);
-  Antiban.DebugLn('Losing focus for '+SRL.MsToTime(T, Time_Short));
-  Antiban.LoseFocus(T);
+  Self.Skills  := [ESkill.MAGIC, ESkill.AGILITY, ESkill.TOTAL];
+  Self.MinZoom := 0;
+  Self.MaxZoom := 10;
+  inherited;
 end;
 
 procedure TScript.DoAntiban();
@@ -1734,8 +1540,8 @@ end;
 
 procedure TScript.SetupAntiban();
 begin
-  Antiban.AddTask((ONE_MINUTE*1)*Self.ABTimeMod,  @Mouse.RandomMovement);
-  Antiban.AddTask((ONE_MINUTE*4)*Self.ABTimeMod,  @Self.DoLoseFocus);
+  Antiban.SetupBiometrics();
+  Antiban.Setup();
 end;
 
 function TWalkerObject.GetCuboidArray(me: TPoint = []): TCuboidExArray;   override;
@@ -2588,8 +2394,6 @@ begin
     BirdhouseRunner.Init();
 
   Self.Version := 'Rev ' + {$MACRO SCRIPT_REVISION};
-  Mouse.Speed := SRL.NormalRange(18, 21);
-  Mouse.MissChance := 3;
   Mouse.Distribution := MOUSE_DISTRIBUTION_GAUSS;
 
   Self.SetupAntiban();
@@ -3350,12 +3154,6 @@ end;
 begin
   //WaspClient.CheckSubscription(True);
   SettingsHandler.CheckGPUPlugin();
-
-  if (not DirectoryExists(AppPath+'\Resources\')) then
-    CreateDirectory(AppPath+'\Resources');
-
-  if (not FileExists(AppPath+'\Resources\SCOL2GUI.png')) then
-    DownloadToFile('https://raw.githubusercontent.com/TwistedSlayerHelm/Images/refs/heads/main/gui/SCOL2GUI.png', AppPath+'\Resources\SCOL2GUI.png');
 
   if FileExists(AppPath+'\Includes\Farm') then
     DeleteFile(AppPath+'\Includes\Farm');

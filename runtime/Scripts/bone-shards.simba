@@ -19,7 +19,6 @@ Type
 
     StartXP,ShardsUsed,
     BonesCrafted          : Int32;
-    TakeBreaks,TakeSleeps,
     SKBones               : Boolean;
     Bowl,Shrine,Altar,
     Renu,BankTable        : TGameObjectV2;
@@ -43,26 +42,10 @@ begin
   WriteLn('[Bot]: '+Message);
 end;
 
-procedure TScript.DownloadToFile(const URL, Filename: string);
-var
-  Client: Int32;
-begin
-  Self.WriteMsg('Downloading assets');
-  Client := InitializeHTTPClient(False);
-  try
-    GetHTTPPageEx(Client, URL, Filename);
-  finally
-    FreeHTTPClient(Client);
-  end;
-end;
-
 procedure TGUI.StartScript(Sender: TObject); override;
 var
   S                   : TObject;
   MaxRun              : Int32;
-  e_Run,e_BA,e_BF,
-  e_SA,e_SF           : TMemo;
-  cb_Breaks,cb_Sleeps,
   cb_SKBones          : TCheckBox;
 begin
   inherited;
@@ -70,28 +53,10 @@ begin
   Self.Form.Close();
   Bot.WriteMsg('Starting script');
 
-{ Time settings }
-  e_Run             := Self.Form.GetChild('box_run_edit');
-  MaxRun            := StrToInt(e_Run.getText);
+{ Time settings: "Max time" from the shared WaspLib Settings tab, in minutes; 0 = no limit.
+  Breaks/sleeps come from the shared Antiban Manager tab. }
+  MaxRun            := WLSettings.MaxTime();
   Bot.ShutdownTime  := (MaxRun * 60000) + Random(- (MaxRun * 6000), (MaxRun * 6000));
-
-  cb_Breaks         := Self.Form.GetChild('cb_breaks_checkbox');
-  Bot.TakeBreaks    := cb_Breaks.IsChecked;
-  if Bot.TakeBreaks then
-  begin
-    e_BA            := Self.Form.GetChild('box_ba_edit');
-    e_BF            := Self.Form.GetChild('box_bf_edit');
-    Antiban.AddBreak(ONE_MINUTE*StrToInt(e_BA.getText),ONE_MINUTE*StrToInt(e_BF.getText), 0.15, 1.0);
-  end;
-
-  cb_Sleeps         := Self.Form.GetChild('cb_sleeps_checkbox');
-  Bot.TakeSleeps    := cb_Sleeps.IsChecked;
-  if Bot.TakeSleeps then
-  begin
-    e_SA            := Self.Form.GetChild('box_sa_edit');
-    e_SF            := Self.Form.GetChild('box_sf_edit');
-    Antiban.AddSleep(e_SA.getText, StrToInt(e_SF.getText) * ONE_HOUR, 0.1, 1.0);
-  end;
 
 { Misc. settings }
   cb_SKBones        := Self.Form.GetChild('cb_skbones_checkbox');
@@ -102,128 +67,20 @@ end;
 
 function TGUI.CreateSettingsTab(): TTabSheet;
 var
-  lb_Time,lb_Misc     : TLabel;
-  tp_Time,tp_Misc     : TPanel;
-  cb_Breaks,cb_Sleeps,
+  lb_Misc             : TLabel;
+  tp_Misc             : TPanel;
   cb_SKBones          : TLabeledCheckBox;
-  box_Run,box_BA,
-  box_BF,box_SA,box_SF: TLabeledEdit;
 begin
   Result.Init(nil);
   Result.SetCaption('Script settings');
   Result.SetName('Settings_Tab');
 
-{ Setup time settings }
-  with lb_Time do
-  begin
-    Create(Result);
-    SetLeft(TControl.AdjustToDPI(30));
-    SetTop(TControl.AdjustToDPI(10));
-    SetFontColor(2145591);
-    GetFont().SetSize(15);
-    SetCaption('Time settings');
-  end;
-
-  with box_Run do
-  begin
-    Create(Result);
-    SetLeft(TControl.AdjustToDPI(10));
-    SetTop(TControl.AdjustToDPI(45));
-    SetName('box_Run');
-    SetCaption('Max run time');
-    SetToolTip('Time in minutes');
-    SetText('700');
-    SetFontColor($00FFFF);
-  end;
-
-  with cb_Breaks do
-  begin
-    Create(Result);
-    SetLeft(TControl.AdjustToDPI(30));
-    SetTop(TControl.AdjustToDPI(105));
-    SetName('cb_breaks');
-    SetCaption('Take breaks');
-    SetFontColor($00FFFF);
-    SetChecked(True);
-  end;
-
-  with box_BA do
-  begin
-    Create(Result);
-    SetLeft(TControl.AdjustToDPI(10));
-    SetTop(TControl.AdjustToDPI(125));
-    SetName('box_ba');
-    SetCaption('Break after');
-    SetToolTip('Time in minutes');
-    SetText(ToStr(RandomRange(55,150)));
-    SetFontColor($00FFFF);
-  end;
-
-  with box_BF do
-  begin
-    Create(Result);
-    SetLeft(TControl.AdjustToDPI(10));
-    SetTop(TControl.AdjustToDPI(170));
-    SetName('box_bf');
-    SetCaption('Break for');
-    SetToolTip('Time in minutes');
-    SetText(ToStr(RandomRange(7,25)));
-    SetFontColor($00FFFF);
-  end;
-
-  with cb_Sleeps do
-  begin
-    Create(Result);
-    SetLeft(TControl.AdjustToDPI(30));
-    SetTop(TControl.AdjustToDPI(220));
-    SetName('cb_sleeps');
-    SetCaption('Take sleeps');
-    SetFontColor($00FFFF);
-  end;
-
-  with box_SA do
-  begin
-    Create(Result);
-    SetLeft(TControl.AdjustToDPI(10));
-    SetTop(TControl.AdjustToDPI(240));
-    SetName('box_sa');
-    SetCaption('Sleep at');
-    SetToolTip('Time in 24Hr format');
-    SetText(ToStr(RandomRange(20,22))+':'+ToStr(RandomRange(0,59))+':00');
-    SetFontColor($00FFFF);
-  end;
-
-  with box_SF do
-  begin
-    Create(Result);
-    SetLeft(TControl.AdjustToDPI(10));
-    SetTop(TControl.AdjustToDPI(285));
-    SetName('box_sf');
-    SetCaption('Sleep for');
-    SetToolTip('Time in hours');
-    SetText(ToStr(RandomRange(6,9)));
-    SetFontColor($00FFFF);
-  end;
-
-  tp_Time.Create(Result);
-  tp_Time.setBevelWidth(2);
-  tp_Time.SetBounds(box_Run.GetLeft-8,box_Run.GetTop-6,box_SF.GetWidth+16,(box_SF.GetBottom-box_Run.GetTop)+12);
-
-  box_Run.BringToFront;
-  cb_Breaks.BringToFront;
-  box_BA.BringToFront;
-  box_BF.BringToFront;
-  cb_Sleeps.BringToFront;
-  box_SA.BringToFront;
-  box_SF.BringToFront;
-
 { Setup misc. settings }
   with lb_Misc do
   begin
     Create(Result);
-    SetLeft(TControl.AdjustToDPI(280));
+    SetLeft(TControl.AdjustToDPI(30));
     SetTop(TControl.AdjustToDPI(10));
-    SetFontColor(2145591);
     GetFont().SetSize(15);
     SetCaption('Misc settings');
   end;
@@ -231,11 +88,10 @@ begin
   with cb_SKBones do
   begin
     Create(Result);
-    SetLeft(TControl.AdjustToDPI(270));
+    SetLeft(TControl.AdjustToDPI(20));
     SetTop(lb_Misc.GetBottom+TControl.AdjustToDPI(20));
     SetName('cb_skbones');
     SetCaption('Process sun-kissed bones');
-    SetFontColor($00FFFF);
   end;
 
   tp_Misc.Create(Result);
@@ -246,38 +102,15 @@ begin
 end;
 
 procedure TGUI.Setup(caption: String = 'Script Form'; size: TPoint = [750, 500]; allowResize: Boolean = False); override;
-var
-  Img    : TPicture;
-  BGImg  : TImage;
-  SButton: TButton;
 begin
   inherited;
 
-  Img.init();
-  Img.LoadFromFile('Resources\AeroMoonsGUIBG.png');
-
-  with BGImg do
-  begin
-    Init(Self.PageControl);
-    SetParent(Self.PageControl);
-    SetPicture(Img);
-    SetBounds(0,0,Self.Form.getWidth,Self.Form.getHeight);
-    SetStretch(True);
-  end;
-
-  Self.Start.setVisible(False);
-  with SButton do
-  begin
-    Create(Self.Form);
-    SetBounds(Self.Form.GetRight-190, Self.Form.GetBottom-70, 180, 60);
-    GetFont.SetName('Bahnschrift');
-    GetFont.SetSize(15);
-    SetCaption('Start!');
-    SetOnClick(@Self.StartScript);
-  end;
+  Self.Start.SetOnClick(@Self.StartScript);
 
   Self.AddTab(Self.CreateSettingsTab());
   Self.CreateAccountManager();
+  Self.CreateAntibanManager();
+  Self.CreateWaspLibSettings();
 end;
 
 // by Rasta Magician, veteran SRL-er
@@ -386,12 +219,15 @@ begin
   Result := Self.Items.InteractSlot(slot, option);
 end;
 
-procedure TAntiban.DoLoseFocus();
-Var T: Int32;
+// Shared antiban like the other Elixer scripts: skills/zoom here, inherited wires
+// the biohash mouse, shared tasks, breaks/sleeps from the Antiban Manager tab and
+// the Elixer attention engine.
+procedure TAntiban.Setup(); override;
 begin
-  T := SRL.NormalRange(1700,5000);
-  Self.DebugLn('Losing focus for '+SRL.MsToTime(T, Time_Short));
-  Self.LoseFocus(T);
+  Self.Skills  := [ESkill.PRAYER, ESkill.TOTAL];
+  Self.MinZoom := 5;
+  Self.MaxZoom := 30;
+  inherited;
 end;
 
 procedure BreakPause(Task: PBreakTask);
@@ -405,7 +241,7 @@ end;
 procedure BreakResume(Task: PBreakTask);
 var T: PBreakTask;
 begin
-  if GetTimeRunning() > Bot.ShutdownTime then
+  if (Bot.ShutdownTime > 0) and (GetTimeRunning() > Bot.ShutdownTime) then
     TerminateScript('Time to shutdown');
 
   Bot.TrueRunTime.Resume;
@@ -424,7 +260,7 @@ end;
 procedure SleepResume(Task: PSleepTask);
 Var T: PSleepTask;
 begin
-  if GetTimeRunning() > Bot.ShutdownTime then
+  if (Bot.ShutdownTime > 0) and (GetTimeRunning() > Bot.ShutdownTime) then
     TerminateScript('Time to shutdown');
 
   Bot.TrueRunTime.Resume;
@@ -461,47 +297,36 @@ begin
     VArr += ToStr(SRL.FormatNumber(Self.ShardsUsed, 2), '(', SRL.FormatNumber(Round(Self.ShardsUsed / (RunTime / 1000 / 60 / 60)),2), ' / hr)');
   end;
 
-  if Self.TakeBreaks then
+  if Antiban.Breaks <> [] then
   begin
     SArr += 'Until break';
     VArr += Antiban.TimeUntilBreak(Antiban.Breaks[0]);
   end;
 
-  if Self.TakeSleeps then
+  if Antiban.Sleeps <> [] then
   begin
     SArr += 'Until sleep';
     VArr += SRL.MsToTime(Max(0, Round(Antiban.Sleeps[0].NextAtTime - GetTimeRunning)), TIME_BARE);
   end;
 
-  SArr += 'Shutdown';
-  VArr += ToStr(SRL.MsToTime(Self.ShutdownTime - GetTimeRunning, Time_Short));
+  if Self.ShutdownTime > 0 then
+  begin
+    SArr += 'Shutdown';
+    VArr += ToStr(SRL.MsToTime(Self.ShutdownTime - GetTimeRunning, Time_Short));
+  end;
 
   ProgReport(1, 'AeroShards', '', Self.Version, SArr, VArr);
 end;
 
 procedure TScript.SetupAntiban();
 begin
-  Antiban.Skills += ESkill.PRAYER;
-  Antiban.AddTask(ONE_SECOND*45, @Mouse.RandomMovement);
-  Antiban.AddTask(ONE_MINUTE*2,  @Antiban.RandomRotate);
-  Antiban.AddTask(ONE_MINUTE*6,  @Antiban.HoverMSItems);
-  Antiban.AddTask(ONE_MINUTE*8,  @Antiban.HoverMSNPCs);
-  Antiban.AddTask(ONE_MINUTE*7,  @Antiban.HoverMSPlayers);
-  Antiban.AddTask(ONE_MINUTE*7,  @Antiban.DoLoseFocus);
-  Antiban.AddTask(ONE_MINUTE*25, @Antiban.HoverSkills);
-  Antiban.AddBreak(ONE_MINUTE*18, ONE_SECOND*40, 0.2, 0.0);
+  Antiban.SetupBiometrics();
+  Antiban.Setup();
 
-  if Self.TakeBreaks then
-  begin
-    Antiban.OnStartBreak  := @BreakPause;
-    Antiban.OnFinishBreak := @BreakResume;
-  end;
-
-  if Self.TakeSleeps then
-  begin
-    Antiban.OnStartSleep  := @SleepPause;
-    Antiban.OnFinishSleep := @SleepResume;
-  end;
+  Antiban.OnStartBreak  := @BreakPause;
+  Antiban.OnFinishBreak := @BreakResume;
+  Antiban.OnStartSleep  := @SleepPause;
+  Antiban.OnFinishSleep := @SleepResume;
 end;
 
 procedure TScript.DeselectItems;
@@ -1083,7 +908,7 @@ begin
 
   LastXP := XPBar.Read;
 
-  While (GetTimeRunning() < Self.ShutdownTime) do
+  While (Self.ShutdownTime = 0) or (GetTimeRunning() < Self.ShutdownTime) do
   begin
     Self.DeselectItems;
 
@@ -1164,9 +989,7 @@ procedure TScript.Init();
 var BoneSet: TItem;
 begin
   Self.Version            := 'Rev '+{$MACRO SCRIPT_REVISION};
-  Mouse.Speed             := Random(21, 27);
   Mouse.CanIdle           := False;
-  Mouse.MissChance        := 13;
   Mouse.Distribution      := MOUSE_DISTRIBUTION_GAUSS;
 
   if (not GameClient.IsLoggedIn) then
@@ -1267,14 +1090,7 @@ begin
   ClearDebug;
   GameClient.Image.Clear;
 
-  if (not DirectoryExists(AppPath+'\Resources\')) then
-    CreateDirectory(AppPath+'\Resources');
-
-  if (not FileExists(AppPath+'\Resources\AeroMoonsGUIBG.png')) then
-    DownloadToFile('https://i.imgur.com/mlmCdn5.png', AppPath+'\Resources\AeroMoonsGUIBG.png');
-
   GUI.Setup('AeroShards', [755,500]);
-  GUI.PageControl.SetAllChildsFontColor($00FFFF);
   GUI.Run;
 
   {$IFNDEF SRL_DISABLE_REMOTEINPUT}
