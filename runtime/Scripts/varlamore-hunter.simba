@@ -2238,6 +2238,7 @@ begin
   Self.OnTabChanged(@Self.OnTabChanged);
   Self.CreateAccountManager(Tab);
   Self.CreateAntibanManager();
+  Self.CreateWaspLibSettings(); // shared settings tab incl. "Max time" (runtime limit)
   inherited;
 end;
 
@@ -2599,6 +2600,14 @@ begin
 
   if ReportTimer.ElapsedTime() > 120000 then
     PrintProgress();
+
+  // osrs-bot: honour the shared "Max time" setting (WaspLib Settings tab, minutes;
+  // 0 = off) so this script stops at the configured runtime like the others do.
+  if (WLSettings.MaxTime() > 0) and (GetTimeRunning() > WLSettings.MaxTime() * ONE_MINUTE) then
+  begin
+    WriteDebug('Max runtime reached - stopping.');
+    Exit(True);
+  end;
 
   Result := InactivityTimer.ElapsedTime() > 300000;
 end;
