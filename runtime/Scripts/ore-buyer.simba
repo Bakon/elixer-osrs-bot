@@ -22,7 +22,7 @@ type
     ShopFor, Status,
     TaskMode            : String;
     ItemCount,  World,
-    ABTimeMod, BuyLimit,
+    BuyLimit,
     OreCount,
     Totallimit,
     ShopCycles,
@@ -37,8 +37,7 @@ type
     BankObj, Ordan      : TGameObject;
     Worlds, ICount      : TIntegerArray;
     Buy                 : TItemArray;
-    WalkSearch, TakeBreaks,
-    TakeSleeps,
+    WalkSearch,
     Restore,
     BagFull             : Boolean;
     RSW                 : TWalker;
@@ -68,8 +67,8 @@ end;
 procedure TScriptForm.StartScript(sender: TObject); override;
 var
   MaxRun, BuyLimit, TotalLimit: Int32;
-  e_Run,e_BA,e_BF,e_SA,e_SF, B_lim, t_lim: TEdit;
-  cb_Breaks,cb_Sleeps, Stam: TCheckBox;
+  B_lim, t_lim: TEdit;
+  Stam: TCheckBox;
   Loc,Buy: TComboBox;
 begin
   inherited;
@@ -85,28 +84,10 @@ begin
   TotalLimit := StrToInt(T_lim.getText());
   Bot.Totallimit := (TotalLimit);
 
-{ Time settings }
-  e_Run            := Self.Form.GetChild('box_run_edit');
-  MaxRun           := StrToInt(e_Run.getText());
+{ Time settings: "Max time" from the shared WaspLib Settings tab, in minutes; 0 = no limit.
+  Breaks/sleeps come from the shared Antiban Manager tab. }
+  MaxRun           := WLSettings.MaxTime();
   Bot.ShutdownTime := (MaxRun * 60000) + Random(- (MaxRun * 6000), (MaxRun * 6000));
-
-  cb_Breaks        := Self.Form.GetChild('cb_breaks_checkbox');
-  Bot.TakeBreaks   := cb_Breaks.IsChecked;
-  if Bot.TakeBreaks then
-  begin
-    e_BA           := Self.Form.GetChild('box_ba_edit');
-    e_BF           := Self.Form.GetChild('box_bf_edit');
-    Antiban.AddBreak(ONE_MINUTE*StrToInt(e_BA.getText()),ONE_MINUTE*StrToInt(e_BF.getText()), 0.15, 1.0);
-  end;
-
-  cb_Sleeps        := Self.Form.GetChild('cb_sleeps_checkbox');
-  Bot.TakeSleeps   := cb_Sleeps.IsChecked;
-  if Bot.TakeSleeps then
-  begin
-    e_SA           := Self.Form.GetChild('box_sa_edit');
-    e_SF           := Self.Form.GetChild('box_sf_edit');
-    Antiban.AddSleep(e_SA.getText(), StrToInt(e_SF.getText()) * ONE_HOUR, 0.1, 1.0);
-  end;
 
 { Script settings }
   Loc  := Self.Form.GetChild('lcb_loc_combobox');
@@ -136,114 +117,21 @@ function TScriptForm.CreateSettingsTab(): TTabSheet;
   end;
 
 var
-  lb_Time,lb_Script: TLabel;
-  cb_Breaks,cb_Sleeps, cb_stam : TLabeledCheckBox;
-  box_Run,box_BA,box_BF,
-  box_SA,box_SF, box_BL, box_TL: TLabeledEdit;
+  lb_Script: TLabel;
+  cb_stam : TLabeledCheckBox;
+  box_BL, box_TL: TLabeledEdit;
   lcb_Buy: TLabeledComboBox
 begin
   Result.Init(nil);
   Result.SetCaption('Script settings');
   Result.SetName('Settings_Tab');
 
-{ Setup time settings }
-  with lb_Time do
-  begin
-    Create(Result);
-    SetLeft(TControl.AdjustToDPI(135));
-    SetTop(TControl.AdjustToDPI(10));
-    SetFontColor($000000);
-    GetFont().SetSize(15);
-    SetCaption('Time Settings');
-  end;
-
-  with box_Run do
-  begin
-    Create(Result);
-    SetLeft(TControl.AdjustToDPI(562));
-    SetTop(TControl.AdjustToDPI(310));
-    SetName('box_Run');
-    SetCaption('Run for');
-    SetToolTip('Time in minutes');
-    SetText('300');
-    SetFontColor($FFFFFF);
-  end;
-
-  with cb_Breaks do
-  begin
-    Create(Result);
-    SetLeft(TControl.AdjustToDPI(90));
-    SetTop(TControl.AdjustToDPI(55));
-    SetName('cb_breaks');
-    SetCaption('Take breaks');
-    SetFontColor($FFFFFF);
-  end;
-
-  with box_BA do
-  begin
-    Create(Result);
-    SetLeft(TControl.AdjustToDPI(5));
-    SetTop(TControl.AdjustToDPI(75));
-    SetName('box_ba');
-    SetCaption('Break after');
-    SetToolTip('Time in minutes');
-    SetText('60');
-    SetFontColor($FFFFFF);
-  end;
-
-  with box_BF do
-  begin
-    Create(Result);
-    SetLeft(TControl.AdjustToDPI(5));
-    SetTop(TControl.AdjustToDPI(125));
-    SetName('box_bf');
-    SetCaption('Break for');
-    SetToolTip('Time in minutes');
-    SetText('15');
-    SetFontColor($FFFFFF);
-  end;
-
-  with cb_Sleeps do
-  begin
-    Create(Result);
-    SetLeft(TControl.AdjustToDPI(290));
-    SetTop(TControl.AdjustToDPI(55));
-    SetName('cb_sleeps');
-    SetCaption('Take sleeps');
-    SetFontColor($FFFFFF);
-  end;
-
-  with box_SA do
-  begin
-    Create(Result);
-    SetLeft(TControl.AdjustToDPI(200));
-    SetTop(TControl.AdjustToDPI(75));
-    SetName('box_sa');
-    SetCaption('Sleep at');
-    SetToolTip('Time in 24Hr format');
-    SetText('11:00:00');
-    SetFontColor($000000);
-  end;
-
-  with box_SF do
-  begin
-    Create(Result);
-    SetLeft(TControl.AdjustToDPI(200));
-    SetTop(TControl.AdjustToDPI(125));
-    SetName('box_sf');
-    SetCaption('Sleep for');
-    SetToolTip('Time in hours');
-    SetText('2');
-    SetFontColor($000000);
-  end;
-
 { Setup general settings }
   with lb_Script do
   begin
     Create(Result);
-    SetLeft(TControl.AdjustToDPI(562));
+    SetLeft(TControl.AdjustToDPI(25));
     SetTop(TControl.AdjustToDPI(10));
-    SetFontColor($FFFFFF);
     GetFont().SetSize(15);
     SetCaption('General settings');
   end;
@@ -251,11 +139,10 @@ begin
   with lcb_Buy do
   begin
     Create(Result);
-    SetLeft(TControl.AdjustToDPI(562));
+    SetLeft(TControl.AdjustToDPI(25));
     SetTop(TControl.AdjustToDPI(45));
     SetName('lcb_buy');
     SetCaption('Buying');
-    SetFontColor($FFFFFF);
     ComboBox.SetFontColor(0);
     AddItemArray(ALL_ORES);
     SetItemIndex(0);
@@ -264,10 +151,9 @@ begin
   with cb_Stam do
   begin
     Create(Result);
-    SetLeft(TControl.AdjustToDPI(562));
+    SetLeft(TControl.AdjustToDPI(25));
     SetTop(TControl.AdjustToDPI(135));
     SetName('cb_stam');
-    SetFontColor($FFFFFF);
     SetCaption('Use Stams/Energies');
     SetVisible(True);
   end;
@@ -275,59 +161,36 @@ begin
   with box_BL do
   begin
     Create(Result);
-    SetLeft(TControl.AdjustToDPI(562));
+    SetLeft(TControl.AdjustToDPI(25));
     SetTop(TControl.AdjustToDPI(160));
     SetName('box_bl');
     SetCaption('Min Shop Stock');
     SetToolTip('Buy until how many remain');
     SetText('72');
-    SetFontColor($FFFFFF);
   end;
 
   with box_TL do
   begin
     Create(Result);
-    SetLeft(TControl.AdjustToDPI(562));
+    SetLeft(TControl.AdjustToDPI(25));
     SetTop(TControl.AdjustToDPI(205));
     SetName('box_tl');
     SetCaption('Total buy limit');
     SetToolTip('How many to buy');
     SetText('2000');
-    SetFontColor($FFFFFF);
   end;
 end;
 
 procedure TScriptForm.Setup(caption: String = 'Script Form'; size: TPoint = [750, 500]; allowResize: Boolean = False); override;
-var
-  Img: TPicture;
-  BGImg: TImage;
-  SButton: TButton;
 begin
   inherited;
 
-  Img.init();
-  Img.LoadFromFile('Resources\SOBBGUI.png');
-  with BGImg do
-  begin
-    Init(Self.PageControl);
-    SetParent(Self.PageControl);
-    SetBounds(0,0,Self.Form.getWidth,Self.Form.getHeight);
-    SetPicture(Img);
-  end;
-
-  Self.Start.setVisible(False);
-  with SButton do
-  begin
-    Create(Self.Form);
-    SetBounds(Self.Form.GetRight-190, Self.Form.GetBottom-70, 180, 60);
-    GetFont.SetName('Bahnschrift');
-    GetFont.SetSize(15);
-    SetCaption('Run');
-    SetOnClick(@Self.StartScript);
-  end;
+  Self.Start.SetOnClick(@Self.StartScript);
 
   Self.AddTab(CreateSettingsTab());
   Self.CreateAccountManager();
+  Self.CreateAntibanManager();
+  Self.CreateWaspLibSettings();
 end;
 
 // Undo the bogged down version in WaspLib
@@ -436,17 +299,9 @@ begin
   end;
 end;
 
-procedure TScript.DoLoseFocus();
-var T: Int32;
-begin
-  T := SRL.NormalRange(1700,8000);
-  Antiban.DebugLn('Losing focus for '+SRL.MsToTime(T, Time_Short));
-  Antiban.LoseFocus(T);
-end;
-
 procedure TScript.DoAntiban();
 begin
-  if GetTimeRunning() > Self.ShutdownTime then
+  if (Self.ShutdownTime > 0) and (GetTimeRunning() > Self.ShutdownTime) then
   begin
     TerminateScript('Time to shutdown');
   end;
@@ -457,10 +312,21 @@ begin
   Self.ShopCycles := 0;
 end;
 
+// Shared antiban like the other Elixer scripts: skills/zoom here, inherited wires
+// the biohash mouse, shared tasks, breaks/sleeps from the Antiban Manager tab and
+// the Elixer attention engine. Zoom stays at 0-5 like the script sets itself.
+procedure TAntiban.Setup(); override;
+begin
+  Self.Skills  := [ESkill.TOTAL];
+  Self.MinZoom := 0;
+  Self.MaxZoom := 5;
+  inherited;
+end;
+
 procedure TScript.SetupAntiban();
 begin
-  Antiban.AddTask((ONE_MINUTE*1)*Self.ABTimeMod,  @Mouse.RandomMovement);
-  Antiban.AddTask((ONE_MINUTE*4)*Self.ABTimeMod,  @Self.DoLoseFocus);
+  Antiban.SetupBiometrics();
+  Antiban.Setup();
 end;
 
 {function WorldArrayRandomizer(const arr: array of Int32): array of Int32;
@@ -549,11 +415,12 @@ begin
   WriteLn(padR('| Runtime:' + SRL.MsToTime(GetTimeRunning, Time_Short), 31, ' ') + '|');
   WriteLn(padR('| Ores:' + IntToStr(OreCount), 31, ' ') + '|');
   WriteLn(padR('| Ores/Hr:' + IntToStr(Round(OreCount / (GetTimeRunning() / 3600000))), 31, ' ') + '|');
-  if Self.TakeBreaks then
-    WriteLn(padR('| Next break: ' + SRL.MsToTime(Max(0, Round(Antiban.Breaks[0].NextAtTime - GetTimeRunning)), Time_Short), 31, ' ') + '|');
-  if Self.TakeSleeps then
-    WriteLn(padR('| Next sleep: ' + SRL.MsToTime(Max(0, Round(Antiban.Sleeps[0].NextAtTime - GetTimeRunning)), Time_Short), 31, ' ') + '|');
-  WriteLn(padR('| Shutdown: ' + ToStr(SRL.MsToTime(Self.ShutdownTime - GetTimeRunning, Time_Short)), 31, ' ') + '|');
+  if Antiban.Breaks <> [] then
+    WriteLn(padR('| Next break: ' + SRL.MsToTime(Max(0, Round(Antiban.Breaks[0].NextAtTime - GetTimeRunning())), Time_Short), 31, ' ') + '|');
+  if Antiban.Sleeps <> [] then
+    WriteLn(padR('| Next sleep: ' + SRL.MsToTime(Max(0, Round(Antiban.Sleeps[0].NextAtTime - GetTimeRunning())), Time_Short), 31, ' ') + '|');
+  if Self.ShutdownTime > 0 then
+    WriteLn(padR('| Shutdown: ' + ToStr(SRL.MsToTime(Self.ShutdownTime - GetTimeRunning, Time_Short)), 31, ' ') + '|');
   WriteLn('|=============================|');
   WriteLn('|=============================|');
 end;
@@ -701,13 +568,9 @@ var
   z: Int32;
 begin
   Self.Version            := 'Rev '+{$MACRO SCRIPT_REVISION};
-  Mouse.Speed             := SRL.NormalRange(16, 21);
-  Mouse.MissChance        := 3;
   Mouse.Distribution      := MOUSE_DISTRIBUTION_GAUSS;
   ItemFinder.Similarity   := 0.9999;
-  ABTimeMod               := Random(1,3);
   Self.ShopCycles         := 0;
-  Self.SetupAntiban();
   Self.CalculateOreProfit();
   ItemData.GetAverage(Self.ShopFor);
 
@@ -724,6 +587,8 @@ begin
     Options.SetZoomLevel(SRL.TruncatedGauss(0,5))
   else
     MM2MS.ZoomLevel := z;
+
+  Self.SetupAntiban();
 
   EnergyHandler.MinInvPoints := 1;
   Self.RSW.ScreenWalk             := True;
@@ -807,14 +672,7 @@ begin
 end;
 
 begin
-  if (not DirectoryExists(AppPath+'\Resources\')) then
-    CreateDirectory(AppPath+'\Resources');
-
-  if (not FileExists(AppPath+'\Resources\SOBBGUI.png')) then
-    DownloadToFile('https://raw.githubusercontent.com/TwistedSlayerHelm/Images/refs/heads/main/gui/vByoXOq.png', AppPath+'\Resources\SOBBGUI.png');
-
   GUI.Setup('Ore Buyer', [750,466]);
-  GUI.PageControl.SetAllChildsFontColor($FFFFFF);
   GUI.Run();
 
   {$IFNDEF SRL_DISABLE_REMOTEINPUT}
