@@ -134,8 +134,6 @@ type
     BankObj,
     ChainUp             : TGameObject;
     WalkSearch,
-    TakeBreaks,
-    TakeSleeps,
     DoFarmRuns,
     DoBHRuns,
     InfiniteAir,
@@ -155,8 +153,6 @@ type
     frunEnabled,       // farm run
     brunEnabled,       // bh run
     startfarmEnabled,  // start with a farm run
-    tbreakenabled,      // take breaks
-    tsleepenabled,      // take sleeps
     bhusebestlogEnabled, // best log BH
     bhcraftclockworksEnabled: Boolean; // clockworks BH
     banklocationint,   // bank
@@ -164,14 +160,9 @@ type
     teleportmethodint, // tp method
     bhlogint,          // blog type BH
     bhrunint,          // run interval BH
-    maxrunforint,      // max run for
-    breakintervalint,  // break interval
-    breaklengthint,    // break length
-    sleeplengthint,    // sleep length
     returnint,         // return option
     loginindexint: int32;     // LoginIndex
-    bhseed, // string BH
-    sleepintervalstr  : string; //sleep interval string
+    bhseed            : string; // string BH
   end;
 
 var
@@ -186,7 +177,7 @@ end;
 
 procedure TIniConfig.Init();
 var
-  frun, brun, tbreak, tsleep,
+  frun, brun,
   bhbestlog, bhclockworks : string;
 begin
    frun := ReadINI('SoloFBH General', 'Farm runs', AppPath+'Configs/StudentsSettings');
@@ -195,19 +186,8 @@ begin
    brun := ReadINI('SoloFBH General', 'BH runs', AppPath+'Configs/StudentsSettings');
    self.brunEnabled := StrToBoolDef(brun, False);
 
-   tbreak := ReadINI('SoloFBH General', 'Take breaks', AppPath+'Configs/StudentsSettings');
-   self.tbreakenabled := StrToBoolDef(tbreak, False);
-
-   tsleep := ReadINI('SoloFBH General', 'Take sleeps', AppPath+'Configs/StudentsSettings');
-   self.tsleepenabled := StrToBoolDef(tsleep, False);
-
    SoloFBH.banklocationint := StrToIntDef(ReadINI('SoloFBH General', 'Bank location', AppPath+'Configs/StudentsSettings'), 0);
    SoloFBH.teleportmethodint := StrToIntDef(ReadINI('SoloFBH General', 'Teleport method', AppPath+'Configs/StudentsSettings'), 0);
-   SoloFBH.maxrunforint := StrToIntDef(ReadINI('SoloFBH General', 'Max run for', AppPath+'Configs/StudentsSettings'), 600);
-   SoloFBH.breakintervalint := StrToIntDef(ReadINI('SoloFBH General', 'Break interval', AppPath+'Configs/StudentsSettings'), 60);
-   SoloFBH.breaklengthint := StrToIntDef(ReadINI('SoloFBH General', 'Break length', AppPath+'Configs/StudentsSettings'), 15);
-   SoloFBH.sleepintervalstr := ReadINI('SoloFBH General', 'Sleep interval', AppPath+'Configs/StudentsSettings');
-   SoloFBH.sleeplengthint := StrToIntDef(ReadINI('SoloFBH General', 'Sleep length', AppPath+'Configs/StudentsSettings'), 8);
 
    SoloFBH.bhlogint := StrToIntDef(ReadINI('SoloFBH BH Tab', 'BH logs', AppPath+'Configs/StudentsSettings'), 0);
    BHIncludeGUILogType := ELogType(SoloFBH.bhlogint);
@@ -234,15 +214,8 @@ procedure TIniConfig.Write();
 begin
   WriteIni('SoloFBH General', 'Farm runs', ToStr(self.frunEnabled), AppPath+'Configs/StudentsSettings');
   WriteIni('SoloFBH General', 'BH runs', ToStr(self.brunEnabled), AppPath+'Configs/StudentsSettings');
-  WriteIni('SoloFBH General', 'Max run for', ToStr(self.maxrunforint), AppPath+'Configs/StudentsSettings');
-  WriteIni('SoloFBH General', 'Take breaks', ToStr(self.tbreakenabled), AppPath+'Configs/StudentsSettings');
-  WriteIni('SoloFBH General', 'Take sleeps', ToStr(self.tsleepenabled), AppPath+'Configs/StudentsSettings');
   WriteIni('SoloFBH General', 'Bank location', ToStr(self.banklocationint), AppPath+'Configs/StudentsSettings');
   WriteIni('SoloFBH General', 'Teleport method', ToStr(self.teleportmethodint), AppPath+'Configs/StudentsSettings');
-  WriteIni('SoloFBH General', 'Break interval', ToStr(self.breakintervalint), AppPath+'Configs/StudentsSettings');
-  WriteIni('SoloFBH General', 'Break length', ToStr(self.breaklengthint), AppPath+'Configs/StudentsSettings');
-  WriteIni('SoloFBH General', 'Sleep interval', Self.sleepintervalstr, AppPath+'Configs/StudentsSettings');
-  WriteIni('SoloFBH General', 'Sleep length', ToStr(self.sleeplengthint), AppPath+'Configs/StudentsSettings');
 
   WriteIni('SoloFBH BH Tab', 'BH logs', ToStr(Ord(BirdHouseRunner.LogType)), AppPath+'Configs/StudentsSettings');
   WriteIni('SoloFBH BH Tab', 'BH seed', BirdHouseRunner.Seed, AppPath+'Configs/StudentsSettings');
@@ -258,8 +231,7 @@ end;
 procedure TScriptForm.StartScript(Sender: TObject); override;
 var
   MaxRun: Int32;
-  e_Run, e_BA, e_BF, e_SA, e_SF: TEdit;
-  cb_Breaks,cb_Sleeps, FarmRuns, BHRuns: TCheckBox;
+  FarmRuns, BHRuns: TCheckBox;
   Loc, teleportmethodcb : TComboBox;
 
 begin
@@ -268,29 +240,10 @@ begin
   Self.Form.Close();
   Bot.WriteMsg('Starting script');
 
-{ Time settings }
-  e_Run            := Self.Form.GetChild('box_run_edit');
-  MaxRun           := StrToInt(e_Run.getText);
+{ Time settings: "Max time" from the shared WaspLib Settings tab, in minutes; 0 = no limit.
+  Breaks/sleeps come from the shared Antiban Manager tab. }
+  MaxRun           := WLSettings.MaxTime();
   Bot.ShutdownTime := (MaxRun * 60000) + Random(- (MaxRun * 6000), (MaxRun * 6000));
-
-  cb_Breaks        := Self.Form.GetChild('cb_breaks_checkbox');
-  Bot.TakeBreaks   := cb_Breaks.IsChecked;
-
-  if Bot.TakeBreaks then
-  begin
-    e_BA           := Self.Form.GetChild('box_ba_edit');
-    e_BF           := Self.Form.GetChild('box_bf_edit');
-    Antiban.AddBreak(ONE_MINUTE*StrToInt(e_BA.getText),ONE_MINUTE*StrToInt(e_BF.getText), 0.15, 1.0);
-  end;
-
-  cb_Sleeps        := Self.Form.GetChild('cb_sleeps_checkbox');
-  Bot.TakeSleeps   := cb_Sleeps.IsChecked;
-  if Bot.TakeSleeps then
-  begin
-    e_SA           := Self.Form.GetChild('box_sa_edit');
-    e_SF           := Self.Form.GetChild('box_sf_edit');
-    Antiban.AddSleep(e_SA.getText, StrToInt(e_SF.getText) * ONE_HOUR, 0.1, 1.0);
-  end;
 
 { Script settings }
   Loc  := Self.Form.GetChild('lcb_loc_combobox');
@@ -311,22 +264,6 @@ begin
 
   SoloFBH.frunEnabled := Bot.DoFarmRuns;
   SoloFBH.brunEnabled := Bot.DoBHRuns;
-  SoloFBH.maxrunforint := MaxRun;
-
-  SoloFBH.tbreakenabled := Bot.TakeBreaks;
-  SoloFBH.tsleepenabled := Bot.TakeSleeps;
-
-  if Bot.TakeBreaks then
-  begin
-    SoloFBH.breakintervalint := StrToInt(e_BA.getText);
-    SoloFBH.breaklengthint := StrToInt(e_BF.getText);
-  end;
-
-  if Bot.TakeSleeps then
-  begin
-    SoloFBH.sleepintervalstr := e_SA.getText;
-    SoloFBH.sleeplengthint := StrToInt(e_SF.getText);
-  end;
 end;
 
 function TScriptForm.CreateSettingsTab(): TTabSheet;
@@ -401,10 +338,8 @@ begin
 end;
 
 var
-  lb_Time,lb_Script: TLabel;
-  cb_Breaks,cb_Sleeps, cb_farmruns, cb_bhruns: TLabeledCheckBox;
-  box_Run,box_BA,box_BF,
-  box_SA,box_SF: TLabeledEdit;
+  lb_Script: TLabel;
+  cb_farmruns, cb_bhruns: TLabeledCheckBox;
   lcb_Loc, lcb_tpmethod: TLabeledComboBox;
 
 begin
@@ -412,103 +347,11 @@ begin
   Result.SetCaption('Script settings');
   Result.SetName('Settings_Tab');
 
-{ Setup time settings }
-  with lb_Time do
-  begin
-    Create(Result);
-    SetLeft(TControl.AdjustToDPI(125));
-    SetTop(TControl.AdjustToDPI(10));
-    SetFontColor($000000);
-    GetFont().SetSize(15);
-    SetCaption('Time Settings');
-  end;
-
-  with box_Run do
-  begin
-    Create(Result);
-    SetLeft(TControl.AdjustToDPI(562));
-    SetTop(TControl.AdjustToDPI(310));
-    SetName('box_Run');
-    SetCaption('Run for (mins)');
-    SetToolTip('Time in minutes');
-    SetText('300');
-    SetMaxLength(5);
-    SetFontColor($000000);
-  end;
-
-  with cb_Breaks do
-  begin
-    Create(Result);
-    SetLeft(TControl.AdjustToDPI(5));
-    SetTop(TControl.AdjustToDPI(55));
-    SetName('cb_breaks');
-    SetCaption('Take breaks');
-    SetFontColor($000000);
-  end;
-
-  with box_BA do
-  begin
-    Create(Result);
-    SetLeft(TControl.AdjustToDPI(5));
-    SetTop(TControl.AdjustToDPI(75));
-    SetName('box_ba');
-    SetCaption('Break after');
-    SetToolTip('Time in minutes');
-    SetText('60');
-    SetFontColor($000000);
-  end;
-
-  with box_BF do
-  begin
-    Create(Result);
-    SetLeft(TControl.AdjustToDPI(5));
-    SetTop(TControl.AdjustToDPI(125));
-    SetName('box_bf');
-    SetCaption('Break for');
-    SetToolTip('Time in minutes');
-    SetText('15');
-    SetFontColor($000000);
-  end;
-
-  with cb_Sleeps do
-  begin
-    Create(Result);
-    SetLeft(TControl.AdjustToDPI(200));
-    SetTop(TControl.AdjustToDPI(55));
-    SetName('cb_sleeps');
-    SetCaption('Take sleeps');
-    SetFontColor($000000);
-  end;
-
-  with box_SA do
-  begin
-    Create(Result);
-    SetLeft(TControl.AdjustToDPI(200));
-    SetTop(TControl.AdjustToDPI(75));
-    SetName('box_sa');
-    SetCaption('Sleep at');
-    SetToolTip('Time in 24Hr format');
-    SetText('11:00:00');
-    SetFontColor($000000);
-  end;
-
-  with box_SF do
-  begin
-    Create(Result);
-    SetLeft(TControl.AdjustToDPI(200));
-    SetTop(TControl.AdjustToDPI(125));
-    SetName('box_sf');
-    SetCaption('Sleep for');
-    SetToolTip('Time in hours');
-    SetText('2');
-    SetFontColor($000000);
-  end;
-
 { Setup general settings }
   with lb_Script do
   begin
     Create(Result);
-    SetLeft(TControl.AdjustToDPI(562));
+    SetLeft(TControl.AdjustToDPI(25));
     SetTop(TControl.AdjustToDPI(10));
     SetFontColor($000000);
     GetFont().SetSize(15);
@@ -518,7 +361,7 @@ begin
   with lcb_Loc do
   begin
     Create(Result);
-    SetLeft(TControl.AdjustToDPI(562));
+    SetLeft(TControl.AdjustToDPI(25));
     SetTop(TControl.AdjustToDPI(45));
     SetName('lcb_loc');
     SetCaption('Location');
@@ -533,7 +376,7 @@ begin
   with lcb_tpmethod do
   begin
     Create(Result);
-    SetLeft(TControl.AdjustToDPI(562));
+    SetLeft(TControl.AdjustToDPI(25));
     SetTop(TControl.AdjustToDPI(90));
     SetName('lcb_tpmethod');
     SetCaption('Transport method');
@@ -572,7 +415,7 @@ begin
   with cb_farmruns do
   begin
     Create(Result);
-    SetLeft(TControl.AdjustToDPI(562));
+    SetLeft(TControl.AdjustToDPI(25));
     SetTop(TControl.AdjustToDPI(185));
     SetName('cb_farmruns');
     SetFontColor($000000);
@@ -582,7 +425,7 @@ begin
   with cb_bhruns do
   begin
     Create(Result);
-    SetLeft(TControl.AdjustToDPI(562));
+    SetLeft(TControl.AdjustToDPI(25));
     SetTop(TControl.AdjustToDPI(205));
     SetName('cb_bhruns');
     SetFontColor($000000);
@@ -591,63 +434,25 @@ begin
 
   lcb_Loc.SetItemIndex(SoloFBH.banklocationint);
 
-  if (SoloFBH.maxrunforint <> 0) then
-    box_Run.SetText(ToStr(SoloFBH.maxrunforint));
-
   if SoloFBH.brunEnabled then
     cb_bhruns.CheckBox.SetChecked(True);
 
   if SoloFBH.frunEnabled then
     cb_farmruns.CheckBox.SetChecked(True);
-
-  if SoloFBH.tbreakenabled then
-  begin
-    cb_Breaks.CheckBox.SetChecked(True);
-    box_BA.SetText(ToStr(SoloFBH.breakintervalint));
-    box_BF.SetText(ToStr(SoloFBH.breaklengthint));
-  end;
-
-  if SoloFBH.tsleepenabled then
-  begin
-    cb_Sleeps.CheckBox.SetChecked(True);
-    box_SA.SetText(SoloFBH.sleepintervalstr);
-    box_SF.SetText(ToStr(SoloFBH.sleeplengthint));
-  end;
 end;
 
 procedure TScriptForm.Setup(caption: String = 'Script Form'; size: TPoint = [750, 500]; allowResize: Boolean = False); override;
-var
-  Img: TPicture;
-  BGImg: TImage;
-  SButton: TButton;
 begin
   inherited;
 
-  Img.init();
-  //Img.LoadFromFile('Resources\SSSFBGUI.png');
-  with BGImg do
-  begin
-    Init(Self.PageControl);
-    SetParent(Self.PageControl);
-    SetBounds(0,0,Self.Form.getWidth,Self.Form.getHeight);
-    SetPicture(Img);
-  end;
-
-  Self.Start.setVisible(False);
-  with SButton do
-  begin
-    Create(Self.Form);
-    SetBounds(Self.Form.GetRight-190, Self.Form.GetBottom-70, 180, 60);
-    GetFont.SetName('Bahnschrift');
-    GetFont.SetSize(15);
-    SetCaption('Run');
-    SetOnClick(@Self.StartScript);
-  end;
+  Self.Start.SetOnClick(@Self.StartScript);
 
   Self.AddTab(CreateSettingsTab());
   Self.CreateAccountManager();
   Self.CreateFarmRunSettingsTab();
   Self.CreateBirdhouseRunSettings();
+  Self.CreateAntibanManager();
+  Self.CreateWaspLibSettings();
 end;
 
 function TInventory.IsOpen(): Boolean; override;
@@ -822,14 +627,15 @@ begin
   WriteLn('|--------- ~ Farm Runner ~ ---------|');
   WriteLn('|===================================|');
   WriteLn(padR('| Runtime: ' + SRL.MsToTime(GetTimeRunning, Time_Short), 36, ' ') + '|');
-  if Self.TakeBreaks then
+  if Antiban.Breaks <> [] then
     WriteLn(padR('| Next break: ' + SRL.MsToTime(Max(0, Round(Antiban.Breaks[0].NextAtTime - GetTimeRunning)), Time_Short), 36, ' ') + '|');
-  if Self.TakeSleeps then
+  if Antiban.Sleeps <> [] then
     WriteLn(padR('| Next sleep: ' + SRL.MsToTime(Max(0, Round(Antiban.Sleeps[0].NextAtTime - GetTimeRunning)), Time_Short), 36, ' ') + '|');
   if self.DoBHRuns then
     WriteLn(padR('| Next BH run: ' + SRL.MsToTime(BirdHouseRunner.ScriptIntervalTimer.TimeRemaining(), TTimeFormat.Time_Short), 36, ' ') + '|');
   if self.DoFarmRuns then
     WriteLn(padR('| Next farm run: ' + SRL.MsToTime(FarmRunner.ReadyTimer.TimeRemaining(), TTimeFormat.Time_Short), 36, ' ') + '|');
+  if Self.ShutdownTime > 0 then
     WriteLn(padR('| Shutdown: ' + ToStr(SRL.MsToTime(Self.ShutdownTime - GetTimeRunning, Time_Short)), 36, ' ') + '|');
   WriteLn('|===================================|');
   WriteLn('|=-=-=-=-=- ~ Elixer ~ -=-=-=-=-=-=-|');
@@ -2072,6 +1878,17 @@ begin
   TerminateScript('Time to shutdown');
 end;
 
+// Shared antiban like the other Elixer scripts: skills/zoom here, inherited wires
+// the biohash mouse, shared tasks, breaks/sleeps from the Antiban Manager tab and
+// the Elixer attention engine. Zoom stays at 0-5 like the script sets itself.
+procedure TAntiban.Setup(); override;
+begin
+  Self.Skills  := [ESkill.FARMING, ESkill.HUNTER, ESkill.TOTAL];
+  Self.MinZoom := 0;
+  Self.MaxZoom := 5;
+  inherited;
+end;
+
 procedure TScript.Init();
 var
   z: Int32;
@@ -2194,8 +2011,6 @@ begin
   XPbar.TotalEarnedXP();
 
   Self.Version            := 'Rev '+{$MACRO SCRIPT_REVISION};
-  Mouse.Speed             := SRL.NormalRange(18, 21);
-  Mouse.MissChance        := 3;
   Mouse.Distribution      := MOUSE_DISTRIBUTION_GAUSS;
   MyPos := Self.RSW.GetMyPos();
 
@@ -2204,6 +2019,9 @@ begin
     Options.SetZoomLevel(SRL.TruncatedGauss(0,5))
   else
     MM2MS.ZoomLevel := z;
+
+  Antiban.SetupBiometrics();
+  Antiban.Setup();
 
   RSW.EnableRunAtEnergy      := 35;
   RSW.ScreenWalk             := True;
@@ -2256,9 +2074,6 @@ end;
 
 begin
   SettingsHandler.CheckGPUPlugin();
-
-  if (not DirectoryExists(AppPath+'\Resources\')) then
-    CreateDirectory(AppPath+'\Resources');
 
   if FileExists(AppPath+'\Configs/StudentsSettings') then
   SoloFBH.Init();
