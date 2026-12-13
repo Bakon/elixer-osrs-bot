@@ -1,6 +1,7 @@
 mod client;
 mod commands;
 mod simba;
+mod updater;
 
 use std::{
     collections::HashMap,
@@ -155,6 +156,7 @@ pub fn run() {
             commands::list_local_scripts,
             commands::read_script_library,
             commands::write_script_library,
+            updater::run_update,
             commands::get_wasplib_config,
             commands::set_wasplib_value,
             commands::get_elixer_config,
