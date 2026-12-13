@@ -108,6 +108,16 @@ begin
     Self.Skills := [ESkill.HUNTER, ESkill.FISHING, ESkill.TOTAL];
     Self.MinZoom := 15;
     Self.MaxZoom := 40;
+  end
+  else if Bot.FishingFor = 'Minnow' then
+  begin
+    Self.MinZoom := 25;
+    Self.MaxZoom := 60;
+  end
+  else
+  begin
+    Self.MinZoom := 10;
+    Self.MaxZoom := 40;
   end;
 
   inherited;
