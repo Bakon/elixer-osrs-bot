@@ -70,7 +70,6 @@ type
 
     bhlogint,          // blog type BH
     bhrunint,          // run interval BH
-    maxrunforint,      // max run for
     breakintervalint,  // break interval
     breaklengthint,    //break length
     sleeplengthint,    //sleep length
@@ -220,7 +219,6 @@ begin
    SXJFIL.ttypeint := StrToIntDef(ReadINI('SXJFIL General', 'Tree type', AppPath+'Configs/StudentsSettings'), 0);
    SXJFIL.planklimitint := StrToIntDef(ReadINI('SXJFIL General', 'Plank limit', AppPath+'Configs/StudentsSettings'), 0);
 
-   SXJFIL.maxrunforint := StrToIntDef(ReadINI('SXJFIL General', 'Max run for', AppPath+'Configs/StudentsSettings'), 600);
    SXJFIL.breakintervalint := StrToIntDef(ReadINI('SXJFIL General', 'Break interval', AppPath+'Configs/StudentsSettings'), 60);
    SXJFIL.breaklengthint := StrToIntDef(ReadINI('SXJFIL General', 'Break length', AppPath+'Configs/StudentsSettings'), 15);
    SXJFIL.sleepintervalstr := ReadINI('SXJFIL General', 'Sleep interval', AppPath+'Configs/StudentsSettings');
@@ -251,7 +249,6 @@ procedure TIniConfig.Write();
 begin
   WriteIni('SXJFIL General', 'Farm runs', ToStr(self.frunEnabled), AppPath+'Configs/StudentsSettings');
   WriteIni('SXJFIL General', 'BH runs', ToStr(self.brunEnabled), AppPath+'Configs/StudentsSettings');
-  WriteIni('SXJFIL General', 'Max run for', ToStr(self.maxrunforint), AppPath+'Configs/StudentsSettings');
   WriteIni('SXJFIL General', 'Take breaks', ToStr(self.tbreakenabled), AppPath+'Configs/StudentsSettings');
   WriteIni('SXJFIL General', 'Take sleeps', ToStr(self.tsleepenabled), AppPath+'Configs/StudentsSettings');
   WriteIni('SXJFIL General', 'Break interval', ToStr(self.breakintervalint), AppPath+'Configs/StudentsSettings');
@@ -276,7 +273,7 @@ end;
 procedure TScriptForm.StartScript(Sender: TObject); override;
 var
   MaxRun, PlankLimit: Int32;
-  e_Run, p_lim: TEdit;
+  p_lim: TEdit;
   FarmRuns, BHRuns : TCheckBox;
   Method, TType : TComboBox;
 
@@ -286,9 +283,8 @@ begin
   Self.Form.Close();
   Bot.WriteMsg('Starting script');
 
-{ Time settings }
-  e_Run            := Self.Form.GetChild('box_run_edit');
-  MaxRun           := StrToInt(e_Run.getText);
+{ Time settings: "Max time" from the shared WaspLib Settings tab, in minutes; 0 = no limit. }
+  MaxRun           := WLSettings.MaxTime();
   Bot.ShutdownTime := (MaxRun * 60000) + Random(- (MaxRun * 6000), (MaxRun * 6000));
 
   p_lim  := Self.Form.GetChild('box_pl_edit');
@@ -313,7 +309,6 @@ begin
 
   SXJFIL.frunEnabled := Bot.DoFarmRuns;
   SXJFIL.brunEnabled := Bot.DoBHRuns;
-  SXJFIL.maxrunforint := MaxRun;
 end;
 
 function TScriptForm.CreateSettingsTab(): TTabSheet;
@@ -348,26 +343,13 @@ end;
 var
   lb_Script: TLabel;
   cb_farmruns, cb_bhruns: TLabeledCheckBox;
-  box_Run,Box_PL: TLabeledEdit;
+  Box_PL: TLabeledEdit;
   lcb_method, lcb_ttype: TLabeledComboBox;
 
 begin
   Result.Init(nil);
   Result.SetCaption('Script settings');
   Result.SetName('Settings_Tab');
-
-  with box_Run do
-  begin
-    Create(Result);
-    SetLeft(TControl.AdjustToDPI(562));
-    SetTop(TControl.AdjustToDPI(310));
-    SetName('box_Run');
-    SetCaption('Run for (mins)');
-    SetToolTip('Time in minutes');
-    SetText('300');
-    SetMaxLength(5);
-    SetFontColor($000000);
-  end;
 
   with box_PL do
   begin
@@ -445,9 +427,6 @@ begin
   if (SXJFIL.planklimitint <> 0) then
     box_PL.SetText(ToStr(SXJFIL.planklimitint));
 
-  if (SXJFIL.maxrunforint <> 0) then
-    box_Run.SetText(ToStr(SXJFIL.maxrunforint));
-
   if SXJFIL.brunEnabled then
     cb_bhruns.CheckBox.SetChecked(True);
 
@@ -456,37 +435,15 @@ begin
 end;
 
 procedure TScriptForm.Setup(caption: String = 'Script Form'; size: TPoint = [750, 500]; allowResize: Boolean = False); override;
-var
-  Img: TPicture;
-  BGImg: TImage;
-  SButton: TButton;
 begin
   inherited;
 
-  Img.init();
-
-  with BGImg do
-  begin
-    Init(Self.PageControl);
-    SetParent(Self.PageControl);
-    SetBounds(0,0,Self.Form.getWidth,Self.Form.getHeight);
-    SetPicture(Img);
-  end;
-
-  Self.Start.setVisible(False);
-  with SButton do
-  begin
-    Create(Self.Form);
-    SetBounds(Self.Form.GetRight-190, Self.Form.GetBottom-70, 180, 60);
-    GetFont.SetName('Bahnschrift');
-    GetFont.SetSize(15);
-    SetCaption('Run');
-    SetOnClick(@Self.StartScript);
-  end;
+  Self.Start.SetOnClick(@Self.StartScript);
 
   Self.AddTab(CreateSettingsTab());
   Self.CreateAccountManager();
   Self.CreateAntibanManager();
+  Self.CreateWaspLibSettings();
   Self.CreateFarmRunSettingsTab;
   Self.CreateBirdhouseRunSettings();
 end;
@@ -595,8 +552,11 @@ begin
     VArr += SRL.MsToTime(BirdHouseRunner.ScriptIntervalTimer.TimeRemaining, TTimeFormat.Time_Short);
   end;
 
-  SArr += 'Shutdown';
-  VArr +=  ToStr(SRL.MsToTime(Self.ShutdownTime - GetTimeRunning, Time_Short));
+  if Self.ShutdownTime > 0 then
+  begin
+    SArr += 'Shutdown';
+    VArr +=  ToStr(SRL.MsToTime(Self.ShutdownTime - Self.Runtime.ElapsedTime(), Time_Short));
+  end;
 
   ProgReport(1, 'Fossil Island Chopper','Elixer Scripts', 'Rev '+{$MACRO SCRIPT_REVISION}, SArr, VArr);
   Self.ReportTimer.Restart();

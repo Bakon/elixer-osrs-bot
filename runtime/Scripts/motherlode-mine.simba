@@ -80,8 +80,6 @@ end;
 procedure TScriptForm.StartScript(Sender: TObject); override;
 var
   S: TObject;
-  MaxRun: Int32;
-  e_Run: TEdit;
   Upper,UpperHop,DHammer,Spec: TCheckBox;
 begin
   inherited;
@@ -89,11 +87,8 @@ begin
   Self.Form.Close();
   Bot.WriteMsg('Starting script');
 
-{ Time settings }
-  e_Run            := Self.Form.GetChild('box_run_edit');
-  MaxRun           := StrToInt(e_Run.getText);
-  if MaxRun > 100000 then MaxRun := 100000;
-  Bot.ShutdownTime := (MaxRun * 60000) + Random(-Round(MaxRun*0.15),Round(MaxRun*0.15));
+{ Time settings: "Max time" from the shared WaspLib Settings tab, in minutes; 0 = no limit. }
+  Bot.ShutdownTime := Int64(WLSettings.MaxTime()) * ONE_MINUTE;
 
 { Script settings }
   Upper          := Self.Form.GetChild('cb_upper_checkbox');
@@ -114,7 +109,6 @@ var
   lb_Settings: TLabel;
   cb_Upper,cb_Upperhop,
   cb_DHammer,cb_Spec: TLabeledCheckBox;
-  box_Run: TLabeledEdit;
 begin
   Result.Init(nil);
   Result.SetCaption('Script settings');
@@ -129,22 +123,11 @@ begin
     SetCaption('Motherlode Mine settings');
   end;
 
-  with box_Run do
-  begin
-    Create(Result);
-    SetLeft(TControl.AdjustToDPI(20));
-    SetTop(TControl.AdjustToDPI(60));
-    SetName('box_Run');
-    SetCaption('Max run time (mins)');
-    SetToolTip('How long to run before stopping, in minutes.');
-    SetText('300');
-  end;
-
   with cb_Upper do
   begin
     Create(Result);
     SetLeft(TControl.AdjustToDPI(20));
-    SetTop(TControl.AdjustToDPI(115));
+    SetTop(TControl.AdjustToDPI(60));
     SetName('cb_upper');
     SetCaption('Upper level');
     SetToolTip('Mine the upper level of the Motherlode Mine.');
@@ -154,7 +137,7 @@ begin
   begin
     Create(Result);
     SetLeft(TControl.AdjustToDPI(20));
-    SetTop(TControl.AdjustToDPI(140));
+    SetTop(TControl.AdjustToDPI(85));
     SetName('cb_upperhop');
     SetCaption('Upper hopper');
     SetToolTip('Use the upper-level hopper.');
@@ -164,7 +147,7 @@ begin
   begin
     Create(Result);
     SetLeft(TControl.AdjustToDPI(20));
-    SetTop(TControl.AdjustToDPI(165));
+    SetTop(TControl.AdjustToDPI(110));
     SetName('cb_dhammer');
     SetCaption('Drop hammer');
     SetChecked(True);
@@ -175,7 +158,7 @@ begin
   begin
     Create(Result);
     SetLeft(TControl.AdjustToDPI(20));
-    SetTop(TControl.AdjustToDPI(190));
+    SetTop(TControl.AdjustToDPI(135));
     SetName('cb_spec');
     SetCaption('Dragon pickaxe boost');
     SetChecked(False);
@@ -192,6 +175,7 @@ begin
   Self.AddTab(CreateSettingsTab());
   Self.CreateAccountManager();
   Self.CreateAntibanManager();
+  Self.CreateWaspLibSettings();
 end;
 
 // by Rasta Magician, veteran SRL-er
@@ -326,8 +310,11 @@ begin
     VArr += SRL.MsToTime(Max(0, Round(Antiban.Sleeps[0].NextAtTime - GetTimeRunning)), TIME_BARE);
   end;
 
-  SArr += 'Shutdown';
-  VArr += ToStr(SRL.MsToTime(Self.ShutdownTime - GetTimeRunning, Time_Short));
+  if Self.ShutdownTime > 0 then
+  begin
+    SArr += 'Shutdown';
+    VArr += ToStr(SRL.MsToTime(Self.ShutdownTime - GetTimeRunning, Time_Short));
+  end;
 
   ProgReport(1, 'AeroMLM', '', Self.Version, SArr, VArr);
 end;
@@ -698,7 +685,7 @@ end;
 procedure BreakResume(Task: PBreakTask);
 Var T: PBreakTask;
 begin
-  if GetTimeRunning() > Bot.ShutdownTime then
+  if (Bot.ShutdownTime > 0) and (GetTimeRunning() > Bot.ShutdownTime) then
     TerminateScript('Time to shutdown');
 
   Bot.TrueRunTime.Resume;
@@ -717,7 +704,7 @@ end;
 procedure SleepResume(Task: PSleepTask);
 Var T: PSleepTask;
 begin
-  if GetTimeRunning() > Bot.ShutdownTime then
+  if (Bot.ShutdownTime > 0) and (GetTimeRunning() > Bot.ShutdownTime) then
     TerminateScript('Time to shutdown');
 
   Bot.TrueRunTime.Resume;
@@ -2205,7 +2192,7 @@ begin
       Exit;
     end;
 
-  while (GetTimeRunning() < Self.ShutdownTime) do
+  while (Self.ShutdownTime = 0) or (GetTimeRunning() < Self.ShutdownTime) do
   begin
     if (not GameClient.IsLoggedIn) then
     begin
