@@ -1750,12 +1750,6 @@ begin
   Antiban.Skills += ESkill.CONSTRUCTION;
   Antiban.Skills += ESkill.MAGIC;
   Antiban.Skills += ESkill.TOTAL;
-  Antiban.AddTask(ONE_MINUTE*3,   @Mouse.RandomMovement, Randomness);
-  Antiban.AddTask(ONE_MINUTE*15,   @Self.HoverPlayer, Randomness);
-  Antiban.AddTask(ONE_MINUTE*13,  @Self.HoverItem, Randomness);
-  Antiban.AddTask(ONE_MINUTE*7,   @Antiban.RandomRotate, Randomness);
-  Antiban.AddTask(ONE_MINUTE*15,  @Antiban.HoverSkills, Randomness);
-  Antiban.AddBreak(ONE_MINUTE*29,  ONE_SECOND*30, Randomness, 0.0);
   Antiban.MinZoom := 5; Antiban.MaxZoom := 10;
 
   Self.StartingXP := XPBar.Read();
@@ -1861,6 +1855,14 @@ begin
   // Antiban Manager tab, like every other Elixer script. TakeBreaks/TakeSleeps
   // only drive the on-screen "next break/sleep" HUD lines.
   Antiban.Setup();
+
+  // Script-specific extras on top of the shared tasks/breaks. They must come
+  // after Antiban.Setup: the shared SetupTasks/SetupBreaks skip themselves
+  // when tasks/breaks already exist.
+  Antiban.AddTask(ONE_MINUTE*15,  @Self.HoverPlayer, Randomness);
+  Antiban.AddTask(ONE_MINUTE*13,  @Self.HoverItem, Randomness);
+  Antiban.AddBreak(ONE_MINUTE*29,  ONE_SECOND*30, Randomness, 0.0);
+
   try
     Self.TakeBreaks := WLSettings.GetObject('antiban').getBoolean('breaks');
     Self.TakeSleeps := WLSettings.GetObject('antiban').getJSONObject('sleep').getBoolean('enabled');
