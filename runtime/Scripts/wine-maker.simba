@@ -18,29 +18,19 @@ type
     State: EState;
     WineCount,
     TotalLimit,
-    MixCycles,
-    ABTimeMod: Int32;
+    MixCycles: Int32;
     MakeStr, WineType: String;
     InactivityTimer: TCountDown;
     JugItem, WineItem, Product: TBankItem;
     ShutdownTime: Int64;
-    TakeBreaks,
-    TakeSleeps: Boolean;
     TrueRunTime: TStopwatch;
     RSW: TWalker;
   end;
 
   TIniConfig = record
-    tbreakenabled,      // take breaks
-    tsleepenabled : Boolean; // take sleeps
-    maxrunforint,      // max run for
     winecountint,  // contract number to do
-    breakintervalint,  // break interval
-    breaklengthint,    //break length
-    sleeplengthint,    //sleep length
     winetypeint,
     loginindexint : int32;   // login index
-    sleepintervalstr  : string; //sleep interval string
   end;
 
 var
@@ -54,38 +44,17 @@ begin
 end;
 
 procedure TIniConfig.Init();
-var
-  tbreak, tsleep : string;
 begin
-   tbreak := ReadINI('Wines General', 'Take breaks', AppPath+'Configs/StudentsSettings');
-   self.tbreakenabled := StrToBoolDef(tbreak, False);
-
-   tsleep := ReadINI('Wines General', 'Take sleeps', AppPath+'Configs/StudentsSettings');
-   self.tsleepenabled := StrToBoolDef(tsleep, False);
-
    SWConfig.winetypeint := StrToIntDef(ReadINI('Wines General', 'Wine', AppPath+'Configs/StudentsSettings'), 0);
-   SWConfig.maxrunforint := StrToIntDef(ReadINI('Wines General', 'Max run for', AppPath+'Configs/StudentsSettings'), 600);
    SWConfig.winecountint := StrToIntDef(ReadINI('Wines General', 'Wine count', AppPath+'Configs/StudentsSettings'), 20000);
-   SWConfig.breakintervalint := StrToIntDef(ReadINI('Wines General', 'Break interval', AppPath+'Configs/StudentsSettings'), 60);
-   SWConfig.breaklengthint := StrToIntDef(ReadINI('Wines General', 'Break length', AppPath+'Configs/StudentsSettings'), 15);
-   SWConfig.sleepintervalstr := ReadINI('Wines General', 'Sleep interval', AppPath+'Configs/StudentsSettings');
-   SWConfig.sleeplengthint := StrToIntDef(ReadINI('Wines General', 'Sleep length', AppPath+'Configs/StudentsSettings'), 8);
    SWConfig.loginindexint := StrToIntDef(ReadINI('Wines Account Tab', 'Login index', AppPath+'Configs/StudentsSettings'), 0);
    Login.PlayerIndex := SWConfig.loginindexint;
 end;
 
 procedure TIniConfig.Write();
 begin
-  WriteIni('Wines General', 'Take breaks', ToStr(self.tbreakenabled), AppPath+'Configs/StudentsSettings');
-  WriteIni('Wines General', 'Take sleeps', ToStr(self.tsleepenabled), AppPath+'Configs/StudentsSettings');
-
   WriteIni('Wines General', 'Wine', ToStr(self.winetypeint), AppPath+'Configs/StudentsSettings');
-  WriteIni('Wines General', 'Max run for', ToStr(self.maxrunforint), AppPath+'Configs/StudentsSettings');
   WriteIni('Wines General', 'Wine count', ToStr(self.winecountint), AppPath+'Configs/StudentsSettings');
-  WriteIni('Wines General', 'Break interval', ToStr(self.breakintervalint), AppPath+'Configs/StudentsSettings');
-  WriteIni('Wines General', 'Break length', ToStr(self.breaklengthint), AppPath+'Configs/StudentsSettings');
-  WriteIni('Wines General', 'Sleep interval', Self.sleepintervalstr, AppPath+'Configs/StudentsSettings');
-  WriteIni('Wines General', 'Sleep length', ToStr(self.sleeplengthint), AppPath+'Configs/StudentsSettings');
   WriteIni('Wines Account Tab', 'Login index', ToStr(Login.PlayerIndex), AppPath+'Configs/StudentsSettings');
   // ... any other things you stored on TIniConfig
 end;
@@ -93,8 +62,7 @@ end;
 procedure TScriptForm.StartScript(sender: TObject); override;
 var
   MaxRun, TotalLimit: Int32;
-  e_Run,e_BA,e_BF,e_SA,e_SF, t_lim: TEdit;
-  cb_Breaks,cb_Sleeps: TCheckBox;
+  t_lim: TEdit;
   WType: TComboBox;
 begin
   inherited;
@@ -106,40 +74,15 @@ begin
   TotalLimit := StrToInt(T_lim.getText());
   Bot.Totallimit := (TotalLimit);
 
-{ Time settings }
-  e_Run            := Self.Form.GetChild('box_run_edit');
-  MaxRun           := StrToInt(e_Run.getText());
+{ Time settings: "Max time" from the shared WaspLib Settings tab, in minutes; 0 = no limit.
+  Breaks/sleeps come from the shared Antiban Manager tab. }
+  MaxRun           := WLSettings.MaxTime();
   Bot.ShutdownTime := (MaxRun * 60000) + Random(- (MaxRun * 6000), (MaxRun * 6000));
-
-  cb_Breaks        := Self.Form.GetChild('cb_breaks_checkbox');
-  Bot.TakeBreaks   := cb_Breaks.IsChecked;
-  if Bot.TakeBreaks then
-  begin
-    e_BA           := Self.Form.GetChild('box_ba_edit');
-    e_BF           := Self.Form.GetChild('box_bf_edit');
-    Antiban.AddBreak(ONE_MINUTE*StrToInt(e_BA.getText()),ONE_MINUTE*StrToInt(e_BF.getText()), 0.15, 1.0);
-    SWConfig.breakintervalint := StrToInt(e_BA.getText);
-    SWConfig.breaklengthint := StrToInt(e_BF.getText);
-  end;
-
-  cb_Sleeps        := Self.Form.GetChild('cb_sleeps_checkbox');
-  Bot.TakeSleeps   := cb_Sleeps.IsChecked;
-  if Bot.TakeSleeps then
-  begin
-    e_SA           := Self.Form.GetChild('box_sa_edit');
-    e_SF           := Self.Form.GetChild('box_sf_edit');
-    Antiban.AddSleep(e_SA.getText(), StrToInt(e_SF.getText()) * ONE_HOUR, 0.1, 1.0);
-    SWConfig.sleepintervalstr := e_SA.getText;
-    SWConfig.sleeplengthint := StrToInt(e_SF.getText);
-  end;
 
   WType := Self.Form.GetChild('lcb_winetype_combobox');
   Bot.WineType := WType.GetText;
 
-  SWConfig.tbreakenabled := Bot.TakeBreaks;
-  SWConfig.tsleepenabled := Bot.TakeSleeps;
   SWConfig.winetypeint := WType.getItemIndex();
-  SWConfig.maxrunforint := MaxRun;
   SWConfig.winecountint := TotalLimit;
 end;
 
@@ -156,101 +99,20 @@ begin
   WType.Refresh;
 end;
 var
-  lb_Time,lb_Script: TLabel;
-  cb_Breaks,cb_Sleeps: TLabeledCheckBox;
-  box_Run,box_BA,box_BF,
-  box_SA,box_SF, box_TL: TLabeledEdit;
+  lb_Script: TLabel;
+  box_TL: TLabeledEdit;
   lcb_winetype: TLabeledComboBox;
 begin
   Result.Init(nil);
   Result.SetCaption('Script settings');
   Result.SetName('Settings_Tab');
 
-{ Setup time settings }
-  with lb_Time do
-  begin
-    Create(Result);
-    SetLeft(TControl.AdjustToDPI(135));
-    SetTop(TControl.AdjustToDPI(10));
-    SetFontColor($000000);
-    GetFont().SetSize(15);
-    SetCaption('Time Settings');
-  end;
-
-  with cb_Breaks do
-  begin
-    Create(Result);
-    SetLeft(TControl.AdjustToDPI(5));
-    SetTop(TControl.AdjustToDPI(55));
-    SetName('cb_breaks');
-    SetCaption('Take breaks');
-    SetFontColor($000000);
-  end;
-
-  with box_BA do
-  begin
-    Create(Result);
-    SetLeft(TControl.AdjustToDPI(5));
-    SetTop(TControl.AdjustToDPI(75));
-    SetName('box_ba');
-    SetCaption('Break after');
-    SetToolTip('Time in minutes');
-    SetText('60');
-    SetFontColor($000000);
-  end;
-
-  with box_BF do
-  begin
-    Create(Result);
-    SetLeft(TControl.AdjustToDPI(5));
-    SetTop(TControl.AdjustToDPI(125));
-    SetName('box_bf');
-    SetCaption('Break for');
-    SetToolTip('Time in minutes');
-    SetText('15');
-    SetFontColor($000000);
-  end;
-
-  with cb_Sleeps do
-  begin
-    Create(Result);
-    SetLeft(TControl.AdjustToDPI(200));
-    SetTop(TControl.AdjustToDPI(55));
-    SetName('cb_sleeps');
-    SetCaption('Take sleeps');
-    SetFontColor($000000);
-  end;
-
-  with box_SA do
-  begin
-    Create(Result);
-    SetLeft(TControl.AdjustToDPI(200));
-    SetTop(TControl.AdjustToDPI(75));
-    SetName('box_sa');
-    SetCaption('Sleep at');
-    SetToolTip('Time in 24Hr format');
-    SetText('11:00:00');
-    SetFontColor($000000);
-  end;
-
-  with box_SF do
-  begin
-    Create(Result);
-    SetLeft(TControl.AdjustToDPI(200));
-    SetTop(TControl.AdjustToDPI(125));
-    SetName('box_sf');
-    SetCaption('Sleep for');
-    SetToolTip('Time in hours');
-    SetText('2');
-    SetFontColor($000000);
-  end;
-
   { Script Settings }
 
   with lb_Script do
   begin
     Create(Result);
-    SetLeft(TControl.AdjustToDPI(562));
+    SetLeft(TControl.AdjustToDPI(25));
     SetTop(TControl.AdjustToDPI(10));
     SetFontColor($000000);
     GetFont().SetSize(15);
@@ -260,7 +122,7 @@ begin
   with box_TL do
   begin
     Create(Result);
-    SetLeft(TControl.AdjustToDPI(562));
+    SetLeft(TControl.AdjustToDPI(15));
     SetTop(TControl.AdjustToDPI(50));
     SetName('box_tl');
     SetCaption('Total wine count');
@@ -270,24 +132,11 @@ begin
     SetFontColor($000000);
   end;
 
-  with box_Run do
-  begin
-    Create(Result);
-    SetLeft(TControl.AdjustToDPI(562));
-    SetTop(TControl.AdjustToDPI(100));
-    SetName('box_Run');
-    SetCaption('Run for');
-    SetToolTip('Time in minutes');
-    SetText('400');
-    SetMaxLength(5);
-    SetFontColor($000000);
-  end;
-
   with lcb_winetype do
   begin
     Create(Result);
-    SetLeft(TControl.AdjustToDPI(562));
-    SetTop(TControl.AdjustToDPI(150));
+    SetLeft(TControl.AdjustToDPI(15));
+    SetTop(TControl.AdjustToDPI(100));
     SetName('lcb_winetype');
     SetCaption('Wine secondary');
     AddItemArray(["Grapes", "Zamorak's grapes"]);
@@ -297,73 +146,38 @@ begin
     ComboBox.SetFontColor(0);
   end;
 
-  if SWConfig.tbreakenabled then
-  begin
-    cb_Breaks.CheckBox.SetChecked(True);
-    box_BA.SetText(ToStr(SWConfig.breakintervalint));
-    box_BF.SetText(ToStr(SWConfig.breaklengthint));
-  end;
-
-  if SWConfig.tsleepenabled then
-  begin
-    cb_Sleeps.CheckBox.SetChecked(True);
-    box_SA.SetText(SWConfig.sleepintervalstr);
-    box_SF.SetText(ToStr(SWConfig.sleeplengthint));
-  end;
-
   lcb_winetype.SetItemIndex(SWConfig.winetypeint);
 
   if (SWConfig.winecountint <> 0) then
     box_TL.SetText(ToStr(SWConfig.winecountint));
-
-  if (SWConfig.maxrunforint <> 0) then
-    box_Run.SetText(ToStr(SWConfig.maxrunforint));
 end;
 
 procedure TScriptForm.Setup(caption: String = 'Script Form'; size: TPoint = [750, 500]; allowResize: Boolean = False); override;
-var
-  Img: TPicture;
-  BGImg: TImage;
-  SButton: TButton;
 begin
   inherited;
 
-  Img.init();
-  Img.LoadFromFile('Resources\SWGUI.png');
-  with BGImg do
-  begin
-    Init(Self.PageControl);
-    SetParent(Self.PageControl);
-    SetBounds(0,0,Self.Form.getWidth,Self.Form.getHeight);
-    SetPicture(Img);
-  end;
-
-  Self.Start.setVisible(False);
-  with SButton do
-  begin
-    Create(Self.Form);
-    SetBounds(Self.Form.GetRight-190, Self.Form.GetBottom-70, 180, 60);
-    GetFont.SetName('Bahnschrift');
-    GetFont.SetSize(15);
-    SetCaption('Run');
-    SetOnClick(@Self.StartScript);
-  end;
+  Self.Start.SetOnClick(@Self.StartScript);
 
   Self.AddTab(CreateSettingsTab());
   Self.CreateAccountManager();
+  Self.CreateAntibanManager();
+  Self.CreateWaspLibSettings();
 end;
 
-procedure TScript.DoLoseFocus();
-var T: Int32;
+// Shared antiban like the other Elixer scripts: skills/zoom here, inherited wires
+// the biohash mouse, shared tasks, breaks/sleeps from the Antiban Manager tab and
+// the Elixer attention engine.
+procedure TAntiban.Setup(); override;
 begin
-  T := SRL.NormalRange(1700,8000);
-  Antiban.DebugLn('Losing focus for '+SRL.MsToTime(T, Time_Short));
-  Antiban.LoseFocus(T);
+  Self.Skills  := [ESkill.COOKING, ESkill.TOTAL];
+  Self.MinZoom := 0;
+  Self.MaxZoom := 5;
+  inherited;
 end;
 
 procedure TScript.DoAntiban();
 begin
-  if GetTimeRunning() > Self.ShutdownTime then
+  if (Self.ShutdownTime > 0) and (GetTimeRunning() > Self.ShutdownTime) then
     TerminateScript('Time to shutdown');
 
   Self.TrueRunTime.Pause();
@@ -377,12 +191,8 @@ end;
 
 procedure TScript.SetupAntiban();
 begin
-  Antiban.Skills += ESkill.COOKING;
-  Antiban.AddTask((ONE_MINUTE*1)*Self.ABTimeMod,  @Mouse.RandomMovement);
-  Antiban.AddTask((ONE_MINUTE*4)*Self.ABTimeMod,  @Self.DoLoseFocus);
-  Antiban.AddTask((ONE_MINUTE*5)*Self.ABTimeMod,  @Antiban.HoverMSPlayers);
-  Antiban.AddTask((ONE_MINUTE*7)*Self.ABTimeMod,  @Antiban.RandomRotate);
-  Antiban.AddTask((ONE_MINUTE*15)*Self.ABTimeMod, @Antiban.HoverSkills);
+  Antiban.SetupBiometrics();
+  Antiban.Setup();
 end;
 
 procedure TScript.Report();
@@ -399,11 +209,12 @@ begin
   WriteLn(padR('| Wines/Hr: ' + IntToStr(Round(WineCount / (RunTime / 3600000))), 28, ' ') + '|');
   WriteLn(padR('| Max XP: ' + ToString(Round(WineCount * 200)), 28, ' ') + '|');
   WriteLn(padR('| Max XP/Hr: ' + ToString(Round((WineCount * 200) / (RunTime / 3600000))), 28, ' ') + '|');
-  if Self.TakeBreaks then
-    WriteLn(padR('| Next break: ' + SRL.MsToTime(Max(0, Round(Antiban.Breaks[0].NextAtTime - RunTime)), Time_Short), 28, ' ') + '|');
-  if Self.TakeSleeps then
-    WriteLn(padR('| Next sleep: ' + SRL.MsToTime(Max(0, Round(Antiban.Sleeps[0].NextAtTime - RunTime)), Time_Short), 28, ' ') + '|');
-  WriteLn(padR('| Shutdown: ' + ToStr(SRL.MsToTime(Self.ShutdownTime - GetTimeRunning, Time_Short)), 28, ' ') + '|');
+  if Antiban.Breaks <> [] then
+    WriteLn(padR('| Next break: ' + SRL.MsToTime(Max(0, Round(Antiban.Breaks[0].NextAtTime - GetTimeRunning())), Time_Short), 28, ' ') + '|');
+  if Antiban.Sleeps <> [] then
+    WriteLn(padR('| Next sleep: ' + SRL.MsToTime(Max(0, Round(Antiban.Sleeps[0].NextAtTime - GetTimeRunning())), Time_Short), 28, ' ') + '|');
+  if Self.ShutdownTime > 0 then
+    WriteLn(padR('| Shutdown: ' + ToStr(SRL.MsToTime(Self.ShutdownTime - GetTimeRunning, Time_Short)), 28, ' ') + '|');
   WriteLn('|===========================|');
 end;
 
@@ -538,12 +349,8 @@ procedure TScript.Init();
 var
   z: Int32;
 begin
-  Mouse.Speed             := SRL.NormalRange(16, 21);
-  Mouse.MissChance        := 3;
   Mouse.Distribution      := MOUSE_DISTRIBUTION_GAUSS;
   Self.MixCycles          := 0;
-  Self.ABTimeMod          := Random(1,3);
-  Self.SetupAntiban();
   Self.TrueRunTime.Start();
 
   if (not GameClient.IsLoggedIn()) then
@@ -557,6 +364,8 @@ begin
     Options.SetZoomLevel(SRL.TruncatedGauss(0,5))
   else
     MM2MS.ZoomLevel := z;
+
+  Self.SetupAntiban();
 
   Self.RSW.Setup('world');
   Self.SetupItems();
@@ -627,16 +436,9 @@ end;
 begin
   SettingsHandler.CheckGPUPlugin();
 
-  if (not DirectoryExists(AppPath+'\Resources\')) then
-    CreateDirectory(AppPath+'\Resources');
-
-  if (not FileExists(AppPath+'\Resources\SWGUI.png')) then
-    DownloadToFile('https://raw.githubusercontent.com/TwistedSlayerHelm/Images/refs/heads/main/gui/SWGUI.png', AppPath+'\Resources\SWGUI.png');
-
   SWConfig.Init();
 
   GUI.Setup('Wine Maker', [750,466]);
-  GUI.PageControl.SetAllChildsFontColor($000000);
   GUI.Run();
 
   {$IFNDEF SRL_DISABLE_REMOTEINPUT}

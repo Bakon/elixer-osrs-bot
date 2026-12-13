@@ -125,7 +125,6 @@ type
     WCGuildTP,
     OurKnife            : String;
     World,
-    ABTimeMod,
     ShieldCount,
     StaffCount,
     ChopCycles,
@@ -145,8 +144,6 @@ type
     CarvedRedwoodObj,
     GateObj             : TGameObject;
     WalkSearch,
-    TakeBreaks,
-    TakeSleeps,
     Restore,
     DoFletch,
     DoBank,
@@ -180,22 +177,15 @@ type
     frunEnabled,       // farm run
     brunEnabled,       // bh run
     bhusebestlogEnabled, // best log BH
-    bhcraftclockworksEnabled, // clockworks BH
-    tbreakenabled,      // take breaks
-    tsleepenabled  : Boolean;     // take sleeps
+    bhcraftclockworksEnabled : Boolean; // clockworks BH
     chopamountint,     // chop amount
-    runtimeint,        // run time
     runepouchint,      // rune pouch
     bhlogint,          // blog type BH
     bhrunint,          // run interval BH
     itemfletchint,     // fletching item
     returnint,         // return option
-    breakintervalint,  // break interval
-    breaklengthint,    //break length
-    sleeplengthint,    //sleep length
     loginindexint: int32;      // login index
-    bhseed,             // string BH
-    sleepintervalstr  : string; //sleep interval string
+    bhseed : string;   // string BH
   end;
 
 var
@@ -215,7 +205,7 @@ end;
 
 procedure TIniConfig.Init();
 var
-  frun, brun, bankmode, fletchmode, alchshields, tbreak, tsleep, bhbestlog, bhclockworks : string;
+  frun, brun, bankmode, fletchmode, alchshields, bhbestlog, bhclockworks : string;
 begin
    frun := ReadINI('Redwoods General', 'Farm runs', AppPath+'Configs/StudentsSettings');
    self.frunEnabled := StrToBoolDef(frun, False);
@@ -232,21 +222,9 @@ begin
    alchshields := ReadINI('Redwoods General', 'Alch mode', AppPath+'Configs/StudentsSettings');
    self.alchshieldsEnabled := StrToBoolDef(alchshields, False);
 
-   tbreak := ReadINI('Redwoods General', 'Take breaks', AppPath+'Configs/StudentsSettings');
-   self.tbreakenabled := StrToBoolDef(tbreak, False);
-
-   tsleep := ReadINI('Redwoods General', 'Take sleeps', AppPath+'Configs/StudentsSettings');
-   self.tsleepenabled := StrToBoolDef(tsleep, False);
-
    SRConfig.itemfletchint := StrToIntDef(ReadINI('Redwoods General', 'Fletching', AppPath+'Configs/StudentsSettings'), 0);
    SRConfig.returnint := StrToIntDef(ReadINI('Redwoods General', 'Return via', AppPath+'Configs/StudentsSettings'), 0);
    SRConfig.chopamountint := StrToIntDef(ReadINI('Redwoods General', 'Chop amount', AppPath+'Configs/StudentsSettings'), 600);
-   SRConfig.runtimeint := StrToIntDef(ReadINI('Redwoods General', 'Run time', AppPath+'Configs/StudentsSettings'), 240);
-
-   SRConfig.breakintervalint := StrToIntDef(ReadINI('Redwoods General', 'Break interval', AppPath+'Configs/StudentsSettings'), 60);
-   SRConfig.breaklengthint := StrToIntDef(ReadINI('Redwoods General', 'Break length', AppPath+'Configs/StudentsSettings'), 15);
-   SRConfig.sleepintervalstr := ReadINI('Redwoods General', 'Sleep interval', AppPath+'Configs/StudentsSettings');
-   SRConfig.sleeplengthint := StrToIntDef(ReadINI('Redwoods General', 'Sleep length', AppPath+'Configs/StudentsSettings'), 8);
 
    SRConfig.bhlogint := StrToIntDef(ReadINI('Redwoods BH Tab', 'BH logs', AppPath+'Configs/StudentsSettings'), 0);
    BHIncludeGUILogType := ELogType(SRConfig.bhlogint);
@@ -276,17 +254,10 @@ begin
   WriteIni('Redwoods General', 'Bank mode', ToStr(self.bankmodeEnabled), AppPath+'Configs/StudentsSettings');
   WriteIni('Redwoods General', 'Fletch mode', ToStr(self.fletchmodeEnabled), AppPath+'Configs/StudentsSettings');
   WriteIni('Redwoods General', 'Alch mode', ToStr(self.alchshieldsEnabled), AppPath+'Configs/StudentsSettings');
-  WriteIni('Redwoods General', 'Take breaks', ToStr(self.tbreakenabled), AppPath+'Configs/StudentsSettings');
-  WriteIni('Redwoods General', 'Take sleeps', ToStr(self.tsleepenabled), AppPath+'Configs/StudentsSettings');
 
-  WriteIni('Redwoods General', 'Break interval', ToStr(self.breakintervalint), AppPath+'Configs/StudentsSettings');
-  WriteIni('Redwoods General', 'Break length', ToStr(self.breaklengthint), AppPath+'Configs/StudentsSettings');
-  WriteIni('Redwoods General', 'Sleep interval', Self.sleepintervalstr, AppPath+'Configs/StudentsSettings');
-  WriteIni('Redwoods General', 'Sleep length', ToStr(self.sleeplengthint), AppPath+'Configs/StudentsSettings');
   WriteIni('Redwoods General', 'Fletching', ToStr(self.itemfletchint), AppPath+'Configs/StudentsSettings');
   WriteIni('Redwoods General', 'Return via', ToStr(self.returnint), AppPath+'Configs/StudentsSettings');
   WriteIni('Redwoods General', 'Chop amount', ToStr(self.chopamountint), AppPath+'Configs/StudentsSettings');
-  WriteIni('Redwoods General', 'Run time', ToStr(self.runtimeint), AppPath+'Configs/StudentsSettings');
 
   WriteIni('Redwoods BH Tab', 'BH logs', ToStr(Ord(BirdHouseRunner.LogType)), AppPath+'Configs/StudentsSettings');
   WriteIni('Redwoods BH Tab', 'BH seed', BirdHouseRunner.Seed, AppPath+'Configs/StudentsSettings');
@@ -302,8 +273,8 @@ end;
 procedure TScriptForm.StartScript(Sender: TObject); override;
 var
   MaxRun, TotalLimit: Int32;
-  e_Run, e_BA, e_BF, e_SA, e_SF, t_lim: TEdit;
-  cb_Breaks,cb_Sleeps, FarmRuns, BHRuns, FletchRed, BankRed, AlchRed: TCheckBox;
+  t_lim: TEdit;
+  FarmRuns, BHRuns, FletchRed, BankRed, AlchRed: TCheckBox;
   Loc, fletchingitem, WCGTP: TComboBox;
 
 begin
@@ -316,28 +287,10 @@ begin
   TotalLimit := StrToInt(T_lim.getText);
   Bot.Totallimit := (TotalLimit);
 
-{ Time settings }
-  e_Run            := Self.Form.GetChild('box_run_edit');
-  MaxRun           := StrToInt(e_Run.getText);
+{ Time settings: "Max time" from the shared WaspLib Settings tab, in minutes; 0 = no limit.
+  Breaks/sleeps come from the shared Antiban Manager tab. }
+  MaxRun           := WLSettings.MaxTime();
   Bot.ShutdownTime := (MaxRun * 60000) + Random(- (MaxRun * 6000), (MaxRun * 6000));
-
-  cb_Breaks        := Self.Form.GetChild('cb_breaks_checkbox');
-  Bot.TakeBreaks   := cb_Breaks.IsChecked;
-  if Bot.TakeBreaks then
-  begin
-    e_BA           := Self.Form.GetChild('box_ba_edit');
-    e_BF           := Self.Form.GetChild('box_bf_edit');
-    Antiban.AddBreak(ONE_MINUTE*StrToInt(e_BA.getText),ONE_MINUTE*StrToInt(e_BF.getText), 0.15, 1.0);
-  end;
-
-  cb_Sleeps        := Self.Form.GetChild('cb_sleeps_checkbox');
-  Bot.TakeSleeps   := cb_Sleeps.IsChecked;
-  if Bot.TakeSleeps then
-  begin
-    e_SA           := Self.Form.GetChild('box_sa_edit');
-    e_SF           := Self.Form.GetChild('box_sf_edit');
-    Antiban.AddSleep(e_SA.getText, StrToInt(e_SF.getText) * ONE_HOUR, 0.1, 1.0);
-  end;
 
 { Script settings }
   Loc  := Self.Form.GetChild('lcb_loc_combobox');
@@ -365,22 +318,6 @@ begin
   Bot.WCGuildTP  := WCGTP.GetText;
 
   SRConfig.chopamountint := TotalLimit;
-  SRConfig.runtimeint := MaxRun;
-
-  SRConfig.tbreakenabled := Bot.TakeBreaks;
-  SRConfig.tsleepenabled := Bot.TakeSleeps;
-
-  if Bot.TakeBreaks then
-  begin
-    SRConfig.breakintervalint := StrToInt(e_BA.getText);
-    SRConfig.breaklengthint := StrToInt(e_BF.getText);
-  end;
-
-  if Bot.TakeSleeps then
-  begin
-    SRConfig.sleepintervalstr := e_SA.getText;
-    SRConfig.sleeplengthint := StrToInt(e_SF.getText);
-  end;
 
   SRConfig.bankmodeEnabled := Bot.DoBank;
   SRConfig.fletchmodeEnabled := Bot.DoFletch;
@@ -435,11 +372,10 @@ begin
 end;
 
 var
-  lb_Time,lb_Script: TLabel;
-  cb_Breaks,cb_Sleeps,cb_bankred,cb_fletchred,cb_alchred,
+  lb_Script: TLabel;
+  cb_bankred,cb_fletchred,cb_alchred,
   cb_farmruns, cb_bhruns: TLabeledCheckBox;
-  box_Run,box_BA,box_BF,
-  box_SA,box_SF, Box_TL: TLabeledEdit;
+  Box_TL: TLabeledEdit;
   lcb_Loc, lcb_fletchitem, lcb_wcgtp: TLabeledComboBox;
 
 begin
@@ -447,68 +383,10 @@ begin
   Result.SetCaption('Script settings');
   Result.SetName('Settings_Tab');
 
-{ Setup time settings }
-  with lb_Time do
-  begin
-    Create(Result);
-    SetLeft(TControl.AdjustToDPI(125));
-    SetTop(TControl.AdjustToDPI(10));
-    SetFontColor($000000);
-    GetFont().SetSize(15);
-    SetCaption('Time Settings');
-  end;
-
-  with box_Run do
-  begin
-    Create(Result);
-    SetLeft(TControl.AdjustToDPI(562));
-    SetTop(TControl.AdjustToDPI(310));
-    SetName('box_Run');
-    SetCaption('Run for (mins)');
-    SetToolTip('Time in minutes');
-    SetText('300');
-    SetMaxLength(5);
-    SetFontColor($000000);
-  end;
-
-  with cb_Breaks do
-  begin
-    Create(Result);
-    SetLeft(TControl.AdjustToDPI(5));
-    SetTop(TControl.AdjustToDPI(55));
-    SetName('cb_breaks');
-    SetCaption('Take breaks');
-    SetFontColor($000000);
-  end;
-
-  with box_BA do
-  begin
-    Create(Result);
-    SetLeft(TControl.AdjustToDPI(5));
-    SetTop(TControl.AdjustToDPI(75));
-    SetName('box_ba');
-    SetCaption('Break after');
-    SetToolTip('Time in minutes');
-    SetText('60');
-    SetFontColor($000000);
-  end;
-
-  with box_BF do
-  begin
-    Create(Result);
-    SetLeft(TControl.AdjustToDPI(5));
-    SetTop(TControl.AdjustToDPI(125));
-    SetName('box_bf');
-    SetCaption('Break for');
-    SetToolTip('Time in minutes');
-    SetText('15');
-    SetFontColor($000000);
-  end;
-
    with box_TL do
    begin
     Create(Result);
-    SetLeft(TControl.AdjustToDPI(562));
+    SetLeft(TControl.AdjustToDPI(15));
     SetTop(TControl.AdjustToDPI(270));
     SetName('box_tl');
     SetCaption('Total chop limit');
@@ -518,45 +396,11 @@ begin
     SetFontColor($000000);
     end;
 
-  with cb_Sleeps do
-  begin
-    Create(Result);
-    SetLeft(TControl.AdjustToDPI(200));
-    SetTop(TControl.AdjustToDPI(55));
-    SetName('cb_sleeps');
-    SetCaption('Take sleeps');
-    SetFontColor($000000);
-  end;
-
-  with box_SA do
-  begin
-    Create(Result);
-    SetLeft(TControl.AdjustToDPI(200));
-    SetTop(TControl.AdjustToDPI(75));
-    SetName('box_sa');
-    SetCaption('Sleep at');
-    SetToolTip('Time in 24Hr format');
-    SetText('11:00:00');
-    SetFontColor($000000);
-  end;
-
-  with box_SF do
-  begin
-    Create(Result);
-    SetLeft(TControl.AdjustToDPI(200));
-    SetTop(TControl.AdjustToDPI(125));
-    SetName('box_sf');
-    SetCaption('Sleep for');
-    SetToolTip('Time in hours');
-    SetText('2');
-    SetFontColor($000000);
-  end;
-
 { Setup general settings }
   with lb_Script do
   begin
     Create(Result);
-    SetLeft(TControl.AdjustToDPI(562));
+    SetLeft(TControl.AdjustToDPI(25));
     SetTop(TControl.AdjustToDPI(10));
     SetFontColor($000000);
     GetFont().SetSize(15);
@@ -566,7 +410,7 @@ begin
   with lcb_Loc do
   begin
     Create(Result);
-    SetLeft(TControl.AdjustToDPI(562));
+    SetLeft(TControl.AdjustToDPI(15));
     SetTop(TControl.AdjustToDPI(45));
     SetName('lcb_loc');
     SetCaption('Location');
@@ -579,7 +423,7 @@ begin
   with cb_bankred do
   begin
     Create(Result);
-    SetLeft(TControl.AdjustToDPI(562));
+    SetLeft(TControl.AdjustToDPI(15));
     SetTop(TControl.AdjustToDPI(85));
     SetName('cb_bankred');
     SetFontColor($000000);
@@ -589,7 +433,7 @@ begin
   with cb_fletchred do
   begin
     Create(Result);
-    SetLeft(TControl.AdjustToDPI(562));
+    SetLeft(TControl.AdjustToDPI(15));
     SetTop(TControl.AdjustToDPI(105));
     SetName('cb_fletchred');
     SetFontColor($000000);
@@ -599,7 +443,7 @@ begin
   with lcb_fletchitem do
   begin
     Create(Result);
-    SetLeft(TControl.AdjustToDPI(562));
+    SetLeft(TControl.AdjustToDPI(15));
     SetTop(TControl.AdjustToDPI(125));
     SetName('lcb_fletchitem');
     SetCaption('Item to fletch');
@@ -612,7 +456,7 @@ begin
   with cb_alchred do
   begin
     Create(Result);
-    SetLeft(TControl.AdjustToDPI(562));
+    SetLeft(TControl.AdjustToDPI(15));
     SetTop(TControl.AdjustToDPI(165));
     SetName('cb_alchred');
     SetFontColor($000000);
@@ -622,7 +466,7 @@ begin
   with cb_farmruns do
   begin
     Create(Result);
-    SetLeft(TControl.AdjustToDPI(562));
+    SetLeft(TControl.AdjustToDPI(15));
     SetTop(TControl.AdjustToDPI(185));
     SetName('cb_farmruns');
     SetFontColor($000000);
@@ -632,7 +476,7 @@ begin
   with cb_bhruns do
   begin
     Create(Result);
-    SetLeft(TControl.AdjustToDPI(562));
+    SetLeft(TControl.AdjustToDPI(15));
     SetTop(TControl.AdjustToDPI(205));
     SetName('cb_bhruns');
     SetFontColor($000000);
@@ -642,7 +486,7 @@ begin
   with lcb_wcgtp do
   begin
     Create(Result);
-    SetLeft(TControl.AdjustToDPI(562));
+    SetLeft(TControl.AdjustToDPI(15));
     SetTop(TControl.AdjustToDPI(225));
     SetName('lcb_wcgtp');
     SetCaption('How we return after');
@@ -652,25 +496,8 @@ begin
     ComboBox.SetFontColor(0);
   end;
 
-  if SRConfig.tbreakenabled then
-  begin
-    cb_Breaks.CheckBox.SetChecked(True);
-    box_BA.SetText(ToStr(SRConfig.breakintervalint));
-    box_BF.SetText(ToStr(SRConfig.breaklengthint));
-  end;
-
-  if SRConfig.tsleepenabled then
-  begin
-    cb_Sleeps.CheckBox.SetChecked(True);
-    box_SA.SetText(SRConfig.sleepintervalstr);
-    box_SF.SetText(ToStr(SRConfig.sleeplengthint));
-  end;
-
   if (SRConfig.chopamountint <> 0) then
     box_TL.SetText(ToStr(SRConfig.chopamountint));
-
-  if (SRConfig.runtimeint <> 0) then
-    box_Run.SetText(ToStr(SRConfig.runtimeint));
 
   if SRConfig.bankmodeEnabled then
     cb_bankred.CheckBox.SetChecked(True);
@@ -692,43 +519,15 @@ begin
 end;
 
 procedure TScriptForm.Setup(caption: String = 'Script Form'; size: TPoint = [750, 500]; allowResize: Boolean = False); override;
-var
-  Img: TPicture;
-  BGImg: TImage;
-  SButton: TButton;
 begin
   inherited;
 
-  Img.init();
-
-  try
-    Img.LoadFromFile('Resources\SSR2GUI.png')
-  except
-    writeln('Could not load the gui image')
-  finally
-  end;
-
-  with BGImg do
-  begin
-    Init(Self.PageControl);
-    SetParent(Self.PageControl);
-    SetBounds(0,0,Self.Form.getWidth,Self.Form.getHeight);
-    SetPicture(Img);
-  end;
-
-  Self.Start.setVisible(False);
-  with SButton do
-  begin
-    Create(Self.Form);
-    SetBounds(Self.Form.GetRight-190, Self.Form.GetBottom-70, 180, 60);
-    GetFont.SetName('Bahnschrift');
-    GetFont.SetSize(15);
-    SetCaption('Run');
-    SetOnClick(@Self.StartScript);
-  end;
+  Self.Start.SetOnClick(@Self.StartScript);
 
   Self.AddTab(CreateSettingsTab());
   Self.CreateAccountManager();
+  Self.CreateAntibanManager();
+  Self.CreateWaspLibSettings();
   Self.CreateFarmRunSettingsTab();
   Self.CreateBirdhouseRunSettings();
 end;
@@ -1372,18 +1171,25 @@ begin
     Exit(True);
 end;
 
-procedure TScript.DoLoseFocus();
-Var T: Int32;
+// Shared antiban like the other Elixer scripts: skills/zoom here, inherited wires
+// the biohash mouse, shared tasks, breaks/sleeps from the Antiban Manager tab and
+// the Elixer attention engine.
+procedure TAntiban.Setup(); override;
 begin
-  T := SRL.NormalRange(1700,8000);
-  Antiban.DebugLn('Losing focus for '+SRL.MsToTime(T, Time_Short));
-  Antiban.LoseFocus(T);
+  Self.Skills := [ESkill.WOODCUTTING, ESkill.TOTAL];
+  if Bot.DoFletch then
+    Self.Skills += ESkill.FLETCHING;
+  if Bot.DoAlch then
+    Self.Skills += ESkill.MAGIC;
+  Self.MinZoom := 0;
+  Self.MaxZoom := 5;
+  inherited;
 end;
 
 procedure TScript.SetupAntiban();
 begin
-  Antiban.AddTask((ONE_MINUTE*1)*Self.ABTimeMod,  @Mouse.RandomMovement);
-  Antiban.AddTask((ONE_MINUTE*4)*Self.ABTimeMod,  @Self.DoLoseFocus);
+  Antiban.SetupBiometrics();
+  Antiban.Setup();
 end;
 
 function TScript.HandleWalking(Destination: String; Force:Boolean=False): Boolean;
@@ -1437,15 +1243,16 @@ begin
       Writeln(padR('| Magic XP Gained: ' + IntToStr(Round(ShieldCount *(65))), 31, ' ') + '|');
       WriteLn(padR('| Magic XP/Hr: ' + IntToStr(Round((ShieldCount *(65)) / (GetTimeRunning() / 3600000))), 31, ' ') + '|');
   end;
-  if Self.TakeBreaks then
+  if Antiban.Breaks <> [] then
     WriteLn(padR('| Next break: ' + SRL.MsToTime(Max(0, Round(Antiban.Breaks[0].NextAtTime - GetTimeRunning)), Time_Short), 31, ' ') + '|');
-  if Self.TakeSleeps then
+  if Antiban.Sleeps <> [] then
     WriteLn(padR('| Next sleep: ' + SRL.MsToTime(Max(0, Round(Antiban.Sleeps[0].NextAtTime - GetTimeRunning)), Time_Short), 31, ' ') + '|');
   if self.DoBHRuns then
     WriteLn(padR('| Next BH run: ' + SRL.MsToTime(BirdHouseRunner.ScriptIntervalTimer.TimeRemaining(), TTimeFormat.Time_Short), 31, ' ') + '|');
   if self.DoFarmRuns then
     WriteLn(padR('| Next farm run: ' + SRL.MsToTime(FarmRunner.ReadyTimer.TimeRemaining(), TTimeFormat.Time_Short), 31, ' ') + '|');
-  WriteLn(padR('| Shutdown: ' + ToStr(SRL.MsToTime(Self.ShutdownTime - GetTimeRunning, Time_Short)), 31, ' ') + '|');
+  if Self.ShutdownTime > 0 then
+    WriteLn(padR('| Shutdown: ' + ToStr(SRL.MsToTime(Self.ShutdownTime - GetTimeRunning, Time_Short)), 31, ' ') + '|');
   WriteLn('|==============================|');
 
   if Self.UsingFellingAxe then
@@ -1706,13 +1513,9 @@ begin
   RSW.OnWalkingEvent := @RWOnWalkEvent;
 
   Self.Version            := 'Rev '+{$MACRO SCRIPT_REVISION};
-  Mouse.Speed             := SRL.NormalRange(18, 21);
-  Mouse.MissChance        := 3;
   Mouse.Distribution      := MOUSE_DISTRIBUTION_GAUSS;
   ItemFinder.Similarity   := 0.9999;
   Self.ChopCycles         := 0;
-  Self.SetupAntiban();
-  ABTimeMod               := Random(1,3);
   playerNearbyCountdown.Init(15000);
 
   z := Options.GetZoomLevel();
@@ -1720,6 +1523,8 @@ begin
     Options.SetZoomLevel(SRL.TruncatedGauss(0,5))
   else
     MM2MS.ZoomLevel := z;
+
+  Self.SetupAntiban();
 
   RSW.EnableRunAtEnergy      := 35;
   RSW.ScreenWalk             := True;
@@ -1868,17 +1673,10 @@ begin
   //WaspClient.CheckSubscription(True);
   SettingsHandler.CheckGPUPlugin();
 
-  if (not DirectoryExists(AppPath+'\Resources\')) then
-    CreateDirectory(AppPath+'\Resources');
-
-  if (not FileExists(AppPath+'\Resources\SSR2GUI.png')) then
-    DownloadToFile('https://raw.githubusercontent.com/TwistedSlayerHelm/Images/refs/heads/main/gui/SSR2GUI.png', AppPath+'\Resources\SSR2GUI.png');
-
   if FileExists(AppPath+'\Configs/StudentsSettings') then
   SRConfig.Init();
 
   GUI.Setup('Redwoods', [750,466]);
-  GUI.PageControl.SetAllChildsFontColor($000000);
   GUI.Run;
 
   {$IFNDEF SRL_DISABLE_REMOTEINPUT}
