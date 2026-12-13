@@ -1,6 +1,6 @@
 {$UNDEF SCRIPT_ID}{$DEFINE SCRIPT_ID := '7bc987a4-3f39-4dd1-840a-6c298132db22'}
 {$UNDEF SCRIPT_REVISION}{$DEFINE SCRIPT_REVISION := '28'}
-program AeroMLM;
+program MotherlodeMine;
 {$DEFINE SCRIPT_GUI}
 {$I WaspLib/main.simba}
 
@@ -316,7 +316,7 @@ begin
     VArr += ToStr(SRL.MsToTime(Self.ShutdownTime - GetTimeRunning, Time_Short));
   end;
 
-  ProgReport(1, 'AeroMLM', '', Self.Version, SArr, VArr);
+  ProgReport(1, 'Motherlode Mine', '', Self.Version, SArr, VArr);
 end;
 
 function TMufasaBitmap.GetPixel(p: TPoint): TColor; override;
@@ -2154,6 +2154,15 @@ begin
   Destination := [];
 end;
 
+procedure TScript.CloseStrayInterface();
+begin
+  if GameInterface.IsOpen() then
+  begin
+    Self.WriteMsg('Closing an unexpected interface');
+    GameInterface.Close(True);
+  end;
+end;
+
 function TScript.GetState(): EState;
 begin
   if DepositBox.IsOpen(50) then DepositBox.Close(True);
@@ -2220,6 +2229,7 @@ begin
     end;
 
     if DepositBox.IsOpen() then DepositBox.Close;
+    Self.CloseStrayInterface();
     if Self.GetSackCount <> Self.PrevCount then
     begin
       Self.PrevCount := Self.GetSackCount;
@@ -2259,6 +2269,8 @@ begin
 
         while Self.GetSackCount() > 0 do
         begin
+          Self.CloseStrayInterface();
+
           if Inventory.CountItem('Pay-dirt') >= 20 then
           begin
             Logout.ClickLogout();
@@ -2289,7 +2301,7 @@ end;
 
 procedure TScript.Free();
 begin
-  Self.WriteMsg('Thanks for using AeroMLM!');
+  Self.WriteMsg('Thanks for using Motherlode Mine!');
 end;
 
 procedure TScript.Init();
