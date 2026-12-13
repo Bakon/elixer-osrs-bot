@@ -1,0 +1,216 @@
+{
+	"verdicts": {
+		"23095905-1050-4f6c-81ae-a3382712ab53": "works",
+		"3d175960-582c-4781-86b6-32bf7e84064d": "works",
+		"43fb935e-03f8-4738-aa49-834ac2b8a7ed": "works",
+		"50223476-286c-49c5-b29f-36ed5bf6dae6": "works",
+		"6b89f2d1-3fea-42dd-955e-0184c4487646": "works",
+		"7bc987a4-3f39-4dd1-840a-6c298132db22": "works",
+		"9bc73a97-4b58-47c9-a43a-f20c182fcd86": "works",
+		"a17eeda7-b3e7-4aba-9d9a-cc2d338e41ba": "broken",
+		"a3626cb3-395a-4b68-a793-921c8f3c20f0": "works",
+		"ardy-knights": "works",
+		"b8297207-a728-420b-a4f3-f4f16993f956": "works",
+		"b97a7bdf-4d8b-4cfb-ae20-736a5f238c1e": "broken",
+		"chompy": "works",
+		"cooking": "works",
+		"e8df872a-afaf-44b8-9fc5-eef079ada50b": "works",
+		"f2a05a97-631a-4283-81c0-690b828402ca": "works",
+		"f8daec32-1d6f-4465-9634-ff12604b60ad": "works",
+		"fishing": "works",
+		"hcim-helper-v2": "works",
+		"mining": "works",
+		"run-manager": "works",
+		"runecrafter": "works",
+		"woodcutter": "works"
+	},
+	"disabled": [],
+	"overrides": {
+		"003b8e09-e988-42ca-b261-b2b76d131800": {
+			"title": "Thieving (Pickpocket)"
+		},
+		"0757baf6-64b1-4889-9c51-7bc460e1efc6": {
+			"title": "Magic (Lunar Spells)"
+		},
+		"0d371a99-3c36-4890-a8b3-53a8fcaa76dc": {
+			"category": "minigame",
+			"title": "Minigame (Soul Wars)"
+		},
+		"122bbc43-4235-49f5-b351-fbe23f2cd79d": {
+			"category": "smithing",
+			"title": "Smithing (Ore Buyer)"
+		},
+		"23095905-1050-4f6c-81ae-a3382712ab53": {
+			"category": "mining",
+			"title": "Mining (Volcanic Ash)"
+		},
+		"242c8d26-e9c9-4de5-945b-5f0288307dfc": {
+			"title": "Magic (Enchanting)"
+		},
+		"274917ae-5643-4353-8f97-7fd0ac186f32": {
+			"title": "Fletching"
+		},
+		"36c99610-4e32-4606-b4f9-c85d9d37f65a": {
+			"title": "Crafting (Tanning)"
+		},
+		"3aebc397-dd46-4f4a-81f8-e33c7e096708": {
+			"title": "Misc (Object Creator & ACA)"
+		},
+		"3d175960-582c-4781-86b6-32bf7e84064d": {
+			"title": "Firemaking (Wintertodt)"
+		},
+		"43fb935e-03f8-4738-aa49-834ac2b8a7ed": {
+			"category": "prayer",
+			"title": "Prayer (Bone Shards)"
+		},
+		"44141f2d-5ec6-4c43-a8d8-8a39b003886b": {
+			"category": "slayer",
+			"title": "Slayer (Giant Mole)"
+		},
+		"4fe28030-d2b2-4f24-b805-d613acd57985": {
+			"category": "woodcutting",
+			"title": "Woodcutting (Redwoods)"
+		},
+		"50223476-286c-49c5-b29f-36ed5bf6dae6": {
+			"category": "thieving",
+			"title": "Thieving (Port Roberts Stalls)"
+		},
+		"5cf371bb-866c-4981-a7eb-9432fb1cdb1a": {
+			"category": "construction",
+			"title": "Construction (Mahogany Homes)"
+		},
+		"62a113c1-e3fd-4709-8df5-aa685f5d8d65": {
+			"title": "Crafting (D'hide Armour)"
+		},
+		"6b89f2d1-3fea-42dd-955e-0184c4487646": {
+			"category": "crafting",
+			"title": "Crafting (Charter Superglass)"
+		},
+		"6d485ebc-eada-41ef-8e93-7226809321b0": {
+			"category": "construction",
+			"title": "Construction (Sawmill Planks)"
+		},
+		"6f619d33-4564-4650-95fe-db2f7e0925cd": {
+			"category": "crafting",
+			"title": "Crafting (Glassblowing)"
+		},
+		"750f56af-2d56-4be5-8028-da12f9abd28d": {
+			"category": "slayer",
+			"title": "Slayer (Combat)"
+		},
+		"76a32464-6be0-40df-8ee7-4d1d9c05be6c": {
+			"category": "misc",
+			"title": "Misc (Shop Buyer)"
+		},
+		"7a0de596-7eab-4405-b836-2f0af108491b": {
+			"title": "Smithing (Anvil)"
+		},
+		"7ab2acdb-3272-4006-aa1b-e5ab8c6eed18": {
+			"category": "mining",
+			"title": "Mining (Gems)"
+		},
+		"7bc987a4-3f39-4dd1-840a-6c298132db22": {
+			"category": "mining",
+			"title": "Mining (MLM)"
+		},
+		"90615e6f-5766-4dde-b29a-c69c7863dcb9": {
+			"title": "Crafting (Gem Cutting)"
+		},
+		"96576fb4-1fa5-48c2-97d4-4d5344c3f2b0": {
+			"category": "crafting",
+			"title": "Crafting (Jewellery)"
+		},
+		"9bc73a97-4b58-47c9-a43a-f20c182fcd86": {
+			"title": "Hunter (Kebbits)"
+		},
+		"a17eeda7-b3e7-4aba-9d9a-cc2d338e41ba": {
+			"title": "Smithing (Blast Furnace)"
+		},
+		"a3626cb3-395a-4b68-a793-921c8f3c20f0": {
+			"title": "Hunter (Varlamore)"
+		},
+		"a398a083-63fd-4f13-936b-3963354fb4c1": {
+			"title": "Slayer (Kraken)"
+		},
+		"ardy-knights": {
+			"category": "thieving",
+			"title": "Thieving (Ardy Knights)"
+		},
+		"b15f8a8b-1a7e-457c-9e69-87dc70e90480": {
+			"title": "Magic (POH Tabs)"
+		},
+		"b170b55e-896f-41ca-8b5d-370a822838c6": {
+			"category": "runecrafting",
+			"title": "Runecrafting (ZMI)"
+		},
+		"b38bc44b-b24e-465c-9200-84259e223052": {
+			"category": "misc",
+			"title": "Misc (Collector)"
+		},
+		"b8297207-a728-420b-a4f3-f4f16993f956": {
+			"category": "farming",
+			"title": "Farming (Solo Farm & Birdhouse)"
+		},
+		"b97a7bdf-4d8b-4cfb-ae20-736a5f238c1e": {
+			"title": "Slayer (Nightmare Zone)"
+		},
+		"chompy": {
+			"category": "minigame",
+			"title": "Minigame (Chompy Birds)"
+		},
+		"cooking": {
+			"category": "cooking",
+			"title": "Cooking"
+		},
+		"e8df872a-afaf-44b8-9fc5-eef079ada50b": {
+			"title": "Smithing (Smelting)"
+		},
+		"ef1b8afb-8a53-4825-8b89-90a7cbe968bb": {
+			"title": "Herblore"
+		},
+		"f2a05a97-631a-4283-81c0-690b828402ca": {
+			"title": "Agility (Rooftops)"
+		},
+		"f4e5d8e1-468c-496c-ac9c-504331e0ea4e": {
+			"category": "woodcutting",
+			"title": "Woodcutting (Fossil Island)"
+		},
+		"f6fc217a-3b03-44e1-8fa7-662dfb48f6d7": {
+			"title": "Magic (Alching)"
+		},
+		"f8daec32-1d6f-4465-9634-ff12604b60ad": {
+			"title": "Slayer (Gemstone Crabs)"
+		},
+		"f8fb25da-bb0e-4ab2-9e0a-0fe5f2565428": {
+			"title": "Fletching (Darts & Bolts)"
+		},
+		"fishing": {
+			"category": "fishing",
+			"title": "Fishing"
+		},
+		"hcim-helper-v2": {
+			"category": "misc",
+			"title": "HCIM Helper (v2)"
+		},
+		"mining": {
+			"category": "mining",
+			"title": "Mining"
+		},
+		"run-manager": {
+			"category": "farming",
+			"title": "Farming (Herb & Birdhouse Runs)"
+		},
+		"runecrafter": {
+			"category": "runecrafting",
+			"title": "Runecrafting (Blood & Souls)"
+		},
+		"wine-maker": {
+			"category": "cooking",
+			"title": "Cooking (Wines)"
+		},
+		"woodcutter": {
+			"category": "woodcutting",
+			"title": "Woodcutting"
+		}
+	}
+}

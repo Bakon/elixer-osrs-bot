@@ -39,7 +39,7 @@ export function ScriptsLayout() {
 	const skillCounts = useMemo(() => {
 		const counts: Record<string, number> = {}
 		for (const s of scripts) {
-			if (isUtility(s) || library.isHidden(s.id)) continue
+			if (isUtility(s) || library.isHidden(s.id) || !library.isAvailable(s.id)) continue
 			const key = displayCategory(s).key
 			counts[key] = (counts[key] ?? 0) + 1
 		}
@@ -49,6 +49,7 @@ export function ScriptsLayout() {
 	const q = search.trim().toLowerCase()
 	let filtered = scripts.filter((s) => {
 		if (isUtility(s)) return false // setup tools live under Settings
+		if (!library.isAvailable(s.id)) return false // disabled by the author
 		if (filter === "hidden") {
 			if (!library.isHidden(s.id)) return false
 		} else if (library.isHidden(s.id)) {
@@ -189,10 +190,15 @@ function Row({ script, showReorder }: { script: ScriptEx; showReorder: boolean }
 	const cat = displayCategory(script)
 	const verdict = library.verdicts[script.id]
 	const favorite = library.isFavorite(script.id)
+	const disabled = library.isDisabled(script.id)
 
 	return (
-		<li className={styles.row}>
-			<Link to={`/scripts/${script.id}`} className={styles.rowLink}>
+		<li className={styles.row} data-disabled={disabled ? "" : undefined}>
+			<Link
+				to={`/scripts/${script.id}`}
+				className={styles.rowLink}
+				title={disabled ? "Disabled for other users" : undefined}
+			>
 				<span className={styles.rowMain}>
 					<img src={cat.icon} alt={cat.name} title={cat.name} className={styles.rowSkill} />
 					<span

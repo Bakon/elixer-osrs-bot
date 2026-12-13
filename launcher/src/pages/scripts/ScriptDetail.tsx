@@ -1,6 +1,6 @@
 import { useEffect, useState, type ChangeEvent } from "react"
 import { Navigate, useParams } from "react-router-dom"
-import { EyeOff, Pencil, Star, ThumbsDown, ThumbsUp } from "lucide-react"
+import { Ban, EyeOff, Pencil, Star, ThumbsDown, ThumbsUp } from "lucide-react"
 import { categorize, CATEGORIES } from "../../lib/categories"
 import { defaultTitle } from "./display"
 import { library } from "../../lib/library"
@@ -33,7 +33,7 @@ export function ScriptDetail() {
 	}, [slug, scripts])
 
 	const script = scripts.find((s) => s.id === slug)
-	if (!script) return <Navigate to="/scripts" replace />
+	if (!script || !library.isAvailable(script.id)) return <Navigate to="/scripts" replace />
 
 	const override = library.override(script.id)
 	const title = override.title ?? defaultTitle(script)
@@ -46,6 +46,8 @@ export function ScriptDetail() {
 	const image = override.image ?? ""
 	const verdict = library.verdicts[script.id]
 	const favorite = library.isFavorite(script.id)
+	const disabled = library.isDisabled(script.id)
+	const author = library.author
 
 	function openEdit() {
 		setEditTitle(override.title ?? defaultTitle(script!))
@@ -93,9 +95,11 @@ export function ScriptDetail() {
 				<div className={styles.meta}>
 					<div className={styles.titleRow}>
 						<h1 className={styles.title}>{title}</h1>
-						<Button hoverBorder="primary" onClick={openEdit}>
-							<Pencil size={16} /> Edit
-						</Button>
+						{author && (
+							<Button hoverBorder="primary" onClick={openEdit}>
+								<Pencil size={16} /> Edit
+							</Button>
+						)}
 					</div>
 
 					<div className={styles.badges}>
@@ -107,6 +111,7 @@ export function ScriptDetail() {
 						<Badge color={verdict === "works" ? "success" : verdict === "broken" ? "error" : "surface"}>
 							{verdict === "works" ? "Works" : verdict === "broken" ? "Broken" : "Not tested"}
 						</Badge>
+						{disabled && <Badge color="error">Disabled for others</Badge>}
 					</div>
 
 					<div className={styles.actions}>
@@ -119,22 +124,34 @@ export function ScriptDetail() {
 							<Star size={16} fill={favorite ? "currentColor" : "none"} />
 							{favorite ? "Favorited" : "Favorite"}
 						</Button>
-						<Button
-							preset={verdict === "works" ? "filled" : "outlined"}
-							color="success"
-							hoverBorder={verdict === "works" ? undefined : "success"}
-							onClick={async () => await library.setVerdict(script.id, "works")}
-						>
-							<ThumbsUp size={16} /> Works
-						</Button>
-						<Button
-							preset={verdict === "broken" ? "filled" : "outlined"}
-							color="error"
-							hoverBorder={verdict === "broken" ? undefined : "error"}
-							onClick={async () => await library.setVerdict(script.id, "broken")}
-						>
-							<ThumbsDown size={16} /> Broken
-						</Button>
+						{author && (
+							<>
+								<Button
+									preset={verdict === "works" ? "filled" : "outlined"}
+									color="success"
+									hoverBorder={verdict === "works" ? undefined : "success"}
+									onClick={async () => await library.setVerdict(script.id, "works")}
+								>
+									<ThumbsUp size={16} /> Works
+								</Button>
+								<Button
+									preset={verdict === "broken" ? "filled" : "outlined"}
+									color="error"
+									hoverBorder={verdict === "broken" ? undefined : "error"}
+									onClick={async () => await library.setVerdict(script.id, "broken")}
+								>
+									<ThumbsDown size={16} /> Broken
+								</Button>
+								<Button
+									preset={disabled ? "filled" : "outlined"}
+									color="surface"
+									title="Hide this script from everyone else's launcher"
+									onClick={async () => await library.toggleDisabled(script.id)}
+								>
+									<Ban size={16} /> {disabled ? "Disabled for others" : "Disable for others"}
+								</Button>
+							</>
+						)}
 					</div>
 				</div>
 			</div>
@@ -152,13 +169,17 @@ export function ScriptDetail() {
 				) : (
 					<div className={styles.noDescription}>
 						<p>No description yet.</p>
-						<p className={styles.noDescriptionHint}>
-							Add your own notes — what it does, setup, requirements — with the <b>Edit</b> button.
-							Markdown works.
-						</p>
-						<Button preset="filled" onClick={openEdit}>
-							Add a description
-						</Button>
+						{author && (
+							<>
+								<p className={styles.noDescriptionHint}>
+									Add your own notes — what it does, setup, requirements — with the <b>Edit</b>{" "}
+									button. Markdown works.
+								</p>
+								<Button preset="filled" onClick={openEdit}>
+									Add a description
+								</Button>
+							</>
+						)}
 					</div>
 				)}
 			</div>

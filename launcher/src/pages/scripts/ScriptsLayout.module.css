@@ -132,6 +132,10 @@
 	background-color: var(--color-surface-500);
 }
 
+.row[data-disabled] {
+	opacity: 0.45;
+}
+
 .truncate {
 	overflow: hidden;
 	text-overflow: ellipsis;

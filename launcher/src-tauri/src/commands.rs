@@ -654,6 +654,52 @@ pub fn list_local_scripts(
     Ok(out)
 }
 
+// osrs-bot: the shared script catalog (names, skills, descriptions, images,
+// works/broken verdicts, scripts disabled for other users) lives in
+// runtime/script-library.json, so it ships with the repo and the release zip
+// and every install shows the same catalog. Only the author's install - the
+// runtime inside a git checkout - may write it; everyone else reads it.
+fn script_library_paths(
+    launcher: &State<'_, Mutex<LauncherVariables>>,
+) -> (std::path::PathBuf, bool) {
+    let simba = {
+        let guard = launcher.lock().unwrap();
+        guard.simba.clone()
+    };
+    let author = simba
+        .parent()
+        .map(|repo| repo.join(".git").exists())
+        .unwrap_or(false);
+    (simba.join("script-library.json"), author)
+}
+
+#[derive(serde::Serialize)]
+pub struct ScriptLibraryFile {
+    author: bool,
+    content: String,
+}
+
+#[tauri::command]
+pub fn read_script_library(
+    launcher: State<'_, Mutex<LauncherVariables>>,
+) -> Result<ScriptLibraryFile, String> {
+    let (path, author) = script_library_paths(&launcher);
+    let content = std::fs::read_to_string(&path).unwrap_or_default();
+    Ok(ScriptLibraryFile { author, content })
+}
+
+#[tauri::command]
+pub fn write_script_library(
+    launcher: State<'_, Mutex<LauncherVariables>>,
+    content: String,
+) -> Result<(), String> {
+    let (path, author) = script_library_paths(&launcher);
+    if !author {
+        return Err("Only the author install can edit the shared script library".into());
+    }
+    std::fs::write(&path, content).map_err(|e| e.to_string())
+}
+
 // osrs-bot: system-wide panic hotkey. Empty string = disabled (the default).
 // Registered globally via the global-shortcut plugin, so it fires even while
 // the launcher is unfocused — the whole point: with native input the bot owns

@@ -1,11 +1,13 @@
-// osrs-bot: personal script library state — favorites, recently ran, a
-// works/broken verdict, and user-authored metadata overrides per script.
-// Persisted to library.json via the Tauri store plugin so it survives
-// restarts and travels with the install.
+// osrs-bot: script library state, in two layers.
 //
-// The overrides matter because the rich script descriptions / requirements
-// used to live on the (now-dead) WaspScripts server — they are NOT in the
-// local .simba files. So the user re-authors them here and they stick.
+// Shared (runtime/script-library.json, ships with the repo and the release
+// zip): display names, skills, descriptions, images, works/broken verdicts and
+// the scripts disabled for other users. Every install shows the same catalog;
+// only the author's install (the runtime inside the git checkout) can edit it.
+//
+// Personal (library.json via the Tauri store, per install): favorites,
+// recently ran, hidden scripts and the last opened script.
+import { invoke } from "@tauri-apps/api/core"
 import { load as storeLoad, type Store as TauriStore } from "@tauri-apps/plugin-store"
 import { Store } from "./store"
 
@@ -18,28 +20,67 @@ export interface ScriptOverride {
 	category?: string // category key from categories.ts
 }
 
+interface ScriptLibraryFile {
+	author: boolean
+	content: string
+}
+
+function sortedRecord<T>(record: Record<string, T>): Record<string, T> {
+	return Object.fromEntries(Object.entries(record).sort(([a], [b]) => a.localeCompare(b)))
+}
+
 class Library extends Store {
+	// personal
 	favorites: string[] = []
 	recents: Record<string, number> = {}
-	verdicts: Record<string, ScriptVerdict> = {}
-	overrides: Record<string, ScriptOverride> = {}
 	hidden: string[] = []
 	lastViewed = ""
+	// shared
+	verdicts: Record<string, ScriptVerdict> = {}
+	overrides: Record<string, ScriptOverride> = {}
+	disabled: string[] = []
+	author = false
 	#store: TauriStore | null = null
 
 	async init() {
 		if (this.#store) return
 		this.#store = await storeLoad("library.json", {
 			autoSave: true,
-			defaults: { favorites: [], recents: {}, verdicts: {}, overrides: {}, hidden: [] }
+			defaults: { favorites: [], recents: {}, hidden: [] }
 		})
 		this.favorites = ((await this.#store.get("favorites")) as string[]) ?? []
 		this.recents = ((await this.#store.get("recents")) as Record<string, number>) ?? {}
-		this.verdicts = ((await this.#store.get("verdicts")) as Record<string, ScriptVerdict>) ?? {}
-		this.overrides = ((await this.#store.get("overrides")) as Record<string, ScriptOverride>) ?? {}
 		this.hidden = ((await this.#store.get("hidden")) as string[]) ?? []
 		this.lastViewed = ((await this.#store.get("lastViewed")) as string) ?? ""
+
+		const file = await invoke<ScriptLibraryFile>("read_script_library").catch((e) => {
+			console.error(e)
+			return { author: false, content: "" }
+		})
+		this.author = file.author
+		try {
+			const shared = file.content ? JSON.parse(file.content) : {}
+			this.verdicts = shared.verdicts ?? {}
+			this.overrides = shared.overrides ?? {}
+			this.disabled = shared.disabled ?? []
+		} catch (e) {
+			console.error("script-library.json is not valid JSON", e)
+		}
 		this.emit()
+	}
+
+	async #saveShared() {
+		if (!this.author) return
+		const content = JSON.stringify(
+			{
+				verdicts: sortedRecord(this.verdicts),
+				disabled: [...this.disabled].sort(),
+				overrides: sortedRecord(this.overrides)
+			},
+			null,
+			"\t"
+		)
+		await invoke("write_script_library", { content: content + "\n" })
 	}
 
 	async setLastViewed(id: string) {
@@ -57,6 +98,25 @@ class Library extends Store {
 		this.hidden = this.isHidden(id) ? this.hidden.filter((h) => h !== id) : [...this.hidden, id]
 		this.emit()
 		await this.#store?.set("hidden", this.hidden)
+	}
+
+	isDisabled(id: string) {
+		return this.disabled.includes(id)
+	}
+
+	// Disabled scripts are left out entirely for other users; the author still
+	// sees them (marked) so they can be re-enabled.
+	isAvailable(id: string) {
+		return this.author || !this.isDisabled(id)
+	}
+
+	async toggleDisabled(id: string) {
+		if (!this.author) return
+		this.disabled = this.isDisabled(id)
+			? this.disabled.filter((d) => d !== id)
+			: [...this.disabled, id]
+		this.emit()
+		await this.#saveShared()
 	}
 
 	isFavorite(id: string) {
@@ -97,6 +157,7 @@ class Library extends Store {
 	}
 
 	async setVerdict(id: string, verdict: ScriptVerdict) {
+		if (!this.author) return
 		const next = { ...this.verdicts }
 		if (next[id] === verdict) {
 			delete next[id] // clicking the active verdict clears it
@@ -105,7 +166,7 @@ class Library extends Store {
 		}
 		this.verdicts = next
 		this.emit()
-		await this.#store?.set("verdicts", this.verdicts)
+		await this.#saveShared()
 	}
 
 	override(id: string): ScriptOverride {
@@ -113,14 +174,17 @@ class Library extends Store {
 	}
 
 	async setOverride(id: string, patch: ScriptOverride) {
+		if (!this.author) return
 		const merged = { ...this.override(id), ...patch }
 		// Drop empty strings so we fall back to the inferred/default values.
 		for (const k of Object.keys(merged) as (keyof ScriptOverride)[]) {
 			if (!merged[k]) delete merged[k]
 		}
-		this.overrides = { ...this.overrides, [id]: merged }
+		const next = { ...this.overrides, [id]: merged }
+		if (Object.keys(merged).length === 0) delete next[id]
+		this.overrides = next
 		this.emit()
-		await this.#store?.set("overrides", this.overrides)
+		await this.#saveShared()
 	}
 }
 

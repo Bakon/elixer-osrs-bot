@@ -10,13 +10,15 @@ import { displayTitle } from "./display"
 export function ScriptsIndex() {
 	const { scripts } = useAppData()
 
-	const visible = scripts.filter((s) => !isUtility(s) && !library.isHidden(s.id))
+	const visible = scripts.filter(
+		(s) => !isUtility(s) && !library.isHidden(s.id) && library.isAvailable(s.id)
+	)
 	const byTitle = [...visible].sort((a, b) => displayTitle(a).localeCompare(displayTitle(b)))
 
 	const target =
 		visible.find((s) => s.id === library.lastViewed) ??
 		byTitle[0] ??
-		scripts[0]
+		scripts.find((s) => library.isAvailable(s.id))
 
 	if (!target) return null
 	return <Navigate to={`/scripts/${target.id}`} replace />

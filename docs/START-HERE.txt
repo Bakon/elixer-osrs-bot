@@ -1,0 +1,59 @@
+ELIXER SCRIPTS - QUICK START (Windows 10/11)
+============================================
+
+Nothing to install except RuneLite. Everything else is in this folder.
+
+
+1. UNZIP
+   Extract this whole folder to a fixed place, for example your Desktop.
+   Keep "Elixer Scripts.exe" next to the "runtime" folder - never move it out.
+
+
+2. MAKE A CLEAN RUNELITE PROFILE (one time)
+   The bot reads the screen, so plugins and overlays can confuse it.
+   - Open RuneLite like you normally do (Jagex Launcher -> RuneLite).
+   - Click the wrench icon (Configuration) on the right side.
+   - At the top, open the Profiles tab.
+   - Click "New profile", call it "bot".
+   - Double-click it to make it active (orange line = active).
+   - Do NOT turn on extra plugins on this profile, unless a script says it needs one.
+   - Close the RuneLite sidebar (the arrow on the right edge), so only the game is visible.
+     Never open the sidebar while a script is running.
+
+
+3. GAME SETTINGS (one time, on the "bot" profile)
+   - Log in.
+   - In the game: Settings tab (wrench) -> Display (monitor icon)
+     -> Game client layout: "Fixed - Classic layout".
+
+
+4. START THE BOT
+   - Double-click "Elixer Scripts.exe".
+     If Windows says "Windows protected your PC": click "More info" -> "Run anyway".
+   - Bottom right: choose your RuneLite client (press the refresh button if the list is empty).
+   - Pick a script on the left, read its description (items/location it needs), press Run.
+   - A settings window opens. FIRST TIME ONLY, in the "Account Manager" tab:
+       * Username: your character name
+       * Password: anything, for example x (a Jagex account doesn't use it,
+         but it can't be empty)
+       * Bank PIN: only if you have one
+       * Click "Add Account". It is saved, every script uses it from now on.
+   - Press Start.
+   - To stop: press Stop in the launcher.
+
+
+UPDATING
+   Download the new zip and extract it OVER this folder (choose "Replace the files").
+   Your account and settings stay.
+
+
+IF SOMETHING GOES WRONG
+   - "No scripts found": the zip isn't fully extracted yet, or you opened the exe
+     from inside the zip. Extract everything first.
+   - Mouse does nothing / script can't find the client:
+     your antivirus may have removed a file. Add this folder as an exception in
+     Windows Security, then extract the zip again.
+   - Script misclicks or reads the screen wrong:
+     you're not on the "bot" profile, the sidebar is open, or the layout isn't
+     "Fixed - Classic".
+   - Logs of every run are in runtime\Logs - send the log of the script that failed.

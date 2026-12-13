@@ -153,6 +153,8 @@ pub fn run() {
             commands::set_client,
             commands::show_client,
             commands::list_local_scripts,
+            commands::read_script_library,
+            commands::write_script_library,
             commands::get_wasplib_config,
             commands::set_wasplib_value,
             commands::get_elixer_config,
