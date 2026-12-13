@@ -15,16 +15,7 @@ type
 const
   C_PLAYER_INDEX        : Int32   := 3;
   C_USE_DEPOSIT_ALL     : Boolean := True;
-  C_BREAK_TYPE          : String  := 'Default WL breaks';
-  C_BREAK_AFTER         : Int32   := 138;
-  C_BREAK_FOR           : Int32   := 11;
-  C_BREAK_RANDOM        : Int32   := 3;
-  C_CUSTOM_BREAKS       : Boolean := False;
-  C_SLEEP_AT            : String  := '01:00:00';
-  C_SLEEP_FOR           : Int32   := 9;
-  C_SLEEP_RANDOM        : Int32   := 1;
-  C_MAX_RUNTIME         : Int32   := 99999;
-  C_ESSENCE             : String  := 'Pure essence';
+  C_ESSENCE            : String  := 'Pure essence';
   C_ENERGY_RESTORE      : String  := 'Vile vigour';
   C_BANK_PAYMENT        : String  := 'Mind rune';
   C_FOOD                : String  := 'Cooked karambwan';
@@ -247,6 +238,17 @@ end;
 
 var
   ZMIBot : TZMIBot;
+
+// Shared antiban like the other Elixer scripts: skills/zoom here, inherited wires
+// the biohash mouse, shared tasks, breaks/sleeps from the Antiban Manager tab and
+// the Elixer attention engine.
+procedure TAntiban.Setup(); override;
+begin
+  Self.Skills  := [ESkill.RUNECRAFTING, ESkill.MINING, ESkill.TOTAL];
+  Self.MinZoom := 0;
+  Self.MaxZoom := 10;
+  inherited;
+end;
 
 procedure TAntiban.SmallRandomMouse(); override;
 var
@@ -1410,7 +1412,6 @@ begin
       TerminateScript('Failed to login.');
 
   GameInterface.Close();
-  Mouse.Speed := 15 + Self.GetBehavior(EZMIBehavior.MOUSE_SPEED);
   GameClient.RemoteInput.DisableRealInput;
 
   if ScriptWalker = nil then begin
@@ -1461,9 +1462,9 @@ begin
   Self.RSW.ScreenWalk := False;
   Self.StartingXP := XPBar.Read;
 
-  Antiban.MinZoom := 1;
-  Antiban.MaxZoom := 10;
   Options.SetZoomLevel(0);
+  Antiban.SetupBiometrics();
+  Antiban.Setup();
   Options.SetAttackOption(EOptionsDropDown.NPC_ATTACK_OPTIONS, EAttackOption.HIDDEN);
 
   Combat.SetAutoRetaliate(False);
@@ -1750,6 +1751,8 @@ begin
   if not GameClient.IsLoggedIn then
     Login.LoginPlayer(False);
   Options.SetZoomLevel(0);
+  Antiban.SetupBiometrics();
+  Antiban.Setup();
 
   Runtime.Start;
   StartingShards := Inventory.CountItemStack('Daeyalt shard');
@@ -1816,51 +1819,13 @@ var
   ZMIGUI: TScriptForm;
 
 procedure TScriptForm.SetupRuntimeSettings();
-var
-  BreakType         : TButton;
-  BreakAfter        : TEdit;
-  BreakFor          : TEdit;
-  BreakRandom       : TEdit;
-  SleepAt           : TEdit;
-  SleepFor          : TEdit;
-  SleepRandom       : TEdit;
-  MaxRuntime        : TEdit;
 begin
-
-  BreakType := Self.Form.GetChild('break_type');
-  if BreakType.getCaption = 'Custom break settings' then begin
-    BreakAfter := Self.Form.GetChild('break_after_edit');
-    BreakFor := Self.Form.GetChild('break_for_edit');
-    BreakRandom := Self.Form.getChild('break_random_edit');
-
-    if (StrToInt(BreakRandom.GetText) < 0) or (StrToInt(BreakRandom.GetText) > 10) then
-      TerminateScript('Break random must be between 0 and 10. 0 being no randomization, 10 being max randomization.');
-
-    Antiban.AddBreak(StrToInt(BreakAfter.GetText) * ONE_MINUTE,
-                     StrToInt(BreakFor.GetText) * ONE_MINUTE,
-                     StrToInt(BreakRandom.GetText) / 10,
-                     0.7);
-  end else if BreakType.getCaption = 'Default WL breaks' then begin
-    //Antiban.AddBreak(30  * ONE_MINUTE, 2  * ONE_MINUTE, 0.33, 0.4);
-    //Antiban.AddBreak(45  * ONE_MINUTE, 4  * ONE_MINUTE, 0.33, 0.15);
-    //Antiban.AddBreak(60  * ONE_MINUTE, 3 * ONE_MINUTE, 0.33, 0.2 + BioHash);
-    //Antiban.AddBreak(120 * ONE_MINUTE, 3 * ONE_MINUTE, 0.33, 0.5 + BioHash);
-    Antiban.SetupBreaks;
-  end;
-
-  SleepAt := Self.Form.GetChild('sleep_at_edit');
-  SleepFor := Self.Form.GetChild('sleep_for_edit');
-  SleepRandom := Self.Form.GetChild('sleep_random_edit');
-  if (StrToInt(SleepRandom.GetText) < 0) or (StrToInt(SleepRandom.GetText) > 10) then
-      TerminateScript('Sleep random must be between 0 and 10. 0 being no randomization, 10 being max randomization.');
-
-  Antiban.AddSleep(SleepAt.GetText,
-                   StrToInt(SleepFor.GetText) * ONE_HOUR,
-                   StrToInt(SleepRandom.GetText) / 10,
-                   1);
-
-  MaxRuntime := Self.Form.GetChild('max_runtime_edit');
-  ZMIBot.MaxRuntime := StrToInt(MaxRuntime.GetText) * ONE_MINUTE;
+  // Breaks/sleeps come from the shared Antiban Manager tab (wired in
+  // Antiban.Setup at run start); the stop limit from the WaspLib Settings tab.
+  if WLSettings.MaxTime() > 0 then
+    ZMIBot.MaxRuntime := WLSettings.MaxTime() * ONE_MINUTE
+  else
+    ZMIBot.MaxRuntime := High(Int32); // 0 = no limit
 end;
 
 procedure TScriptForm.StartZMICrafter({$H-}sender: TObject);{$H+}
@@ -1920,38 +1885,12 @@ const
   RIGHT_FONT_COLOR : Int32 := 0;
 var
   ZMISettingsLabel  : TLabel;
-  RuntimeSettings   : TLabel;
   UseDepositAll     : TLabeledCheckBox;
-  BreakAfter        : TLabeledEdit;
-  BreakFor          : TLabeledEdit;
-  BreakRandom       : TLabeledEdit;
-  BreakType         : TButton;
-  SleepAt           : TLabeledEdit;
-  SleepFor          : TLabeledEdit;
-  SleepRandom       : TLabeledEdit;
-  MaxRuntime        : TLabeledEdit;
   Essence           : TLabeledComboBox;
   EnergyRestore     : TLabeledComboBox;
   BankPaymentMethod : TLabeledComboBox;
   WorldSelection    : TLabeledComboBox;
   Food              : TLabeledEdit;
-
-  procedure TScriptForm.OnBreakTypeClick({$H-}sender: TObject);{$H+}
-  var
-    Button : TButton;
-  begin
-    Button := Self.Form.GetChild('break_type');
-    if Button.getCaption = 'Custom break settings' then
-      Button.setCaption('Default WL breaks')
-    else if Button.getCaption = 'Breaks disabled' then
-      Button.setCaption('Custom break settings')
-    else
-      Button.setCaption('Breaks disabled');
-
-    TEdit(Self.Form.GetChild('break_after_panel')).setVisible(Button.getCaption = 'Custom break settings');
-    TEdit(Self.Form.GetChild('break_for_panel')).setVisible(Button.getCaption = 'Custom break settings');
-    TEdit(Self.Form.GetChild('break_random_panel')).setVisible( Button.getCaption = 'Custom break settings');
-  end;
 
 begin
   Result.Init(nil);
@@ -1964,101 +1903,6 @@ begin
   ZMISettingsLabel.GetFont().SetSize(15);
   ZMISettingsLabel.SetCaption('ZMI Settings');
   ZMISettingsLabel.SetFontColor(LEFT_FONT_COLOR);
-
-
-  RuntimeSettings.Create(Result);
-  RuntimeSettings.SetLeft(TControl.AdjustToDPI(540));
-  RuntimeSettings.SetTop(TControl.AdjustToDPI(10));
-  RuntimeSettings.GetFont().SetSize(15);
-  RuntimeSettings.SetCaption('Runtime Settings');
-  RuntimeSettings.SetFontColor(RIGHT_FONT_COLOR);
-
-  BreakType.Create(Result);
-  BreakType.setWidth(140);
-  BreakType.SetLeft(TControl.AdjustToDPI(555));
-  BreakType.SetTop(TControl.AdjustToDPI(40));
-  BreakType.SetName('break_type');
-  BreakType.SetCaption(C_BREAK_TYPE);
-  BreakType.setOnClick(@Self.OnBreakTypeClick);
-
-  BreakAfter.Create(Result);
-  BreakAfter.SetCaption('Break after');
-  BreakAfter.SetWidth(80);
-  BreakAfter.SetLeft(TControl.AdjustToDPI(545));
-  BreakAfter.SetTop(TControl.AdjustToDPI(70));
-  BreakAfter.SetHint('Take breaks after x minutes.');
-  BreakAfter.SetText(ToStr(C_BREAK_AFTER));
-  BreakAfter.Caption.SetFontColor(RIGHT_FONT_COLOR);
-  BreakAfter.SetName('break_after');
-  BreakAfter.SetVisible(C_CUSTOM_BREAKS);
-
-  BreakFor.Create(Result);
-  BreakFor.SetCaption('Break for');
-  BreakFor.SetWidth(80);
-  BreakFor.SetLeft(TControl.AdjustToDPI(630));
-  BreakFor.SetTop(TControl.AdjustToDPI(70));
-  BreakFor.SetHint('Take breaks for x minutes.');
-  BreakFor.SetText(ToStr(C_BREAK_FOR));
-  BreakFor.Caption.SetFontColor(RIGHT_FONT_COLOR);
-  //BreakFor.Caption.GetFont.SetStyle([fsBold]);
-  BreakFor.SetName('break_for');
-  BreakFor.SetVisible(C_CUSTOM_BREAKS);
-
-  BreakRandom.Create(Result);
-  BreakRandom.SetCaption('Break random');
-  BreakRandom.SetWidth(80);
-  BreakRandom.SetLeft(TControl.AdjustToDPI(585));
-  BreakRandom.SetTop(TControl.AdjustToDPI(110));
-  BreakRandom.SetHint('0-10. 0 being no randomization, 10 being the most random');
-  BreakRandom.SetText(ToStr(C_BREAK_RANDOM));
-  BreakRandom.Caption.SetFontColor(RIGHT_FONT_COLOR);
-  //BreakRandom.Caption.GetFont.SetStyle([fsBold]);
-  BreakRandom.SetName('break_random');
-  BreakRandom.SetVisible(C_CUSTOM_BREAKS);
-
-  SleepAt.Create(Result);
-  SleepAt.SetCaption('Sleep at');
-  SleepAt.SetWidth(80);
-  SleepAt.SetLeft(TControl.AdjustToDPI(545));
-  SleepAt.SetTop(TControl.AdjustToDPI(170));
-  SleepAt.SetHint('Take sleep at xx:xx:xx time (24hr format).');
-  SleepAt.SetText(C_SLEEP_AT);
-  SleepAt.Caption.SetFontColor(RIGHT_FONT_COLOR);
-  //SleepAt.Caption.GetFont.SetStyle([fsBold]);
-  SleepAt.SetName('sleep_at');
-
-  SleepFor.Create(Result);
-  SleepFor.SetCaption('Sleep for');
-  SleepFor.SetWidth(80);
-  SleepFor.SetLeft(TControl.AdjustToDPI(630));
-  SleepFor.SetTop(TControl.AdjustToDPI(170));
-  SleepFor.SetHint('Take sleep for x hours.');
-  SleepFor.SetText(ToStr(C_SLEEP_FOR));
-  SleepFor.Caption.SetFontColor(RIGHT_FONT_COLOR);
-  //SleepFor.Caption.GetFont.SetStyle([fsBold]);
-  SleepFor.SetName('sleep_for');
-
-  SleepRandom.Create(Result);
-  SleepRandom.SetCaption('Sleep random');
-  SleepRandom.SetWidth(80);
-  SleepRandom.SetLeft(TControl.AdjustToDPI(585));
-  SleepRandom.SetTop(TControl.AdjustToDPI(210));
-  SleepRandom.SetHint('0-10. 0 being no randomization, 10 being the most random');
-  SleepRandom.SetText(ToStr(C_SLEEP_RANDOM));
-  SleepRandom.Caption.SetFontColor(RIGHT_FONT_COLOR);
-  //SleepRandom.Caption.GetFont.SetStyle([fsBold]);
-  SleepRandom.SetName('sleep_random');
-
-  MaxRuntime.Create(Result);
-  MaxRuntime.SetCaption('Max runtime (minutes)');
-  MaxRuntime.SetLeft(TControl.AdjustToDPI(545));
-  MaxRuntime.SetTop(TControl.AdjustToDPI(290));
-  MaxRuntime.SetHint('Run for a maximum of X minutes');
-  MaxRuntime.SetText(ToStr(C_MAX_RUNTIME));
-  MaxRuntime.Caption.SetFontColor(RIGHT_FONT_COLOR);
-  //MaxRuntime.Caption.GetFont.SetStyle([fsBold]);
-  MaxRuntime.SetName('max_runtime');
-
 
   Essence.Create(Result);
   Essence.SetCaption('Essence type');
@@ -2159,6 +2003,8 @@ begin
   Self.AddTab(ZMITab);
   Self.CreateVersionPanel(ZMITab);
   Self.CreateAccountManager();
+  Self.CreateAntibanManager();
+  Self.CreateWaspLibSettings();
 end;
 
 begin

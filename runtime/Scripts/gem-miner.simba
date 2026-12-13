@@ -28,17 +28,13 @@ type
     Transport : TUniversalTransport;
     KaramjaGloves, ArdyCloak : String;
     KaramjaDiary, ArdyDiary, I : Int32;
-    TakeBreaks, TakeSleeps, DoFarmRuns, DoBHRuns, hasEnoughDiary, KaramjaGlovesEquipped, ArdyCloakEquipped, hasPickaxe : Boolean;
+    DoFarmRuns, DoBHRuns, hasEnoughDiary, KaramjaGlovesEquipped, ArdyCloakEquipped, hasPickaxe : Boolean;
     ShutdownTime : Int64;
     BarnabyNPC : TMMDot;
     BankObj, CartObj, LadderObj, LadderObjDown, BankNPC : TGameObject;
   end;
 
   TGUI = record(TScriptForm)
-    BreakAfter, BreakFor,
-    SleepAt, SleepFor,
-    MaxActions, MaxRuntime: TLabeledEdit;
-    cb_Breaks, cb_Sleeps,
     cb_farmruns, cb_bhruns: TLabeledCheckBox;
   end;
 
@@ -46,19 +42,11 @@ type
     frunEnabled,        // farm run
     brunEnabled,        // bh run
     bhusebestlogEnabled,// best log BH
-    bhcraftclockworksEnabled, // clockworks BH
-    tbreakenabled,      // take breaks
-    tsleepenabled : Boolean; // take sleeps
-    Maxactionsint,     // max actions
-    maxrunforint,      // max run for
+    bhcraftclockworksEnabled : Boolean; // clockworks BH
     bhlogint,          // blog type BH
     bhrunint,          // run interval BH
-    breakintervalint,  // break interval
-    breaklengthint,    //break length
-    sleeplengthint,    //sleep length
     loginindexint      : int32; // login index
-    bhseed,             // string BH
-    sleepintervalstr  : string; //sleep interval string
+    bhseed             : string; // string BH
 
   end;
 
@@ -155,7 +143,7 @@ end;
 
 procedure TIniConfig.Init();
 var
-  frun, brun, tbreak, tsleep,
+  frun, brun,
   bhbestlog, bhclockworks : string;
 begin
    frun := ReadINI('GemMiner General', 'Farm runs', AppPath+'Configs/StudentsSettings');
@@ -163,20 +151,6 @@ begin
 
    brun := ReadINI('GemMiner General', 'BH runs', AppPath+'Configs/StudentsSettings');
    self.brunEnabled := StrToBoolDef(brun, False);
-
-   tbreak := ReadINI('GemMiner General', 'Take breaks', AppPath+'Configs/StudentsSettings');
-   self.tbreakenabled := StrToBoolDef(tbreak, False);
-
-   tsleep := ReadINI('GemMiner General', 'Take sleeps', AppPath+'Configs/StudentsSettings');
-   self.tsleepenabled := StrToBoolDef(tsleep, False);
-
-   GMConfig.maxactionsint := StrToIntDef(ReadINI('GemMiner General', 'Max actions', AppPath+'Configs/StudentsSettings'), 3000);
-   GMConfig.maxrunforint := StrToIntDef(ReadINI('GemMiner General', 'Max run for', AppPath+'Configs/StudentsSettings'), 600);
-
-   GMConfig.breakintervalint := StrToIntDef(ReadINI('GemMiner General', 'Break interval', AppPath+'Configs/StudentsSettings'), 60);
-   GMConfig.breaklengthint := StrToIntDef(ReadINI('GemMiner General', 'Break length', AppPath+'Configs/StudentsSettings'), 15);
-   GMConfig.sleepintervalstr := ReadINI('GemMiner General', 'Sleep interval', AppPath+'Configs/StudentsSettings');
-   GMConfig.sleeplengthint := StrToIntDef(ReadINI('GemMiner General', 'Sleep length', AppPath+'Configs/StudentsSettings'), 8);
 
    GMConfig.bhlogint := StrToIntDef(ReadINI('GemMiner BH Tab', 'BH logs', AppPath+'Configs/StudentsSettings'), 0);
    BHIncludeGUILogType := ELogType(GMConfig.bhlogint);
@@ -204,17 +178,6 @@ begin
   WriteIni('GemMiner General', 'Farm runs', ToStr(self.frunEnabled), AppPath+'Configs/StudentsSettings');
   WriteIni('GemMiner General', 'BH runs', ToStr(self.brunEnabled), AppPath+'Configs/StudentsSettings');
 
-  WriteIni('GemMiner General', 'Take breaks', ToStr(self.tbreakenabled), AppPath+'Configs/StudentsSettings');
-  WriteIni('GemMiner General', 'Take sleeps', ToStr(self.tsleepenabled), AppPath+'Configs/StudentsSettings');
-
-  WriteIni('GemMiner General', 'Max actions', ToStr(self.maxactionsint), AppPath+'Configs/StudentsSettings');
-  WriteIni('GemMiner General', 'Max run for', ToStr(self.maxrunforint), AppPath+'Configs/StudentsSettings');
-
-  WriteIni('GemMiner General', 'Break interval', ToStr(self.breakintervalint), AppPath+'Configs/StudentsSettings');
-  WriteIni('GemMiner General', 'Break length', ToStr(self.breaklengthint), AppPath+'Configs/StudentsSettings');
-  WriteIni('GemMiner General', 'Sleep interval', Self.sleepintervalstr, AppPath+'Configs/StudentsSettings');
-  WriteIni('GemMiner General', 'Sleep length', ToStr(self.sleeplengthint), AppPath+'Configs/StudentsSettings');
-
   WriteIni('GemMiner BH Tab', 'BH logs', ToStr(Ord(BirdHouseRunner.LogType)), AppPath+'Configs/StudentsSettings');
   WriteIni('GemMiner BH Tab', 'BH seed', BirdHouseRunner.Seed, AppPath+'Configs/StudentsSettings');
   WriteIni('GemMiner BH Tab', 'BH runtime', ToStr(BirdHouseRunner.TaskInterval), AppPath+'Configs/StudentsSettings');
@@ -228,11 +191,11 @@ end;
 procedure TGUI.StartScript(sender: TObject); override;
 var
   MaxRun: Int32;
-  cb_Breaks,cb_Sleeps, FarmRuns, BHRuns: TCheckBox;
+  FarmRuns, BHRuns: TCheckBox;
 begin
-  //Miner.UseDepositAll := Self.UseDepAll.IsChecked;
-  _MaxActions := StrToInt(MaxActions.GetText());
-  _MaxRuntime := (StrToInt(MaxRuntime.GetText())*ONE_MINUTE);
+  // Stop limits come from the shared WaspLib Settings tab; 0 = no limit.
+  _MaxActions := WLSettings.MaxActions();
+  _MaxRuntime := Int64(WLSettings.MaxTime()) * ONE_MINUTE;
 
   Self.Form.Close();
   Miner.WriteMsg('Starting script');
@@ -241,39 +204,11 @@ begin
   MaxRun           :=  _MaxRuntime;
   Miner.ShutdownTime := (MaxRun) + Random(-(Floor(MaxRun*0.1)), (Floor(MaxRun*0.1)));
 
-  cb_Breaks        := Self.Form.GetChild('cb_breaks_checkbox');
-  Miner.TakeBreaks   := cb_Breaks.IsChecked;
-  if Miner.TakeBreaks then
-    Antiban.AddBreak(ONE_MINUTE*StrToInt(BreakAfter.GetText()), ONE_MINUTE*StrToInt(BreakFor.GetText()));
-
-  cb_Sleeps        := Self.Form.GetChild('cb_sleeps_checkbox');
-  Miner.TakeSleeps   := cb_Sleeps.IsChecked;
-  if Miner.TakeSleeps then
-    Antiban.AddSleep(SleepAt.GetText(), StrToInt(SleepFor.GetText()) * ONE_HOUR);
-
   FarmRuns := Self.Form.GetChild('cb_farmruns_checkbox');
   BHRuns := Self.Form.GetChild('cb_bhruns_checkbox');
 
   Miner.DoFarmRuns  := (FarmRuns.GetState = cbChecked);
   Miner.DoBHRuns    := (BHRuns.getState = cbChecked);
-
-  GMConfig.tbreakenabled := Miner.TakeBreaks;
-  GMConfig.tsleepenabled := Miner.TakeSleeps;
-
-  GMConfig.maxrunforint := StrToInt(MaxRuntime.GetText());
-  GMConfig.maxactionsint := StrToInt(MaxActions.GetText());
-
-  if Miner.TakeBreaks then
-  begin
-    GMConfig.breakintervalint := StrToInt(BreakAfter.GetText());
-    GMConfig.breaklengthint := StrToInt(BreakFor.GetText())
-  end;
-
-  if Miner.TakeSleeps then
-  begin
-    GMConfig.sleepintervalstr := SleepAt.GetText();
-    GMConfig.sleeplengthint :=  StrToInt(SleepFor.GetText());
-  end;
 
   GMConfig.frunEnabled := Miner.DoFarmRuns;
   GMConfig.brunEnabled := Miner.DoBHRuns;
@@ -297,89 +232,11 @@ begin
   Self.CreateFarmRunSettingsTab();
   Self.CreateBirdhouseRunSettings();
 
-  with cb_Breaks do
-  begin
-    Create(tab);
-    SetLeft(TControl.AdjustToDPI(25));
-    SetTop(TControl.AdjustToDPI(175));
-    SetName('cb_breaks');
-    SetCaption('Take breaks');
-    SetFontColor($000000);
-  end;
-
-  with Self.BreakAfter do begin
-    Create(tab);
-    SetName('Break_After');
-    SetCaption('Break after');
-    SetLeft(TControl.AdjustToDPI(25));
-    SetTop(TControl.AdjustToDPI(200));
-    SetText(ToStr(Random(24, 58)));
-    SetHint('Minutes');
-  end;
-
-  with Self.BreakFor do begin
-    Create(tab);
-    SetName('Break_For');
-    SetCaption('Break for');
-    SetLeft(TControl.AdjustToDPI(25));
-    SetTop(TControl.AdjustToDPI(240));
-    SetText(ToStr(Random(3, 15)));
-    SetHint('Minutes');
-  end;
-
-  with cb_Sleeps do
-  begin
-    Create(tab);
-    SetLeft(TControl.AdjustToDPI(200));
-    SetTop(TControl.AdjustToDPI(175));
-    SetName('cb_sleeps');
-    SetCaption('Take sleeps');
-    SetFontColor($000000);
-  end;
-
-  with Self.SleepAt do begin
-    Create(tab);
-    SetName('Sleep_After');
-    SetCaption('Sleep at');
-    SetLeft(TControl.AdjustToDPI(200));
-    SetTop(TControl.AdjustToDPI(200));
-    SetText('01:00:00');
-  end;
-
-  with Self.SleepFor do begin
-    Create(tab);
-    SetName('Sleep_For');
-    SetCaption('Sleep for');
-    SetLeft(TControl.AdjustToDPI(200));
-    SetTop(TControl.AdjustToDPI(240));
-    SetText(ToStr(Random(6, 14)));
-    SetHint('Hours');
-  end;
-
-  with Self.MaxActions do begin
-    Create(tab);
-    SetName('Max_Actions');
-    SetCaption('Max actions');
-    SetLeft(TControl.AdjustToDPI(450));
-    SetTop(TControl.AdjustToDPI(200));
-    SetText(ToStr(Random(5000, 50000)));
-  end;
-
-  with Self.MaxRuntime do begin
-    Create(tab);
-    SetName('Max_Runtime');
-    SetCaption('Max runtime');
-    SetLeft(TControl.AdjustToDPI(450));
-    SetTop(TControl.AdjustToDPI(240));
-    SetText(ToStr(Random(60, 12000)));
-    SetHint('Minutes');
-  end;
-
   with cb_farmruns do
   begin
     Create(tab);
     SetLeft(TControl.AdjustToDPI(25));
-    SetTop(TControl.AdjustToDPI(300));
+    SetTop(TControl.AdjustToDPI(175));
     SetName('cb_farmruns');
     SetFontColor($000000);
     SetCaption('Farm runs');
@@ -389,7 +246,7 @@ begin
   begin
     Create(tab);
     SetLeft(TControl.AdjustToDPI(25));
-    SetTop(TControl.AdjustToDPI(320));
+    SetTop(TControl.AdjustToDPI(195));
     SetName('cb_bhruns');
     SetFontColor($000000);
     SetCaption('Birdhouse runs');
@@ -401,25 +258,9 @@ begin
   if GMConfig.brunEnabled then
     cb_bhruns.CheckBox.SetChecked(True);
 
-  if GMConfig.tbreakenabled then
-  begin
-    cb_Breaks.CheckBox.SetChecked(True);
-    BreakAfter.SetText(ToStr(GMConfig.breakintervalint));
-    BreakFor.SetText(ToStr(GMConfig.breaklengthint));
-  end;
-
-  if GMConfig.tsleepenabled then
-  begin
-    cb_Sleeps.CheckBox.SetChecked(True);
-    SleepAt.SetText(GMConfig.sleepintervalstr);
-    SleepFor.SetText(ToStr(GMConfig.sleeplengthint));
-  end;
-
-  if (GMConfig.maxrunforint <> 0) then
-    MaxRuntime.SetText(ToStr(GMConfig.maxrunforint));
-
-  if (GMConfig.maxactionsint <> 0) then
-    MaxActions.SetText(ToStr(GMConfig.maxactionsint));
+  // Shared tabs: breaks/sleeps/biohash/attention profile, and the stop limits.
+  Self.CreateAntibanManager();
+  Self.CreateWaspLibSettings();
 
   inherited;
 end;
@@ -929,32 +770,29 @@ begin
   WriteLn(padR('| Gems/Hr: ' + '(' + ToStr(GemsPerHour) + '/H)', 36, ' ') + '|');
   WriteLn(padR('| XP Gained: ' + ToStr(Floor(XPGained)), 36, ' ') + '|');
   WriteLn(padR('| XP/Hr: ' + ToStr(XPPerHour), 36, ' ') + '|');
-  if Self.TakeBreaks then
-    WriteLn(padR('| Next break: ' + SRL.MsToTime(Max(0, Round(Antiban.Breaks[0].NextAtTime - RunTime)), Time_Short), 36, ' ') + '|');
-  if Self.TakeSleeps then
-    WriteLn(padR('| Next sleep: ' + SRL.MsToTime(Max(0, Round(Antiban.Sleeps[0].NextAtTime - RunTime)), Time_Short), 36, ' ') + '|');
+  if Antiban.Breaks <> [] then
+    WriteLn(padR('| Next break: ' + SRL.MsToTime(Max(0, Round(Antiban.Breaks[0].NextAtTime - GetTimeRunning())), Time_Short), 36, ' ') + '|');
+  if Antiban.Sleeps <> [] then
+    WriteLn(padR('| Next sleep: ' + SRL.MsToTime(Max(0, Round(Antiban.Sleeps[0].NextAtTime - GetTimeRunning())), Time_Short), 36, ' ') + '|');
   if self.DoBHRuns then
     WriteLn(padR('| Next BH run: ' + SRL.MsToTime(BirdHouseRunner.ScriptIntervalTimer.TimeRemaining(), TTimeFormat.Time_Short), 36, ' ') + '|');
   if self.DoFarmRuns then
     WriteLn(padR('| Next farm run: ' + SRL.MsToTime(FarmRunner.ReadyTimer.TimeRemaining(), TTimeFormat.Time_Short), 36, ' ') + '|');
-    WriteLn(padR('| Shutdown: ' + ToStr(SRL.MsToTime(Self.ShutdownTime - RunTime, Time_Short)), 36, ' ') + '|');
+  if Self.ShutdownTime > 0 then
+    WriteLn(padR('| Shutdown: ' + ToStr(SRL.MsToTime(Self.ShutdownTime - GetTimeRunning(), Time_Short)), 36, ' ') + '|');
   WriteLn('|===================================|');
   WriteLn('|===================================|');
 end;
 
-procedure Antiban.RightClickItem(); begin
-  Antiban.HoverMSTile(EMinimapDot.ITEM, True);
-  Wait(500, 1600);
-  Mouse.RandomMovement();
-end;
-
-procedure Antiban.DoLoseFocus();
-var
-  t: Int32;
+// Shared antiban like the other Elixer scripts: skills/zoom here, inherited wires
+// the biohash mouse, shared tasks, breaks/sleeps from the Antiban Manager tab and
+// the Elixer attention engine.
+procedure TAntiban.Setup(); override;
 begin
-  t := SRL.NormalRange(1*ONE_SECOND, 8*ONE_SECOND);
-  Antiban.DebugLn('Losing focus for '+SRL.MsToTime(t, Time_Short));
-  Antiban.LoseFocus(t);
+  Self.Skills  := [ESkill.MINING, ESkill.TOTAL];
+  Self.MinZoom := 28;
+  Self.MaxZoom := 32;
+  inherited;
 end;
 
 procedure _OnStartSleep(task: PSleepTask);
@@ -1055,15 +893,9 @@ begin
   Options.SetZoomLevel(Random(28, 32));
   Mainscreen.SetHighestPitch;
 
-  //Antiban
-  Antiban.Skills += ESkill.MINING;
-  Antiban.Skills += ESkill.TOTAL;
-  Antiban.AddTask(ONE_MINUTE*2,   @Mouse.RandomMovement);
-  Antiban.AddTask(ONE_MINUTE*14,  @Antiban.DoLoseFocus);
-  Antiban.AddTask(ONE_MINUTE*13,  @Antiban.RightClickItem);
-  Antiban.AddTask(ONE_MINUTE*15,  @Antiban.HoverSkills);
-  Antiban.AddBreak(ONE_MINUTE*13, ONE_SECOND*22, 0.2, 0.0);
-  Antiban.MinZoom := 28; Antiban.MaxZoom := 32;
+  //Antiban (biohash seeded per account, then the shared setup)
+  Antiban.SetupBiometrics();
+  Antiban.Setup();
   Antiban.OnStartSleep := @_OnStartSleep;
   Antiban.OnFinishSleep := @_OnFinishSleep;
   Antiban.OnStartBreak := @_OnStartBreak;
@@ -1071,9 +903,6 @@ begin
 
   DepBoxFinder.Colors := [CTS2(3227730, 16, 0.03, 0.05)];
 
-  //Mouse
-  Mouse.Speed := Random(14, 18);
-  Mouse.MissChance := Random(2, 3);
   DepositIdleBox := Mainscreen.Bounds;
 
   Miner.BankNPC.Setup(4, [[6804,4628]]);
@@ -1347,15 +1176,15 @@ begin
     end else Mouse.RandomMovement();
 
   until InactivityTimer.IsFinished() or
-        MaxRuntimeCD.IsFinished() or
-        (TotalActions > maxactions) or
+        ((maxruntime > 0) and MaxRuntimeCD.IsFinished()) or
+        ((maxactions > 0) and (TotalActions > maxactions)) or
         ((Self.ShutdownTime > 0) and (GetTimeRunning() > Self.ShutdownTime));
 
   if InactivityTimer.IsFinished() then
     WriteLn('Terminating, No xp gained in 10 minutes')
-  else if MaxRuntimeCD.IsFinished() then
+  else if (maxruntime > 0) and MaxRuntimeCD.IsFinished() then
     WriteLn('Terminating, max runtime reached')
-  else if TotalActions > maxactions then
+  else if (maxactions > 0) and (TotalActions > maxactions) then
     WriteLn('Terminating, max actions reached')
   else if (Self.ShutdownTime > 0) and (GetTimeRunning() > Self.ShutdownTime) then
     WriteLn('Terminating, max runtime reached');
