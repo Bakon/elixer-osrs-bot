@@ -74,21 +74,28 @@ begin
 end;
 
 function TGameClient.IsLoggedIn(): Boolean; override;
+var
+  w, h: Int32;
+  p: TPoint;
 begin
   Result := inherited;
 
   // osrs-bot: DetectClientMode decides "logged in" from a single music-tab
-  // pixel (GetColor(width-4, height-21)). Any color outside its 6 hard-coded
-  // values reads UNKNOWN -> a false "logged out", which BaseScript.DoAntiban
-  // turns into a 40s LoginPlayer timeout that spams the console while the bot
-  // is actually in-game. The mouse resting on/near that corner (e.g. the AFK
-  // park) makes it happen constantly. Only trust a logged-out pixel when the
-  // login screen is actually on screen (OCR), so a glitched pixel no longer
-  // triggers a bogus login. A genuine logout still shows the login text, so
-  // it's still handled.
+  // pixel (GetColor(width-4, height-21)). The mouse resting on/near that corner
+  // (e.g. the AFK park) recolours it and reads as a false "logged out", which
+  // BaseScript.DoAntiban turns into a 40s LoginPlayer timeout while the bot is
+  // actually in-game. Only in that case double-check by finding the login
+  // screen text (OCR). Otherwise trust the pixel: the new login/lobby screens
+  // shown after an idle or 6-hour logout are not reliably OCR-readable, and
+  // requiring the text there made a real logout read as "logged in".
   if not Result then
-    Result := not (Login.IsReady() or Login.IsOpen() or
-                   Login.FindText('Play Now') or Login.FindText('CLICK HERE TO PLAY'));
+  begin
+    GetClientDimensions(w, h);
+    p := Mouse.Position();
+    if (p.X >= w - 80) and (p.X <= w + 80) and (p.Y >= h - 80) and (p.Y <= h + 80) then
+      Result := not (Login.IsReady() or Login.IsOpen() or
+                     Login.FindText('Play Now') or Login.FindText('CLICK HERE TO PLAY'));
+  end;
 
   if Result then
     Self.CheckClientSettings();

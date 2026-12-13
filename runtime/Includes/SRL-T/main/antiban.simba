@@ -213,8 +213,9 @@ end;
 
 procedure TAntiban.TakeBreak(var task: TBreakTask);
 var
-  countdown: TCountDown;
+  countdown, idleLogout: TCountDown;
   i: Int32;
+  breakMs, waitMs: Int64;
   activeTasks: PAntibanTaskArray;
 begin
   activeTasks := Self.GetActiveTasks();
@@ -222,6 +223,7 @@ begin
     activeTasks[i]^.countdown.Pause();
 
   countdown.Init(Abs(Round(SRL.GaussRand(task.Length, task.Length * task.StdVar))));
+  breakMs := countdown.TimeRemaining();
 
   Self.DebugLn('Taking a break for ' + SRL.MsToTime(countdown.TimeRemaining(), TIME_FORMAL));
 
@@ -247,6 +249,20 @@ begin
       Self.OnBreaking(@task, countdown);
 
     Wait(Min(countdown.TimeRemaining(), 5 * ONE_SECOND));
+  end;
+
+  // osrs-bot: a break of 4+ minutes that stayed logged in ends right around
+  // OSRS's 5-minute idle logout. Let that logout land before resuming, or the
+  // script starts an action and gets logged out halfway through it (e.g. the
+  // walker going fatal on the login screen). The caller's usual post-break
+  // login check then logs back in.
+  if (breakMs >= 4 * ONE_MINUTE) and GameClient.IsLoggedIn() then
+  begin
+    waitMs := Max(20 * ONE_SECOND, 5 * ONE_MINUTE + 20 * ONE_SECOND - breakMs);
+    Self.DebugLn('Waiting up to ' + ToString(waitMs div 1000) + 's for the idle logout');
+    idleLogout.Init(waitMs);
+    while GameClient.IsLoggedIn() and not idleLogout.IsFinished() do
+      Wait(1000, 2000);
   end;
 
   Self.DebugLn('Break finished');
