@@ -6,13 +6,17 @@
 #     runtime/                  (every tracked runtime file at HEAD + 7za.exe)
 #     runtime/.elixer-manifest.json  (blob hashes the self-updater diffs against)
 #
-# Usage: tools/package-release.sh <output-dir>
+# Usage: tools/package-release.sh <output-dir> [launcher-exe]
+# launcher-exe defaults to target/release/elixer-launcher.exe; while a running
+# launcher locks that file, cargo still leaves the fresh build in
+# target/release/deps/elixer_launcher.exe, so pass that one instead.
 # HEAD must be committed and pushed: the updater compares installs against
 # origin/main, so a zip from an unpushed commit would "update" backwards.
 set -euo pipefail
 
 repo="$(cd "$(dirname "$0")/.." && pwd)"
-out="${1:?usage: package-release.sh <output-dir>}"
+out="${1:?usage: package-release.sh <output-dir> [launcher-exe]}"
+exe="${2:-$repo/launcher/src-tauri/target/release/elixer-launcher.exe}"
 stage="$out/ElixerScripts"
 zip="$out/elixer-osrs-bot-all-in-one.zip"
 
@@ -31,7 +35,7 @@ rm -rf "$stage" "$zip"
 mkdir -p "$stage"
 git -C "$repo" archive "$commit" runtime | tar -x -C "$stage"
 cp "$repo/runtime/Includes/WaspQuests/resources/7za.exe" "$stage/runtime/Includes/WaspQuests/resources/"
-cp "$repo/launcher/src-tauri/target/release/elixer-launcher.exe" "$stage/Elixer Scripts.exe"
+cp "$exe" "$stage/Elixer Scripts.exe"
 cp "$repo/docs/START-HERE.txt" "$stage/START HERE.txt"
 
 git -C "$repo" ls-tree -r -z "$commit" runtime | python -I -c '
