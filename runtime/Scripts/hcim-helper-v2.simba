@@ -44,12 +44,16 @@ type
     TriggerKey, InventoryKey, TeleportSlot: Integer;
     TriggerLabel, InventoryLabel: String;
     RequireFocus: Boolean;
+    // Last client layout the slot boxes were computed for.
+    LayoutW, LayoutH: Int32;
+    LayoutMode: EClientMode;
   end;
 
 var
   HCIM: THCIM;
   detected: Integer;
   wasDown, isDown: Boolean;
+  nextLayoutSync: UInt64;
 
 // Reads the real hardware key state via the OS. Keyboard.IsKeyDown goes through
 // Simba's input layer, which under RemoteInput reports the client's virtual key
@@ -95,6 +99,36 @@ begin
         Exit(vk);
     Wait(5);
   end;
+end;
+
+// SRL works out the client layout (fixed/resizable and its size) once, at
+// start, and derives the inventory slot boxes from it. A player resizes or
+// maximizes the window, switches layout, or starts the helper before logging
+// in, so re-detect whenever the size or layout changed - before the trigger is
+// ever pressed. A failed read just skips this round: the panic button must
+// never stop because of it.
+procedure THCIM.SyncClientLayout();
+var
+  w, h: Int32;
+  mode: EClientMode;
+begin
+  try
+    GetClientDimensions(w, h);
+  except
+    Exit;
+  end;
+  if (w < 765) or (h < 503) then Exit; // minimized or mid-resize
+  mode := GameClient.DetectClientMode(); // UNKNOWN while not logged in
+  if mode = EClientMode.UNKNOWN then Exit;
+  if (mode = Self.LayoutMode) and (w = Self.LayoutW) and (h = Self.LayoutH) then Exit;
+
+  GameClient.UpdateState(); // re-detects the layout and recomputes every interface
+  if GameClient.Mode = EClientMode.UNKNOWN then Exit; // changed mid-read: retry next round
+  Self.LayoutMode := mode;
+  Self.LayoutW := w;
+  Self.LayoutH := h;
+  Self.DebugLn('Client layout: ' + ToStr(mode) + ' ' + ToStr(w) + 'x' + ToStr(h) +
+               ', teleport slot at ' + ToStr(Inventory.GetSlotBox(Self.TeleportSlot).Middle()));
 end;
 
 procedure THCIM.EmergencyTeleport();
@@ -264,15 +298,21 @@ begin
                ', col ' + ToStr(HCIM.TeleportSlot mod 4 + 1) + ')' +
                ' | Require client focus: ' + ToStr(HCIM.RequireFocus));
 
-  // Make sure the inventory is actually open before reading it, otherwise the
-  // slot check reads nothing and false-warns.
-  if GameTabs.GetCurrentTab() <> EGameTab.INVENTORY then
-    GameTabs.Open(EGameTab.INVENTORY);
-
-  if Inventory.IsSlotUsed(HCIM.TeleportSlot) then
-    HCIM.DebugLn('Teleport slot holds an item. Ready.')
+  HCIM.SyncClientLayout();
+  if HCIM.LayoutMode = EClientMode.UNKNOWN then
+    HCIM.DebugLn('Not logged in yet: the teleport slot is located as soon as you are in game.')
   else
-    HCIM.DebugLn('>>> WARNING: the teleport slot is currently EMPTY! <<<');
+  begin
+    // Make sure the inventory is actually open before reading it, otherwise the
+    // slot check reads nothing and false-warns.
+    if GameTabs.GetCurrentTab() <> EGameTab.INVENTORY then
+      GameTabs.Open(EGameTab.INVENTORY);
+
+    if Inventory.IsSlotUsed(HCIM.TeleportSlot) then
+      HCIM.DebugLn('Teleport slot holds an item. Ready.')
+    else
+      HCIM.DebugLn('>>> WARNING: the teleport slot is currently EMPTY! <<<');
+  end;
 
   // Key check: many keyboard layouts don't map ~ to VK_OEM_3, so confirm the
   // trigger actually registers and reveal its real code if it differs.
@@ -296,6 +336,12 @@ begin
       if (not HCIM.RequireFocus) or ClientFocused() then
         HCIM.EmergencyTeleport();
     wasDown := isDown;
+
+    if GetTickCount() >= nextLayoutSync then
+    begin
+      HCIM.SyncClientLayout();
+      nextLayoutSync := GetTickCount() + 500;
+    end;
     Wait(1);
   until False;
 end.
