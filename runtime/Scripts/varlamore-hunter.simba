@@ -1760,7 +1760,7 @@ type
   THunterGUI = record (TScriptForm)
     combo_FoodAmount, combo_Mode, combo_SunlightAntlers, combo_MoonlightAntlers,
     combo_Food, combo_SunlightMeat, combo_MoonlightMeat,
-    combo_Pouch, combo_Whistle, combo_FurPouch, combo_Furs, combo_BoostPotion: TLabeledCombobox;
+    combo_Pouch, combo_Whistle, combo_FurPouch, combo_Furs, combo_BoostPotion, combo_Meat: TLabeledCombobox;
     lab_Info, lab_Title, lab_Moonlight, lab_Sunlight: TLabel;
     cb_BlockInput, cb_BankMoths, cb_BuryBones, cb_OuterFortis: TLabeledCheckbox;
   end;
@@ -1806,7 +1806,7 @@ var
   Profiles: array [EAnimal] of TPreyProfile;
   InactivityTimer, ReportTimer: TStopwatch;
   QuetzalInterface: TQuetzalInterface;
-  Food, Whistle, Pouch, FurPouch: TItem;
+  Food, Whistle, Pouch, FurPouch, BankMeat: TItem;
   Junk, Antlers: TItemArray;
   Previous, Current: EState;
   Imia, Wolf, Pitri: TNPC;
@@ -1988,6 +1988,7 @@ begin
   FoodAmount := Self.combo_FoodAmount.GetText().ExtractInteger();
   Burying := Self.cb_BuryBones.IsChecked();
   Food := Self.combo_Food.GetText();
+  BankMeat := Self.combo_Meat.GetText();
   Mode := EMode(Self.combo_Mode.GetItemIndex());
   BoostPotionBase := Self.combo_BoostPotion.GetText();
   UseBoostPotion := BoostPotionBase <> 'None';
@@ -2004,6 +2005,7 @@ begin
   WriteINI('Hunter', 'BuryBones', BoolToStr(Self.cb_BuryBones.IsChecked(), 'true', 'false'), PATH);
   WriteINI('Hunter', 'Food', ToStr(Self.combo_Food.GetItemIndex()), PATH);
   WriteINI('Hunter', 'FoodAmount', ToStr(Self.combo_FoodAmount.GetItemIndex()), PATH);
+  WriteINI('Hunter', 'Meat', ToStr(Self.combo_Meat.GetItemIndex()), PATH);
   WriteINI('Hunter', 'SunlightAntlers', ToStr(Self.combo_SunlightAntlers.GetItemIndex()), PATH);
   WriteINI('Hunter', 'SunlightMeat', ToStr(Self.combo_SunlightMeat.GetItemIndex()), PATH);
   WriteINI('Hunter', 'MoonlightAntlers', ToStr(Self.combo_MoonlightAntlers.GetItemIndex()), PATH);
@@ -2079,6 +2081,9 @@ begin
     Self.HideChoreTab();
 
   Self.combo_Whistle.SetVisible((M in [EMode.RUMOURS, EMode.SUNLIGHT_ANTELOPES, EMode.MOONLIGHT_ANTELOPES]) or BirdhouseRunner.Enabled or FarmRunner.Enabled or (IsMothBanker and Self.cb_BankMoths.IsChecked()));
+
+  // The meat taken from the bank for mixes and for recharging the whistle.
+  Self.combo_Meat.SetVisible((M = EMode.MAKE_MIXES) or (Self.combo_Whistle.GetVisible() and HasWhistle));
 end;
 
 procedure THunterGUI.OnTabChanged(Sender: TObject);
@@ -2146,7 +2151,9 @@ var
   Tab: TTabSheet;
   SavedBlockInput, SavedBankMoths, SavedOuterFortis, SavedBuryBones: Boolean;
   SavedMode, SavedWhistle, SavedPouch, SavedFood, SavedFoodAmount, SavedFurPouch, SavedFurs, SavedBoostPotion: Int32;
-  SavedSunlightAntlers, SavedSunlightMeat, SavedMoonlightAntlers, SavedMoonlightMeat: Int32;
+  SavedSunlightAntlers, SavedSunlightMeat, SavedMoonlightAntlers, SavedMoonlightMeat, SavedMeat: Int32;
+  MeatNames: TStringArray;
+  Meat: TItem;
 begin
   Self.Setup('Hunter', Point(800, 500), False);
   Self.Start.SetOnClick(@Self.StartScript);
@@ -2167,6 +2174,9 @@ begin
   SavedSunlightMeat := StrToIntDef(ReadINI('Hunter', 'SunlightMeat', PATH), 0);
   SavedMoonlightAntlers := StrToIntDef(ReadINI('Hunter', 'MoonlightAntlers', PATH), 0);
   SavedMoonlightMeat := StrToIntDef(ReadINI('Hunter', 'MoonlightMeat', PATH), 0);
+  SavedMeat := StrToIntDef(ReadINI('Hunter', 'Meat', PATH), 0);
+  for Meat in Meats do
+    MeatNames += ToStr(Meat);
 
   Font.Init();
   Font.setName('Segoe UI');
@@ -2190,6 +2200,9 @@ begin
 
   Self.CreateCombo(Self.combo_Mode, Tab, 'Mode', 30, 260, 120, MODE_NAMES, SavedMode);
   Self.combo_Mode.Combobox.setOnChange(@Self.ModeComboboxOnChange);
+
+  Self.CreateCombo(Self.combo_Meat, Tab, 'Raw meat', 30, 315, 160, MeatNames, SavedMeat);
+  Self.combo_Meat.SetToolTip('The raw meat taken from the bank to make moth mixes and to recharge the quetzal whistle.');
 
   Self.CreateLabel(Self.lab_Title, Tab, 'Script page and instructions:', 30, 380, 200, Bold);
   Self.lab_Title.SetFontSize(12);
@@ -2959,9 +2972,9 @@ begin
   if Bank.WithdrawItem(b, False) then
     WaitEx(500, 50);
 
-  if not FindBankItem(Meats, Bank.QUANTITY_ALL, b) then
+  if not FindBankItem([BankMeat], Bank.QUANTITY_ALL, b) then
   begin
-    WriteDebug('No raw hunter meat in bank');
+    WriteDebug('No ' + ToStr(BankMeat) + ' in bank');
     TerminateScript();
   end;
 
@@ -2989,9 +3002,9 @@ begin
       WaitEx(500, 50);
   end;
 
-  if not FindBankItem(Meats, Bank.QUANTITY_ALL, b) then
+  if not FindBankItem([BankMeat], Bank.QUANTITY_ALL, b) then
   begin
-    WriteDebug('No raw hunter meat in bank to recharge whistle');
+    WriteDebug('No ' + ToStr(BankMeat) + ' in bank to recharge the whistle');
     TerminateScript();
   end;
 
