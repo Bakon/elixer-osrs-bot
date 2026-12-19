@@ -2909,10 +2909,31 @@ begin
     InactivityTimer.Reset();
 end;
 
+// osrs-bot: Bank.ContainsItem(TItem) only sees the items currently on screen;
+// the TBankItem overload also searches the other tabs and scrolls, so items
+// below the fold or in another tab are found too. On-screen check first (fast).
+function FindBankItem(Items: TItemArray; Amount: Int32; out b: TBankItem): Boolean;
+var
+  Item: TItem;
+begin
+  for Item in Items do
+    if Bank.ContainsItem(Item) then
+    begin
+      b := TBankItem.Setup(Item, Amount, False);
+      Exit(True);
+    end;
+
+  for Item in Items do
+  begin
+    b := TBankItem.Setup(Item, Amount, False);
+    if Bank.ContainsItem(b) then
+      Exit(True);
+  end;
+end;
+
 procedure RestockMixes();
 var
   b: TBankItem;
-  Item: TItem;
 begin
   if not OpenBank() then
     Exit();
@@ -2929,30 +2950,20 @@ begin
       WaitEx(500, 50);
   end;
 
-  if not WaitUntil(Bank.ContainsItem('Moonlight moth'), 250, 1250) then
+  if not FindBankItem(['Moonlight moth'], 13, b) then
   begin
-    WriteDebug('No moths in bank');
-    WriteDebug('Make sure moths are visible in main bnak tab');
+    WriteDebug('No moonlight moths in bank');
     TerminateScript();
   end;
 
-  b := TBankItem.Setup('Moonlight moth', 13, False);
   if Bank.WithdrawItem(b, False) then
     WaitEx(500, 50);
 
-  if not WaitUntil(Bank.ContainsAny(Meats), 250, 1250) then
+  if not FindBankItem(Meats, Bank.QUANTITY_ALL, b) then
   begin
-    WriteDebug('No meat in bank');
-    WriteDebug('Make sure a raw hunter meat is visible in the main bank tab');
+    WriteDebug('No raw hunter meat in bank');
     TerminateScript();
   end;
-
-  for Item in Meats do
-    if Bank.ContainsItem(Item) then
-      begin
-        b := TBankItem.Setup(Item, Bank.QUANTITY_ALL, False);
-        Break();
-      end;
 
   if Bank.WithdrawItem(b, False) then
     WaitEx(500, 50);
@@ -2964,20 +2975,12 @@ end;
 procedure GetMeats();
 var
   b: TBankItem;
-  Item: TItem;
 begin
   if not OpenBank() then
     Exit();
 
   if Inventory.CountEmptySlots() < 5 then
     Bank.DepositRandomItems(Rares.Combine([Whistle]));
-
-  if not WaitUntil(Bank.ContainsAny(Meats), 250, 1250) then
-  begin
-    WriteDebug('No meat in bank to recharge whistle');
-    WriteDebug('Make sure a raw hunter meat is visible in the main bank tab');
-    TerminateScript();
-  end;
 
   if not Inventory.ContainsItem(Whistle) then
   begin
@@ -2986,12 +2989,11 @@ begin
       WaitEx(500, 50);
   end;
 
-  for Item in Meats do
-    if Bank.ContainsItem(Item) then
-      begin
-        b := TBankItem.Setup(Item, Bank.QUANTITY_ALL, False);
-        Break();
-      end;
+  if not FindBankItem(Meats, Bank.QUANTITY_ALL, b) then
+  begin
+    WriteDebug('No raw hunter meat in bank to recharge whistle');
+    TerminateScript();
+  end;
 
   if Bank.WithdrawItem(b, False) then
     WaitEx(500, 50);
