@@ -1,22 +1,25 @@
-// osrs-bot: updater for installs made from the release zip. It never runs on
-// its own: the launcher stays fully offline until the user clicks Update in
-// the footer, and it refuses while scripts are running.
+// osrs-bot: updater for installs made from the release zip. Nothing is ever
+// downloaded on its own: the launcher only checks in the background (silently,
+// so it keeps working offline) whether something newer exists and marks the
+// Update button in the footer. The update itself runs only when that button
+// is clicked, and it refuses while scripts are running.
 //
 // Runtime files (scripts, libraries, script-library.json, ...) follow the
 // `main` branch of the GitHub repo: the zip ships runtime/.elixer-manifest.json
 // (the git blob hash of every tracked runtime file at the packaged commit), so
 // an update only downloads the files whose hash changed and removes the ones
 // that were deleted upstream. Files the repo doesn't track (credentials,
-// configs, logs, caches) are never touched.
+// configs, logs, caches) are never touched. The messages of the commits that
+// touched the runtime double as the changelog shown on the button.
 //
-// The launcher exe itself follows the latest GitHub release: when its tag
-// differs from this build's version, the new exe is swapped in next to the
+// The launcher exe itself follows the latest GitHub release: when its tag is
+// newer than this build's version, the new exe is swapped in next to the
 // running one and the app restarts.
 //
 // The author's install (runtime inside the git checkout) never self-updates.
 // Downloads go through Windows' own curl.exe so the app needs no HTTP stack.
 use std::{
-    collections::BTreeMap,
+    collections::{BTreeMap, HashSet},
     fs,
     path::{Path, PathBuf},
     process::Command,
@@ -48,6 +51,16 @@ pub struct UpdateReport {
     updated: usize,
     removed: usize,
     error: Option<String>,
+}
+
+#[derive(Serialize, Default)]
+pub struct UpdateInfo {
+    // runtime files that differ from `main` (changed, new or deleted)
+    scripts: usize,
+    // first lines of the commits behind those changes, newest first
+    notes: Vec<String>,
+    // tag of a newer launcher release
+    launcher: Option<String>,
 }
 
 fn curl() -> Command {
@@ -86,6 +99,10 @@ fn get(url: &str, accept: &str) -> Result<String, String> {
     String::from_utf8(out.stdout).map_err(|e| e.to_string())
 }
 
+fn get_json(url: &str) -> Result<Value, String> {
+    serde_json::from_str(&get(url, "application/vnd.github+json")?).map_err(|e| e.to_string())
+}
+
 fn download(url: &str, dest: &Path) -> Result<(), String> {
     if let Some(dir) = dest.parent() {
         fs::create_dir_all(dir).map_err(|e| e.to_string())?;
@@ -114,12 +131,20 @@ fn encode_path(path: &str) -> String {
     out
 }
 
-fn update_runtime(simba: &Path, report: &mut UpdateReport) -> Result<(), String> {
-    let manifest_path = simba.join(MANIFEST);
-    let text = fs::read_to_string(&manifest_path)
-        .map_err(|_| "no update manifest in this install".to_string())?;
-    let mut manifest: Manifest = serde_json::from_str(&text).map_err(|e| e.to_string())?;
+fn is_author(simba: &Path) -> bool {
+    simba
+        .parent()
+        .map(|repo| repo.join(".git").exists())
+        .unwrap_or(true)
+}
 
+fn read_manifest(simba: &Path) -> Result<Manifest, String> {
+    let text = fs::read_to_string(simba.join(MANIFEST))
+        .map_err(|_| "no update manifest in this install".to_string())?;
+    serde_json::from_str(&text).map_err(|e| e.to_string())
+}
+
+fn latest_commit() -> Result<String, String> {
     let commit = get(
         &format!("https://api.github.com/repos/{REPO}/commits/{BRANCH}"),
         "application/vnd.github.sha",
@@ -129,19 +154,18 @@ fn update_runtime(simba: &Path, report: &mut UpdateReport) -> Result<(), String>
     if commit.len() != 40 || !commit.bytes().all(|b| b.is_ascii_hexdigit()) {
         return Err("unexpected response for the latest commit".into());
     }
-    if commit == manifest.commit {
-        return Ok(());
-    }
+    Ok(commit)
+}
 
-    let tree: Value = serde_json::from_str(&get(
-        &format!("https://api.github.com/repos/{REPO}/git/trees/{commit}?recursive=1"),
-        "application/vnd.github+json",
-    )?)
-    .map_err(|e| e.to_string())?;
+// runtime-relative path -> blob sha of every runtime file at `commit`.
+fn runtime_files(commit: &str) -> Result<BTreeMap<String, String>, String> {
+    let tree = get_json(&format!(
+        "https://api.github.com/repos/{REPO}/git/trees/{commit}?recursive=1"
+    ))?;
     if tree["truncated"].as_bool() == Some(true) {
         return Err("repository tree listing was truncated".into());
     }
-    let mut latest = BTreeMap::new();
+    let mut files = BTreeMap::new();
     for entry in tree["tree"].as_array().ok_or("unexpected tree response")? {
         if entry["type"].as_str() != Some("blob") {
             continue;
@@ -150,21 +174,73 @@ fn update_runtime(simba: &Path, report: &mut UpdateReport) -> Result<(), String>
             continue;
         };
         if let Some(rel) = path.strip_prefix("runtime/") {
-            latest.insert(rel.to_string(), sha.to_string());
+            files.insert(rel.to_string(), sha.to_string());
         }
     }
     // Never act on an empty listing - that would delete the whole install.
-    if latest.is_empty() {
+    if files.is_empty() {
         return Err("repository tree has no runtime files".into());
     }
+    Ok(files)
+}
 
-    let changed: Vec<String> = latest
+// (files to download, files to delete) to bring the install to `latest`.
+fn diff(
+    simba: &Path,
+    manifest: &Manifest,
+    latest: &BTreeMap<String, String>,
+) -> (Vec<String>, Vec<String>) {
+    let changed = latest
         .iter()
         .filter(|(rel, sha)| {
             manifest.files.get(*rel) != Some(*sha) || !simba.join(rel.as_str()).exists()
         })
         .map(|(rel, _)| rel.clone())
         .collect();
+    let removed = manifest
+        .files
+        .keys()
+        .filter(|rel| !latest.contains_key(*rel))
+        .cloned()
+        .collect();
+    (changed, removed)
+}
+
+// First lines of the commits between `base` and `head` that touched the
+// runtime, newest first. Only the changelog, so callers treat it as optional.
+fn runtime_notes(base: &str, head: &str) -> Result<Vec<String>, String> {
+    let range = get_json(&format!(
+        "https://api.github.com/repos/{REPO}/compare/{base}...{head}"
+    ))?;
+    let runtime_commits = get_json(&format!(
+        "https://api.github.com/repos/{REPO}/commits?sha={head}&path=runtime&per_page=100"
+    ))?;
+    let touched: HashSet<&str> = runtime_commits
+        .as_array()
+        .map(|list| list.iter().filter_map(|c| c["sha"].as_str()).collect())
+        .unwrap_or_default();
+    let notes = range["commits"]
+        .as_array()
+        .map(|list| {
+            list.iter()
+                .rev()
+                .filter(|c| c["sha"].as_str().is_some_and(|sha| touched.contains(sha)))
+                .filter_map(|c| c["commit"]["message"].as_str()?.lines().next())
+                .map(str::to_string)
+                .collect()
+        })
+        .unwrap_or_default();
+    Ok(notes)
+}
+
+fn update_runtime(simba: &Path, report: &mut UpdateReport) -> Result<(), String> {
+    let mut manifest = read_manifest(simba)?;
+    let commit = latest_commit()?;
+    if commit == manifest.commit {
+        return Ok(());
+    }
+    let latest = runtime_files(&commit)?;
+    let (changed, removed) = diff(simba, &manifest, &latest);
 
     // Download everything first; only swap files in once all downloads worked.
     let staging = simba.join(STAGING);
@@ -181,7 +257,7 @@ fn update_runtime(simba: &Path, report: &mut UpdateReport) -> Result<(), String>
     }
 
     // A file that can't be replaced right now (in use) keeps its old manifest
-    // entry, so the next start retries it.
+    // entry, so the next update retries it.
     let mut complete = true;
     for rel in &changed {
         let local = simba.join(rel);
@@ -195,12 +271,6 @@ fn update_runtime(simba: &Path, report: &mut UpdateReport) -> Result<(), String>
             complete = false;
         }
     }
-    let removed: Vec<String> = manifest
-        .files
-        .keys()
-        .filter(|rel| !latest.contains_key(*rel))
-        .cloned()
-        .collect();
     for rel in removed {
         let local = simba.join(&rel);
         if !local.exists() || fs::remove_file(&local).is_ok() {
@@ -216,7 +286,7 @@ fn update_runtime(simba: &Path, report: &mut UpdateReport) -> Result<(), String>
         manifest.commit = commit;
     }
     let text = serde_json::to_string_pretty(&manifest).map_err(|e| e.to_string())?;
-    fs::write(&manifest_path, text).map_err(|e| e.to_string())
+    fs::write(simba.join(MANIFEST), text).map_err(|e| e.to_string())
 }
 
 fn parse_version(text: &str) -> Option<(u64, u64, u64)> {
@@ -225,27 +295,27 @@ fn parse_version(text: &str) -> Option<(u64, u64, u64)> {
     Some((next()?, next()?, next()?))
 }
 
-fn update_launcher(app: &AppHandle) -> Result<(), String> {
-    let exe = std::env::current_exe().map_err(|e| e.to_string())?;
-    let _ = fs::remove_file(exe.with_extension("exe.old"));
-
-    let release: Value = serde_json::from_str(&get(
-        &format!("https://api.github.com/repos/{REPO}/releases/latest"),
-        "application/vnd.github+json",
-    )?)
-    .map_err(|e| e.to_string())?;
-    let tag = release["tag_name"].as_str().unwrap_or_default();
+// (tag, exe download url) of the latest release, if it's newer than this build.
+fn newer_release(app: &AppHandle) -> Result<Option<(String, String)>, String> {
+    let release = get_json(&format!(
+        "https://api.github.com/repos/{REPO}/releases/latest"
+    ))?;
+    let tag = release["tag_name"].as_str().unwrap_or_default().to_string();
     let current = app.package_info().version.to_string();
-    match (parse_version(tag), parse_version(&current)) {
+    match (parse_version(&tag), parse_version(&current)) {
         (Some(latest), Some(running)) if latest > running => {}
-        _ => return Ok(()), // up to date, newer than the release, or unparseable
+        _ => return Ok(None), // up to date, newer than the release, or unparseable
     }
     // Guard against a restart loop if a release's exe reports another version.
-    let marker = exe.with_extension("exe.tag");
-    if fs::read_to_string(&marker).unwrap_or_default().trim() == tag {
-        return Ok(());
+    let exe = std::env::current_exe().map_err(|e| e.to_string())?;
+    if fs::read_to_string(exe.with_extension("exe.tag"))
+        .unwrap_or_default()
+        .trim()
+        == tag
+    {
+        return Ok(None);
     }
-    let Some(url) = release["assets"]
+    let url = release["assets"]
         .as_array()
         .and_then(|assets| {
             assets
@@ -253,12 +323,19 @@ fn update_launcher(app: &AppHandle) -> Result<(), String> {
                 .find(|a| a["name"].as_str() == Some(EXE_ASSET))
         })
         .and_then(|a| a["browser_download_url"].as_str())
-    else {
+        .map(str::to_string);
+    Ok(url.map(|url| (tag, url)))
+}
+
+fn update_launcher(app: &AppHandle) -> Result<(), String> {
+    let exe = std::env::current_exe().map_err(|e| e.to_string())?;
+    let _ = fs::remove_file(exe.with_extension("exe.old"));
+    let Some((tag, url)) = newer_release(app)? else {
         return Ok(());
     };
 
     let new = exe.with_extension("exe.new");
-    download(url, &new)?;
+    download(&url, &new)?;
     let bytes = fs::read(&new).map_err(|e| e.to_string())?;
     if bytes.len() < 1_000_000 || !bytes.starts_with(b"MZ") {
         let _ = fs::remove_file(&new);
@@ -270,8 +347,32 @@ fn update_launcher(app: &AppHandle) -> Result<(), String> {
         let _ = fs::rename(&old, &exe);
         return Err(e.to_string());
     }
-    let _ = fs::write(&marker, tag);
+    let _ = fs::write(exe.with_extension("exe.tag"), &tag);
     app.restart();
+}
+
+// Read-only: what an update would bring, for the marker on the Update button.
+#[tauri::command(async)]
+pub fn check_update(
+    app: AppHandle,
+    launcher: State<'_, Mutex<LauncherVariables>>,
+) -> Result<UpdateInfo, String> {
+    let simba = launcher.lock().unwrap().simba.clone();
+    let mut info = UpdateInfo::default();
+    if is_author(&simba) {
+        return Ok(info);
+    }
+    let manifest = read_manifest(&simba)?;
+    let commit = latest_commit()?;
+    if commit != manifest.commit {
+        let (changed, removed) = diff(&simba, &manifest, &runtime_files(&commit)?);
+        info.scripts = changed.len() + removed.len();
+        if info.scripts > 0 {
+            info.notes = runtime_notes(&manifest.commit, &commit).unwrap_or_default();
+        }
+    }
+    info.launcher = newer_release(&app).ok().flatten().map(|(tag, _)| tag);
+    Ok(info)
 }
 
 #[tauri::command(async)]
@@ -281,11 +382,7 @@ pub fn run_update(
 ) -> Result<UpdateReport, String> {
     let simba = launcher.lock().unwrap().simba.clone();
     let mut report = UpdateReport::default();
-    let author = simba
-        .parent()
-        .map(|repo| repo.join(".git").exists())
-        .unwrap_or(true);
-    if author {
+    if is_author(&simba) {
         return Ok(report);
     }
     // Swapping files (or restarting into a new launcher) under a running bot
@@ -301,7 +398,7 @@ pub fn run_update(
         report.error.get_or_insert(e);
     }
     println!(
-        "osrs-bot: update check - {} updated, {} removed, error: {:?}",
+        "osrs-bot: update - {} updated, {} removed, error: {:?}",
         report.updated, report.removed, report.error
     );
     Ok(report)

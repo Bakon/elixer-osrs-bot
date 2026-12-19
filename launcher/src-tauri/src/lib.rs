@@ -156,6 +156,7 @@ pub fn run() {
             commands::list_local_scripts,
             commands::read_script_library,
             commands::write_script_library,
+            updater::check_update,
             updater::run_update,
             commands::get_wasplib_config,
             commands::set_wasplib_value,

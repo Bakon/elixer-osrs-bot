@@ -43,9 +43,11 @@ Nothing to install except RuneLite. Everything else is in this folder.
 
 
 UPDATING
-   Stop your scripts, then click "Update" at the bottom left of the launcher.
-   It only downloads what changed; your account and settings stay.
-   The launcher never goes online by itself: no click, no update.
+   When something new is out, the "Update" button at the bottom left of the
+   launcher gets a dot; hover it to see what changed. Stop your scripts, then
+   click it. It only downloads what changed; your account and settings stay.
+   Nothing is downloaded without that click, and offline the launcher works
+   as usual.
    (Older version without that button? Download the new zip once and extract
    it OVER this folder, choose "Replace the files".)
 
