@@ -9,6 +9,7 @@ import { useAppData } from "../AppData"
 import { Button } from "../components/Button"
 import { GithubButton } from "./GithubButton"
 import { DiscordButton } from "./DiscordButton"
+import { UpdateButton } from "./UpdateButton"
 import styles from "./Footer.module.css"
 
 interface ClientWindow {
@@ -97,6 +98,7 @@ export function Footer() {
 				<div className={styles.social}>
 					<GithubButton />
 					<DiscordButton />
+					<UpdateButton />
 				</div>
 
 				{script?.access && (

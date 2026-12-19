@@ -1,4 +1,6 @@
-// osrs-bot: self-updater for installs made from the release zip.
+// osrs-bot: updater for installs made from the release zip. It never runs on
+// its own: the launcher stays fully offline until the user clicks Update in
+// the footer, and it refuses while scripts are running.
 //
 // Runtime files (scripts, libraries, script-library.json, ...) follow the
 // `main` branch of the GitHub repo: the zip ships runtime/.elixer-manifest.json
@@ -285,6 +287,11 @@ pub fn run_update(
         .unwrap_or(true);
     if author {
         return Ok(report);
+    }
+    // Swapping files (or restarting into a new launcher) under a running bot
+    // could break it mid-run.
+    if !crate::simba::find_orphan_scripts(&[])?.is_empty() {
+        return Err("Stop the running scripts first".into());
     }
     report.checked = true;
     if let Err(e) = update_runtime(&simba, &mut report) {

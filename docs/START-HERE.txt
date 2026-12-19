@@ -43,8 +43,11 @@ Nothing to install except RuneLite. Everything else is in this folder.
 
 
 UPDATING
-   Download the new zip and extract it OVER this folder (choose "Replace the files").
-   Your account and settings stay.
+   Stop your scripts, then click "Update" at the bottom left of the launcher.
+   It only downloads what changed; your account and settings stay.
+   The launcher never goes online by itself: no click, no update.
+   (Older version without that button? Download the new zip once and extract
+   it OVER this folder, choose "Replace the files".)
 
 
 IF SOMETHING GOES WRONG

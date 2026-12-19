@@ -18,18 +18,12 @@ import { SettingsPage } from "./pages/settings/SettingsPage"
 export function App() {
 	const [data, setData] = useState<AppData | null>(null)
 	const [initError, setInitError] = useState("")
-	const [status, setStatus] = useState("")
 
 	useEffect(() => {
 		let disposed = false
 		let unlisten: UnlistenFn | undefined
 
 		;(async () => {
-			// Pull new/changed scripts before anything reads them (no-op for the
-			// author's git checkout; failures, e.g. offline, never block startup).
-			setStatus("Checking for updates…")
-			await invoke("run_update").catch((e) => console.error("update failed:", e))
-			setStatus("")
 			await library.init()
 			const [scripts, simbaPath] = await Promise.all([
 				getData(),
@@ -57,10 +51,7 @@ export function App() {
 	}, [])
 
 	if (initError) return <pre style={{ padding: "1rem", whiteSpace: "pre-wrap" }}>{initError}</pre>
-	if (!data)
-		return status ? (
-			<div style={{ display: "grid", placeItems: "center", height: "100vh", opacity: 0.7 }}>{status}</div>
-		) : null
+	if (!data) return null
 
 	return (
 		<AppDataContext.Provider value={data}>

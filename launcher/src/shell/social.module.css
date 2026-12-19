@@ -15,3 +15,18 @@
 .copied {
 	font-size: 0.75rem;
 }
+
+.note {
+	font-size: 0.75rem;
+	white-space: nowrap;
+}
+
+.spin {
+	animation: spin 1s linear infinite;
+}
+
+@keyframes spin {
+	to {
+		transform: rotate(360deg);
+	}
+}
