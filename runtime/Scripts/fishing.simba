@@ -1,3 +1,4 @@
+{$DEFINE SCRIPT_ID := 'fishing'}
 {$UNDEF SCRIPT_REVISION}{$DEFINE SCRIPT_REVISION := '1'}
 program ElixerFishing;
 {$DEFINE SCRIPT_GUI}

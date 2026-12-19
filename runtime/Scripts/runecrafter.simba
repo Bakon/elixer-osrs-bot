@@ -1,3 +1,4 @@
+{$DEFINE SCRIPT_ID := 'runecrafter'}
 {$DEFINE SCRIPT_REVISION := '1'}
 {$DEFINE SCRIPT_GUI}
 {$I SRL-T/main.simba}

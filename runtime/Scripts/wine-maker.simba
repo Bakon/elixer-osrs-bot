@@ -1,3 +1,4 @@
+{$DEFINE SCRIPT_ID := 'wine-maker'}
 {$UNDEF SCRIPT_REVISION}{$DEFINE SCRIPT_REVISION := '9'}
 program WineMaker;
 {$DEFINE SCRIPT_GUI}
