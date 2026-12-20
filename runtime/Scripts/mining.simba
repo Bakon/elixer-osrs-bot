@@ -123,6 +123,13 @@ type
 
     PlayersTimer: TCountDown;
     PlayersTimerActive: Boolean;
+
+    // Calcified rocks deplete on a timer, so a rock is done after a quiet
+    // spell without swings, not after an XP drop.
+    LastSwing, LastXP, IdleLimit: UInt64;
+    Swung, OnWetRock, SkipWet, Smithing: Boolean;
+    NoSwingClicks: Int32;
+    MineTile: TPoint;
   end;
 
 procedure TAntiban.Setup(); override;
@@ -312,6 +319,9 @@ begin
 
   Self.UseBank := not PowerMine;
   Self.HammerBank := TBankItem.Setup('Hammer', 1, False);
+
+  // Middle of the rock pocket; bank and anvil trips walk back to here.
+  Self.MineTile := [1936, 12269];
 
   Self.CountedItem := 'Blessed bone shards';
 
@@ -553,6 +563,34 @@ begin
   Result := Result and not Inventory.ContainsAny(['Hammer', 'Imcando hammer']);
 end;
 
+function TMiner.HammerMissing(): Boolean;
+var
+  attempt: Int32;
+begin
+  // One missed read must not send us on a bank trip: confirm it first.
+  for attempt := 1 to 3 do
+  begin
+    if not Self.NeedsHammer() then
+      Exit(False);
+    Wait(300, 700);
+  end;
+
+  Result := True;
+end;
+
+function TMiner.BankItemsHeld(): String;
+var
+  item: TItem;
+begin
+  for item in Self.BankList do
+    if Inventory.ContainsItem(item) then
+    begin
+      if Result <> '' then
+        Result += ', ';
+      Result += ToStr(item);
+    end;
+end;
+
 function TMiner.TargetReached(): Boolean;
 begin
   if (TargetAmount <= 0) or (ToStr(Self.CountedItem) = '') then
@@ -586,6 +624,77 @@ begin
     Result := Self.Mining := False;
 end;
 
+procedure TMiner.StartRock(wet: Boolean);
+begin
+  Minimap.WaitMoving();
+  Wait(1000, 1500);
+  Self.Mining := True;
+  Self.OnWetRock := wet;
+  Self.Swung := False;
+  Self.LastSwing := GetTickCount();
+  Self.LastXP := Self.LastSwing;
+  Self.IdleLimit := RandomRange(2000, 4000);
+end;
+
+function TMiner.ClickWetRock(): Boolean;
+var
+  atpa: T2DPointArray;
+begin
+  if Self.SkipWet or not Self.WetRock.Find(atpa) then
+    Exit;
+
+  // Hover the wet rock itself: WalkClick would just re-click the dry rock
+  // under the mouse, since both share the "Calcified rocks" uptext.
+  Mouse.Move(atpa[0].RandomValue());
+  if MainScreen.IsUpText('Calcified rocks') then
+  begin
+    Mouse.Click(MOUSE_LEFT);
+    Result := MainScreen.DidRedClick();
+  end;
+
+  // Water we can't click is not worth retrying until this rock is done.
+  Self.SkipWet := not Result;
+end;
+
+function TMiner.WaitCalcified(): Boolean;
+var
+  atpa: T2DPointArray;
+  gotXP: Boolean;
+  t: UInt64;
+begin
+  // The rock runs on a ~70 s timer and pays out on most swings, so XP drops
+  // and new items mean we are still on it. Only a few seconds without a
+  // swing (rock depleted, water gone) end it.
+  if WaitUntil((gotXP := XPBar.EarnedXP()) or Self.IsMining(), 100, 1400) then
+  begin
+    Self.LastSwing := GetTickCount();
+    if gotXP then
+      Self.LastXP := Self.LastSwing;
+    Self.Swung := True;
+    Self.NoSwingClicks := 0;
+  end;
+
+  // Water boosts the success rate while it lasts, so it's worth a switch.
+  if PreferWetRocks and not Self.OnWetRock and not Self.SkipWet and Self.WetRock.Find(atpa) then
+  begin
+    Self.Mining := False;
+    Exit(False);
+  end;
+
+  // The swing check can be fooled by movement next to us (another player,
+  // dripping water), so a long spell without XP also ends the rock.
+  t := GetTickCount();
+  Result := (t - Self.LastSwing < Self.IdleLimit) and (t - Self.LastXP < 30000);
+  if not Result then
+  begin
+    if not Self.Swung then
+      Inc(Self.NoSwingClicks);
+    Self.SkipWet := False;
+  end;
+
+  Self.Mining := Result;
+end;
+
 
 function TMiner.MineWalkerRock(): Boolean;
 begin
@@ -599,25 +708,19 @@ end;
 
 function TMiner.MineChunkRock(): Boolean;
 var
-  atpa: T2DPointArray;
   attempt: Int32;
 begin
-  if (Self.Mode = EMineMode.MODE_CALCIFIED) and PreferWetRocks and Self.WetRock.Find(atpa) then
-    if Self.WetRock.WalkClick() then
-    begin
-      Minimap.WaitMoving();
-      Wait(1000, 1500);
-      Self.Mining := True;
-      Exit(True);
-    end;
+  if (Self.Mode = EMineMode.MODE_CALCIFIED) and PreferWetRocks and Self.ClickWetRock() then
+  begin
+    Self.StartRock(True);
+    Exit(True);
+  end;
 
   for attempt := 1 to 3 do
   begin
     if Self.Rock.WalkClick() then
     begin
-      Minimap.WaitMoving();
-      Wait(1000, 1500);
-      Self.Mining := True;
+      Self.StartRock(False);
       Exit(True);
     end;
   end;
@@ -704,6 +807,16 @@ begin
   end;
 end;
 
+function TMiner.WalkToMine(): Boolean;
+begin
+  if Self.NoSwingClicks >= 3 then
+    Self.DebugLn('Rock clicks are not starting a swing, walking back into the mine');
+
+  Self.NoSwingClicks := 0;
+  Self.SkipWet := False;
+  Result := Map.Walker.WebWalk(Self.MineTile, 20, 0.2);
+end;
+
 function TMiner.Deposit(): Boolean;
 var
   count: Int32;
@@ -766,16 +879,26 @@ end;
 function TMiner.SmithDeposits(): Boolean;
 begin
   // Walk over first so the item selection can't be lost mid-path.
-  if Map.Position().DistanceTo(Self.Anvil.Coordinates[0]) > 60 then
+  if Map.Position().DistanceTo(Self.Anvil.Coordinates[0]) > 40 then
   begin
-    Map.Walker.WebWalk(Self.Anvil.Coordinates[0], 30, 0.2);
+    Map.Walker.WebWalk(Self.Anvil.Coordinates[0], 16, 0.2);
+    Exit;
+  end;
+
+  // Only pick up a deposit once the anvil is on screen, or a failed search
+  // turns into selecting and cancelling the deposit over and over.
+  if not Self.Anvil.IsVisible() then
+  begin
+    Map.Walker.MakePointVisible(Self.Anvil.Coordinates);
     Exit;
   end;
 
   if not Inventory.SetSelectedItem('Calcified deposit') then
     Exit;
 
-  if not Self.Anvil.WalkClick() then
+  // SelectOption(['Use']) expects the "Use Calcified deposit -> Anvil"
+  // uptext; WalkClick treats any "->" as a stray selection and cancels it.
+  if not Self.Anvil.SelectOption(['Use']) then
   begin
     Inventory.SetSelectedSlot(-1);
     Exit;
@@ -789,24 +912,45 @@ end;
 
 function TMiner.HandleMake(): Boolean;
 var
-  timeout: TCountDown;
-  count: Int32;
+  stalled: TCountDown;
+  count, left, last: Int32;
+  picked: Boolean;
 begin
   count := Inventory.CountItem('Calcified deposit');
-  if not Make.Select('Calcified deposit', Make.QUANTITY_ALL, SRL.Dice(95)) then
+
+  // The anvil offers a single option here; picking it by position doesn't
+  // depend on reading the hover hint.
+  if Length(Make.GetItemButtons()) = 1 then
+    picked := Make.Select(0, Make.QUANTITY_ALL, SRL.Dice(95))
+  else
+    picked := Make.Select('Calcified deposit', Make.QUANTITY_ALL, SRL.Dice(95));
+
+  if not picked then
     Exit;
 
-  timeout.Init(70000);
-  while Inventory.ContainsItem('Calcified deposit') and not timeout.IsFinished() do
+  // Stay while deposits keep disappearing. If the crushing stops early, the
+  // next loop uses a deposit on the anvil again.
+  last := count;
+  stalled.Init(RandomRange(6000, 9000));
+  while Inventory.ContainsItem('Calcified deposit') and not stalled.IsFinished() do
   begin
     if XPBar.EarnedXP() then
       WL.Activity.Restart();
+
+    left := Inventory.CountItem('Calcified deposit');
+    if left < last then
+    begin
+      last := left;
+      stalled.Restart();
+    end;
+
     Wait(600, 800);
   end;
 
-  Result := not Inventory.ContainsItem('Calcified deposit');
-  if Result then
-    Self.TotalActions += count;
+  left := Inventory.CountItem('Calcified deposit');
+  if left < count then
+    Self.TotalActions += count - left;
+  Result := left = 0;
 end;
 
 
@@ -976,9 +1120,11 @@ end;
 
 function TMiner.GetBarroniteState(): EMinerState;
 begin
-  if Self.NeedsHammer() then
+  if Self.HammerMissing() then
   begin
     Self.Mining := False;
+    if Self.State <> EMinerState.OPEN_BANK then
+      Self.DebugLn('Banking: no hammer in the inventory');
     Exit(EMinerState.OPEN_BANK);
   end;
 
@@ -1007,10 +1153,20 @@ end;
 
 function TMiner.GetCalcifiedState(): EMinerState;
 begin
-  if Self.NeedsHammer() then
+  if Self.HammerMissing() then
   begin
     Self.Mining := False;
+    if Self.State <> EMinerState.OPEN_BANK then
+      Self.DebugLn('Banking: no hammer in the inventory');
     Exit(EMinerState.OPEN_BANK);
+  end;
+
+  // A full load is crushed completely before going back to the rocks.
+  if Self.Smithing then
+  begin
+    if Inventory.ContainsItem('Calcified deposit') then
+      Exit(EMinerState.SMITH_DEPOSITS);
+    Self.Smithing := False;
   end;
 
   if Inventory.CountEmptySlots() <= 1 then
@@ -1021,10 +1177,17 @@ begin
       Exit(EMinerState.DROP_ITEMS);
 
     if Inventory.ContainsItem('Calcified deposit') then
+    begin
+      Self.Smithing := True;
       Exit(EMinerState.SMITH_DEPOSITS);
+    end;
 
     if Inventory.ContainsAny(Self.BankList) then
+    begin
+      if Self.State <> EMinerState.OPEN_BANK then
+        Self.DebugLn('Banking: ' + Self.BankItemsHeld());
       Exit(EMinerState.OPEN_BANK);
+    end;
 
     Exit(EMinerState.DROP_ITEMS);
   end;
@@ -1033,11 +1196,18 @@ begin
     and Inventory.ContainsAny(Self.BankList) then
   begin
     Self.Mining := False;
+    if Self.State <> EMinerState.OPEN_BANK then
+      Self.DebugLn('Banking: ' + Self.BankItemsHeld());
     Exit(EMinerState.OPEN_BANK);
   end;
 
   if Self.Mining then
     Exit(EMinerState.WAIT_STATE);
+
+  // Bank and anvil trips end in the city: walk back into the mine first, and
+  // again when rock clicks keep failing to start a swing.
+  if (Self.NoSwingClicks >= 3) or (Map.Position().DistanceTo(Self.MineTile) > 80) then
+    Exit(EMinerState.WALK_SPOT);
 
   if Minimap.IsSpecWeapon() and (Minimap.GetSpecLevel() = 100) then
     Exit(EMinerState.USE_SPEC);
@@ -1205,8 +1375,16 @@ begin
       EMinerState.DEPOSIT_ITEMS: Self.Deposit();
       EMinerState.WITHDRAW_HAMMER: Self.WithdrawHammer();
       EMinerState.CLOSE_INTERFACE: GameInterface.Close();
-      EMinerState.WALK_SPOT: Self.RSW.WebWalk(Self.WalkerRock.Coordinates, 5, 0.2);
-      EMinerState.WAIT_STATE: Self.WaitMining();
+      EMinerState.WALK_SPOT:
+        if Self.Mode = EMineMode.MODE_CALCIFIED then
+          Self.WalkToMine()
+        else
+          Self.RSW.WebWalk(Self.WalkerRock.Coordinates, 5, 0.2);
+      EMinerState.WAIT_STATE:
+        if Self.Mode = EMineMode.MODE_CALCIFIED then
+          Self.WaitCalcified()
+        else
+          Self.WaitMining();
       EMinerState.EQUIP_GEAR: Self.EquipGear();
       EMinerState.LEVEL_UP: Chat.HandleLevelUp();
       EMinerState.USE_SPEC: Minimap.EnableSpec(100);
