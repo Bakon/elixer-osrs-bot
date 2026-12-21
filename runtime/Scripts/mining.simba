@@ -321,7 +321,9 @@ begin
   Self.HammerBank := TBankItem.Setup('Hammer', 1, False);
 
   // Middle of the rock pocket; bank and anvil trips walk back to here.
-  Self.MineTile := [1936, 12269];
+  // Taken from the loaded rocks: on upper planes the map shifts every X
+  // coordinate, so a point copied from the cache files lands far west.
+  Self.MineTile := Self.Rock.Coordinates.Mean();
 
   Self.CountedItem := 'Blessed bone shards';
 
