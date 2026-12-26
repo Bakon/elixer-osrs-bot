@@ -190,7 +190,11 @@ begin
 
     if Chat.FindMessage('superior foe', [CHAT_COLOR_LIGHT_RED]) then
     begin
-      ShowBalloonHint('Superior foe appeared!', 'A superior foe has appeared!', 3000, TBalloonFlags.bfInfo);
+      // The pop-up needs a Simba window; scripts run from the launcher have none.
+      try
+        ShowBalloonHint('Superior foe appeared!', 'A superior foe has appeared!', 3000, TBalloonFlags.bfInfo);
+      except
+      end;
       SaveScreenshot('slayer/superior/superior', False); //saves superior screenshots to add their colors in the future.
       //This will take a lot of screenshots. Which is more or less intended to hopefully get several angles.
     end;

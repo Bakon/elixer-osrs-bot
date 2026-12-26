@@ -173,6 +173,7 @@ type
 
     Position: TPoint;
     CourseStep: Int32;
+    MissReason: String;
     CurrentHP: Int32;
 
     Obstacle: TGameObject;
@@ -1230,6 +1231,36 @@ begin
   Result := (Minimap.GetHPLevel < CurrentHP) or Chat.HasContinue;
 end;
 
+//Says why an obstacle couldn't be clicked, for the log.
+function TAgility.DescribeMissedClick(step: Int32): String;
+var
+  atpa: T2DPointArray;
+begin
+  if Self.AgilityCourse.Obstacles[step].Find(atpa) then
+    Result := 'saw it, but could not click it (up-text "' + MainScreen.GetUpText() + '")'
+  else
+    Result := 'could not find it on screen';
+
+  Result += ', zoom ' + ToStr(MM2MS.ZoomLevel) + ', standing at ' + ToStr(RSW.GetMyPos());
+end;
+
+//Obstacles are smallest and hardest to find with the camera zoomed far out.
+//Reads the real zoom (the remembered one can drift) and zooms in if it is in the
+//far-out half of the allowed range.
+procedure TAgility.ZoomInIfFarOut();
+var
+  zoom: Int32;
+begin
+  MM2MS.ZoomLevel := -1;
+  RSMouseZoom.ZoomLevel := -1;
+  zoom := MM2MS.GetZoomLevel();
+  if zoom >= Antiban.MaxZoom div 2 then
+    Exit;
+
+  WriteLn('Camera is zoomed far out (' + ToStr(zoom) + '), zooming in.');
+  RSMouseZoom.SetZoomLevel(Random(Antiban.MaxZoom - 10, Antiban.MaxZoom));
+end;
+
 
 //Attempt to advance step.
 function TAgility.AdvanceStep(step: Int32): Boolean;
@@ -1237,6 +1268,8 @@ var
   NextStep: Int32 := Self.GetNextStep(Step);
   Failed: Boolean;
 begin
+  Self.MissReason := 'did not get past it';
+
   if (CurrentCourse = ECourse.CAMELOT) and (step = -1) then //if our course is camelot we want to teleport.
   begin
     Magic.CastSpell(ESpell.CAMELOT_TELEPORT);
@@ -1256,7 +1289,10 @@ begin
   else
   begin
     if not Self.AgilityCourse.Obstacles[step].WalkClick() then
+    begin
+      Self.MissReason := Self.DescribeMissedClick(step);
       Exit;
+    end;
     if DoAlchemy then
       RSAlchHandler.SelectSpell()
     else if Self.GetNextStep(step) > -1 then
@@ -1265,11 +1301,18 @@ begin
     Minimap.WaitMoving();
 
     if not WaitUntil(XPBar.EarnedXP() or (Failed := Self.FailedObstacle()), 600, 18000) then
+    begin
+      Self.MissReason := 'clicked it, but got no XP';
       Exit(False);
+    end;
   end;
 
   if not Failed then
+  begin
     Result := WaitUntil(Self.GetStep() = Self.GetNextStep(step), 100, 13000);
+    if not Result then
+      Self.MissReason := 'got the XP, but never showed up at the next step';
+  end;
 
   case CurrentCourse of
     ECourse.CANIFIS: Wait(300);
@@ -1285,6 +1328,7 @@ begin
   if Failed then
   begin
     Result := False;
+    Self.MissReason := 'failed the obstacle';
     // Summer pies boost agility to attempt a course above your base level;
     // food just sustains HP. If we have food we keep going and eat when low —
     // never stop over pies while there is food in the inventory. Only give up
@@ -1353,7 +1397,10 @@ begin
       if XPBar.WaitXP(3000) then
         Break;
 
+      WriteLn('Step ' + ToStr(Self.CourseStep) + ', attempt ' + ToStr(Attempt + 1) + ': ' + Self.MissReason + '.');
+
       case Attempt of
+      1: Self.ZoomInIfFarOut();
       2..5: Antiban.RandomRotate();
       6..7:
         begin
