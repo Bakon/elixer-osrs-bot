@@ -799,7 +799,7 @@ begin
   filePath := GetScreenshotPath('TGameObject');
 
   Bitmap.SaveToFile(filePath);
-  WriteLn('Send ', filePath, ' to Torwent on discord!');
+  WriteLn('Send ', filePath, ' to Bakon on Discord!'); // osrs-bot: our support, not the old WaspLib one
   Bitmap.Debug();
 
   WriteLn('Position: ', ScriptWalker^.GetMyPos(), ' ZoomLevel: ', MM2MS.ZoomLevel);
@@ -1565,7 +1565,7 @@ begin
 
   filePath := GetScreenshotPath('TMMDot');
   Bitmap.SaveToFile(filePath);
-  WriteLn('Send ', filePath, ' to Torwent on discord!');
+  WriteLn('Send ', filePath, ' to Bakon on Discord!'); // osrs-bot: our support, not the old WaspLib one
   Bitmap.Debug();
 
   WriteLn('Position: ', ScriptWalker^.GetMyPos(), ' ZoomLevel: ', MM2MS.ZoomLevel);

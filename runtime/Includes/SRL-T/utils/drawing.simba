@@ -510,6 +510,12 @@ end;
 
 procedure TMufasaBitmap.Debug();
 begin
-  ShowBitmap(Self);
+  // osrs-bot: ShowBitmap needs a Simba window. The launcher runs Simba without
+  // one, where it raises, and scripts crashed inside their own error reports
+  // (TGameObject.SaveDebug). Showing the image is only a courtesy, so skip it.
+  try
+    ShowBitmap(Self);
+  except
+  end;
 end;
 
