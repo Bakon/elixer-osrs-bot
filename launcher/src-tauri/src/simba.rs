@@ -4,6 +4,7 @@ use std::{
     path::{Path, PathBuf},
     process::Stdio,
     thread,
+    time::{Duration, Instant},
 };
 #[cfg(windows)]
 use std::os::windows::process::CommandExt;
@@ -186,7 +187,12 @@ pub fn find_orphan_scripts(tracked: &[u32]) -> Result<Vec<(u32, String)>, String
         let Some(rest) = cmdline.split(" --run ").nth(1) else {
             continue;
         };
-        result.push((pid, rest.trim().trim_matches('"').to_string()));
+        let script = rest.trim().trim_matches('"');
+        // osrs-bot: the launcher's own short client cleanup, not a user's script.
+        if script.ends_with(RELEASE_CLIENT_SCRIPT) {
+            continue;
+        }
+        result.push((pid, script.to_string()));
     }
     Ok(result)
 }
@@ -208,6 +214,62 @@ pub fn kill_all_running_scripts() -> usize {
         }
     }
     killed
+}
+
+pub const RELEASE_CLIENT_SCRIPT: &str = "release-client.simba";
+
+// osrs-bot: a script that stops can leave its client half taken: keys or mouse
+// buttons still held (shift, the camera arrows), the bot's mouse drawn as a red
+// dot, and the player's own mouse and keyboard switched off. A killed script
+// never runs its own cleanup, so run Scripts/release-client.simba on that
+// client after every script. Bounded, so a stuck run can't hold up the stop.
+pub fn release_client(path: &Path, client_pid: u32) {
+    let script = path.join("Scripts").join(RELEASE_CLIENT_SCRIPT);
+    if client_pid == 0 || !script.exists() {
+        return;
+    }
+    let Some(exe) = find_local_simba(path) else {
+        return;
+    };
+
+    let mut cmd = std::process::Command::new(exe);
+    cmd.current_dir(path)
+        .arg("--run")
+        .arg(&script)
+        .env("TARGET_PID", client_pid.to_string())
+        .stdout(Stdio::piped())
+        .stderr(Stdio::null());
+    no_window(&mut cmd);
+
+    let mut child = match cmd.spawn() {
+        Ok(child) => child,
+        Err(e) => {
+            println!("osrs-bot: release-client failed to start: {}", e);
+            return;
+        }
+    };
+
+    let deadline = Instant::now() + Duration::from_secs(20);
+    loop {
+        match child.try_wait() {
+            Ok(Some(_)) => break,
+            Ok(None) if Instant::now() < deadline => thread::sleep(Duration::from_millis(100)),
+            _ => {
+                let _ = child.kill();
+                let _ = child.wait();
+                println!("osrs-bot: release-client gave up on client {}", client_pid);
+                return;
+            }
+        }
+    }
+
+    if let Some(mut out) = child.stdout.take() {
+        let mut text = String::new();
+        let _ = io::Read::read_to_string(&mut out, &mut text);
+        for line in text.lines() {
+            println!("[RELEASE] {}", line);
+        }
+    }
 }
 
 pub fn kill_simba_pid(pid: u32) -> Result<(), String> {

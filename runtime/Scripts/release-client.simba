@@ -1,0 +1,63 @@
+{$DEFINE SCRIPT_ID := '354a829c-192a-49cf-afa3-e1dff830a5cf'}
+{$DEFINE SCRIPT_REVISION := '1'}
+(*
+Release Client
+
+Gives a game client back after a script stopped:
+- lets go of keys and mouse buttons the script still held (shift, the camera
+  arrows), so nothing keeps dropping or turning;
+- moves the bot's mouse off the client, so its red dot goes away;
+- wipes what the script drew on the client;
+- turns your own mouse and keyboard back on in the client.
+
+The launcher runs this by itself after a script stops. If a client still
+ignores your mouse, select that client below and press Run.
+*)
+program ReleaseClient;
+{$loadlib ../Includes/SRL-T/plugins/libremoteinput/libremoteinput}
+
+procedure ReleaseClient(pid: Int32);
+var
+  eios: Pointer;
+  key, button, w, h: Int32;
+  p: TPoint;
+begin
+  // Fails when RemoteInput never got into this client (nothing to undo) or
+  // when a running script still holds it (leave that one alone).
+  eios := EIOS_PairClient(pid);
+  if eios = nil then
+  begin
+    WriteLn('Release client: nothing to release on client ', pid, '.');
+    Exit;
+  end;
+  SetEIOSTarget({$libpath ../Includes/SRL-T/plugins/libremoteinput/libremoteinput}, ToString(pid));
+
+  for key := 1 to 254 do
+    if IsKeyDown(key) then
+      KeyUp(key);
+
+  GetMousePos(p.X, p.Y);
+  for button in [MOUSE_LEFT, MOUSE_RIGHT, MOUSE_MIDDLE] do
+    if IsMouseButtonDown(button) then
+      ReleaseMouse(p.X, p.Y, button);
+
+  GetClientDimensions(w, h);
+  MoveMouse(w + 50, h div 2);
+
+  EIOS_SetGraphicsDebugging(eios, False);
+
+  EIOS_SetMouseInputEnabled(eios, True);
+  EIOS_SetKeyboardInputEnabled(eios, True);
+
+  WriteLn('Release client: client ', pid, ' released.');
+end;
+
+var
+  pid: Int32;
+begin
+  pid := StrToIntDef(GetEnvironmentVariable('TARGET_PID'), 0);
+  if pid > 0 then
+    ReleaseClient(pid)
+  else
+    WriteLn('Release client: no client selected.');
+end.

@@ -187,6 +187,13 @@ pub async fn run_script(
     };
 
     let id = channel.id();
+    // osrs-bot: for the client cleanup once this script stops (not after the
+    // cleanup script itself, when that one is run by hand).
+    let cleanup_path = simba_path.clone();
+    let client_pid = pid;
+    let cleans_client = args
+        .first()
+        .map_or(true, |s| !s.ends_with(crate::simba::RELEASE_CLIENT_SCRIPT));
     let process = run_simba_script(simba_path, hwnd, pid, args, channel).await?;
 
     let shared_process = Arc::new(Mutex::new(Some(process)));
@@ -214,6 +221,15 @@ pub async fn run_script(
             Ok(Some(exit_status)) => {
                 println!("Process {} exited with status: {}", id, exit_status);
 
+                // osrs-bot: whether it ended, crashed or got stopped, give its
+                // client back before the UI may start another script on it.
+                // Our handle on the dead Simba goes first, so RemoteInput sees
+                // it gone and lets the cleanup pair.
+                shared_process.lock().unwrap().take();
+                if cleans_client {
+                    crate::simba::release_client(&cleanup_path, client_pid);
+                }
+
                 if let Some(launcher_state) = app_clone.try_state::<Mutex<LauncherVariables>>() {
                     let guard = launcher_state.lock().unwrap();
                     guard.scripts.lock().unwrap().remove(&id);
@@ -237,7 +253,6 @@ pub async fn run_script(
 
 #[tauri::command]
 pub async fn kill_script(
-    app: tauri::AppHandle,
     launcher: tauri::State<'_, Mutex<LauncherVariables>>,
     id: u32,
 ) -> Result<String, String> {
@@ -250,17 +265,14 @@ pub async fn kill_script(
     if let Some(shared_process) = handle {
         let mut process_guard = shared_process.lock().unwrap();
 
-        if let Some(mut child) = process_guard.take() {
-            let result = child.kill().map_err(|e| e.to_string());
-
-            let launcher_guard = launcher.lock().unwrap();
-            launcher_guard.scripts.lock().unwrap().remove(&id);
-            let _ = app.emit("process-finished", id);
-
-            match result {
-                Ok(_) => Ok(format!("Process {} killed", id)),
-                Err(e) => Err(format!("Failed to kill: {}", e)),
-            }
+        // osrs-bot: only kill here. The script's watcher in run_script sees it
+        // exit, gives the client back and then reports it finished, so a Stop
+        // gets the same cleanup as a script that ends by itself.
+        if let Some(child) = process_guard.as_mut() {
+            child
+                .kill()
+                .map(|_| format!("Process {} killed", id))
+                .map_err(|e| format!("Failed to kill: {}", e))
         } else {
             Err(format!("Process {} is already stopping or finished", id))
         }
