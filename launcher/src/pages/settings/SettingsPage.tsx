@@ -281,12 +281,6 @@ export function SettingsPage() {
 								checked={flag("remote_input", null, "enabled", false)}
 								onChange={(v) => setFlag("remote_input", null, "enabled", v)}
 							/>
-							<ToggleRow
-								label="Record crashes"
-								desc="Save a short screen recording when a script crashes."
-								checked={flag("video", null, "enabled", false)}
-								onChange={(v) => setFlag("video", null, "enabled", v)}
-							/>
 							<Panel>
 								<span className={styles.panelHead}>Panic hotkey</span>
 								<span className={styles.panelNote}>

@@ -58,6 +58,13 @@ procedure TRecorder.Start(window: PtrUInt; seconds: Int32; directory: String; us
 var
   params: TStringArray;
 begin
+  // osrs-bot: window 0 means there is nothing to record (Simba runs headless).
+  if window = 0 then
+  begin
+    WriteLn('Recorder: Simba runs without a window here, so recording is skipped.');
+    Exit;
+  end;
+
   params := [
     'ScriptPID=' + ToString(_ScriptPID()),
     'Window='    + ToString(window),
@@ -86,8 +93,17 @@ begin
 end;
 
 procedure TRecorder.Start(seconds: Integer; directory: String; userBox, expBox: TBox = []); overload;
+var
+  window: PtrUInt;
 begin
-  Self.Start(GetSimbaTargetWindow(), seconds, directory, userBox, expBox);
+  // osrs-bot: the launcher runs Simba headless, where GetSimbaTargetWindow
+  // raises and crashed the script on its first login.
+  {$IFDEF SIMBAHEADLESS}
+  window := 0;
+  {$ELSE}
+  window := GetSimbaTargetWindow();
+  {$ENDIF}
+  Self.Start(window, seconds, directory, userBox, expBox);
 end;
 
 var
