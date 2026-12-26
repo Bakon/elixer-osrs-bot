@@ -9,17 +9,19 @@ Nothing to install except RuneLite. Everything else is in this folder.
    Keep "Elixer Scripts.exe" next to the "runtime" folder - never move it out.
 
 
-2. MAKE A CLEAN RUNELITE PROFILE (one time)
+2. LOAD THE BOT PROFILE IN RUNELITE (one time)
    The bot reads the screen, so plugins and overlays can confuse it.
+   Don't just make a new profile: RuneLite switches a lot of plugins on in a
+   new one (for example fishing spot and agility course highlights).
+   This folder has the profile the scripts are made on, with those plugins off.
    - Open RuneLite like you normally do (Jagex Launcher -> RuneLite).
    - Click the wrench icon (Configuration) on the right side.
    - At the top, open the Profiles tab.
-   - Click "New profile", call it "bot".
+   - Click "Import profile" and pick "RuneLite bot profile.properties"
+     from this folder.
+   - Rename the profile it adds to "bot".
    - Double-click it to make it active (orange line = active).
-   - A new profile is NOT empty: RuneLite switches a lot of plugins on by
-     default (for example fishing spot and agility course highlights).
-     Go back to the plugin list and switch OFF every plugin that is on.
-     Only switch one back on when a script's description says it needs it.
+   - Don't switch on more plugins, unless a script's description says it needs one.
    - Close the RuneLite sidebar (the arrow on the right edge), so only the game is visible.
      Never open the sidebar while a script is running.
 
@@ -62,6 +64,6 @@ IF SOMETHING GOES WRONG
      your antivirus may have removed a file. Add this folder as an exception in
      Windows Security, then extract the zip again.
    - Script misclicks or reads the screen wrong:
-     you're not on the "bot" profile, plugins are still on there (step 2),
+     you're not on the "bot" profile or switched plugins on there (step 2),
      the sidebar is open, or the layout isn't "Fixed - Classic".
    - Logs of every run are in runtime\Logs - send the log of the script that failed.
