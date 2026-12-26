@@ -76,6 +76,9 @@ type
     GearOutfit, BankList, DropList: TItemArray;
     TreeTimer: TCountDown;
 
+    // Tree clicks in a row that never happened; at 5 it walks to the nearest tree.
+    NoTreeCount: Int32;
+
     // Ironwood (Avium Savannah) runs on the chunk map instead of RSW regions.
     IronwoodMode: Boolean;
     IronTree: TGameObjectV2;
@@ -326,6 +329,29 @@ begin
     Result[i] := Self[i].Bounds();
 end;
 
+// Logs why no tree got clicked, so a stuck run shows where it stood:
+// no tree spots in range means it is away from the trees (or misread its
+// position), spots but nothing found means the trees were not recognised,
+// found but not clicked means the uptext did not match.
+procedure TWoodcutter.LogNoTree(me: TPoint; spots, found: Int32);
+var
+  nearest: TPoint;
+  msg: String;
+begin
+  Inc(Self.NoTreeCount);
+  nearest := Self.RSTree.Coordinates.NearestPoint(me);
+
+  msg := 'No tree to cut (' + ToStr(Self.NoTreeCount) + '/5): position ['
+    + ToStr(me.X) + ', ' + ToStr(me.Y) + '], nearest tree '
+    + ToStr(Round(me.DistanceTo(nearest) / 4)) + ' tiles, '
+    + ToStr(spots) + ' tree spots in range, ' + ToStr(found) + ' found';
+
+  if found > 0 then
+    msg += ', uptext "' + MainScreen.GetUpText() + '"';
+
+  Self.DebugLn(msg);
+end;
+
 function TWoodcutter.CutTree(): Boolean;
 var
   trees: T2DPointArray;
@@ -333,8 +359,10 @@ var
   searchBox: TBox;
   msCuboids: TCuboidExArray;
   cuboidBoxArr: TBoxArray;
+  me: TPoint;
 begin
-  msCuboids := Self.RSW.GetCuboidArrayMS(Self.RSW.GetMyPos(), Self.RSTree.Coordinates, Self.RSTree.ShapeArray, [-2, 0]);
+  me := Self.RSW.GetMyPos();
+  msCuboids := Self.RSW.GetCuboidArrayMS(me, Self.RSTree.Coordinates, Self.RSTree.ShapeArray, [-2, 0]);
   cuboidBoxArr := msCuboids.ToBoxArray();
   cuboidBoxArr.SortFromMidPoint(MainScreen.GetPlayerBox().Center());
 
@@ -343,6 +371,7 @@ begin
 
   if trees.Len() < 1 then
   begin
+    Self.LogNoTree(me, Length(cuboidBoxArr), 0);
     Minimap.SetCompassAngle(Minimap.GetCompassAngle() + Random(-50, 50), 10);
     Exit;
   end;
@@ -356,6 +385,7 @@ begin
       Minimap.WaitMoving();
       Self.TreeWalkerCoord := Self.RSW.MSToWorld(Mouse.Position(), Round(Self.RSTree.ShapeArray[0].Tile.Z / 2));
       Result := True;
+      Self.NoTreeCount := 0;
       XPBar.EarnedXP();
       Self.Woodcutting := True;
       Self.TreeTimer.Restart();
@@ -365,6 +395,8 @@ begin
       Exit;
     end;
   end;
+
+  Self.LogNoTree(me, Length(cuboidBoxArr), Length(trees));
 end;
 
 function TWoodcutter.CutIronwood(): Boolean;
@@ -623,6 +655,15 @@ begin
   Result := me.AnyInRange(Self.RSTree.Coordinates, 40);
 end;
 
+procedure TWoodcutter.WalkToTrees();
+begin
+  if Self.NoTreeCount >= 5 then
+    Self.DebugLn('No tree to cut 5 times in a row, walking to the nearest tree');
+  Self.NoTreeCount := 0;
+
+  Self.RSW.WebWalk(Self.RSTree.Coordinates, 10, 0.2);
+end;
+
 function TWoodcutter.GetState(): EWoodcutterState;
 begin
   if WL.Activity.IsFinished() then
@@ -702,7 +743,9 @@ begin
     Exit(EWoodcutterState.WAIT_STATE);
   end;
 
-  if not Self.IronwoodMode and UseBank and not Self.NearTrees() then
+  // Powercutting never walks otherwise: without this it spins the camera
+  // until the inactivity stop ends the script.
+  if not Self.IronwoodMode and ((Self.NoTreeCount >= 5) or (UseBank and not Self.NearTrees())) then
     Exit(EWoodcutterState.WALK_SPOT);
 
   if Minimap.IsSpecWeapon() and (Minimap.GetSpecLevel() = 100) then
@@ -723,7 +766,7 @@ begin
       EWoodcutterState.DEPOSIT_ITEMS: Self.Deposit();
       EWoodcutterState.EMPTY_SACK: Self.EmptySack();
       EWoodcutterState.CLOSE_INTERFACE: GameInterface.Close();
-      EWoodcutterState.WALK_SPOT: Self.RSW.WebWalk(Self.RSTree.Coordinates, 10, 0.2);
+      EWoodcutterState.WALK_SPOT: Self.WalkToTrees();
       EWoodcutterState.WAIT_STATE: Self.WaitCutting();
       EWoodcutterState.LEVEL_UP: Chat.HandleLevelUp();
       EWoodcutterState.EQUIP_GEAR: Self.EquipGear();
