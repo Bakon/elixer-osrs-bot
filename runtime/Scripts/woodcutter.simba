@@ -330,23 +330,26 @@ begin
 end;
 
 // Logs why no tree got clicked, so a stuck run shows where it stood:
-// no tree spots in range means it is away from the trees (or misread its
-// position), spots but nothing found means the trees were not recognised,
-// found but not clicked means the uptext did not match.
-procedure TWoodcutter.LogNoTree(me: TPoint; spots, found: Int32);
+// none in range means it is away from the trees (or misread its position),
+// in range but none recognised means it looked in the wrong spots or missed
+// the colors, recognised but not clicked means the uptext did not match.
+procedure TWoodcutter.LogNoTree(me: TPoint; inRange, recognised: Int32);
 var
-  nearest: TPoint;
+  tiles: Int32;
   msg: String;
 begin
   Inc(Self.NoTreeCount);
-  nearest := Self.RSTree.Coordinates.NearestPoint(me);
+  tiles := Round(me.DistanceTo(Self.RSTree.Coordinates.NearestPoint(me)) / 4);
 
-  msg := 'No tree to cut (' + ToStr(Self.NoTreeCount) + '/5): position ['
-    + ToStr(me.X) + ', ' + ToStr(me.Y) + '], nearest tree '
-    + ToStr(Round(me.DistanceTo(nearest) / 4)) + ' tiles, '
-    + ToStr(spots) + ' tree spots in range, ' + ToStr(found) + ' found';
+  msg := 'No tree clicked (' + ToStr(Self.NoTreeCount) + '/5) at ['
+    + ToStr(me.X) + ', ' + ToStr(me.Y) + ']: '
+    + ToStr(inRange) + ' in range, ' + ToStr(recognised) + ' recognised, nearest '
+    + ToStr(tiles) + ' tile';
+  if tiles <> 1 then
+    msg += 's';
+  msg += ' away';
 
-  if found > 0 then
+  if recognised > 0 then
     msg += ', uptext "' + MainScreen.GetUpText() + '"';
 
   Self.DebugLn(msg);
@@ -656,9 +659,18 @@ begin
 end;
 
 procedure TWoodcutter.WalkToTrees();
+var
+  me: TPoint;
 begin
   if Self.NoTreeCount >= 5 then
-    Self.DebugLn('No tree to cut 5 times in a row, walking to the nearest tree');
+  begin
+    me := Self.RSW.GetMyPos();
+    // Within 10 of a tree the walk below barely moves, so walking is not the problem there.
+    if me.DistanceTo(Self.RSTree.Coordinates.NearestPoint(me)) <= 10 then
+      Self.DebugLn('At the trees according to the map, but none recognised')
+    else
+      Self.DebugLn('Lost the trees, walking back to the nearest one');
+  end;
   Self.NoTreeCount := 0;
 
   Self.RSW.WebWalk(Self.RSTree.Coordinates, 10, 0.2);
