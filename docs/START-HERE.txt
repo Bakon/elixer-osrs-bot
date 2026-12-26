@@ -16,7 +16,10 @@ Nothing to install except RuneLite. Everything else is in this folder.
    - At the top, open the Profiles tab.
    - Click "New profile", call it "bot".
    - Double-click it to make it active (orange line = active).
-   - Do NOT turn on extra plugins on this profile, unless a script says it needs one.
+   - A new profile is NOT empty: RuneLite switches a lot of plugins on by
+     default (for example fishing spot and agility course highlights).
+     Go back to the plugin list and switch OFF every plugin that is on.
+     Only switch one back on when a script's description says it needs it.
    - Close the RuneLite sidebar (the arrow on the right edge), so only the game is visible.
      Never open the sidebar while a script is running.
 
@@ -59,6 +62,6 @@ IF SOMETHING GOES WRONG
      your antivirus may have removed a file. Add this folder as an exception in
      Windows Security, then extract the zip again.
    - Script misclicks or reads the screen wrong:
-     you're not on the "bot" profile, the sidebar is open, or the layout isn't
-     "Fixed - Classic".
+     you're not on the "bot" profile, plugins are still on there (step 2),
+     the sidebar is open, or the layout isn't "Fixed - Classic".
    - Logs of every run are in runtime\Logs - send the log of the script that failed.

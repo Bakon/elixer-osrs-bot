@@ -45,11 +45,13 @@ color/position, so random plugins, overlays, and a cluttered layout break them.
 Make a dedicated profile and only use *that* one for botting.
 
 1. Open RuneLite, click the **wrench** (settings) → the **Profiles** icon.
-2. Create a new profile (e.g. `elixer`) and activate it (double-click → orange
+2. Create a new profile called `bot` and activate it (double-click → orange
    line on the left = active).
-3. On this profile, keep plugins minimal — the defaults are fine. Don't add
-   overlay-heavy plugins unless a specific script asks for it (e.g. the Blast
-   Furnace script needs RuneLite's **Blast Furnace** plugin overlay).
+3. **A new profile is not empty.** RuneLite switches a lot of plugins on by
+   default (fishing spot and agility course highlights, among others). Go back
+   to the plugin list and switch off every plugin that is on. Only switch one
+   back on when a script asks for it (e.g. the Blast Furnace script needs
+   RuneLite's **Blast Furnace** plugin overlay).
 4. **Collapse the RuneLite sidebar completely** (hover left of the wrench, click
    the arrow). An open sidebar covers the game and causes graphical glitches —
    never run a script with it open.
@@ -103,14 +105,15 @@ handled by the Settings Searcher in step 4.
 - **No input / mouse does nothing** — the repo didn't clone fully; check
   `Includes/SRL-T/plugins/libremoteinput/` has its `.dll` files.
 - **Script misclicks / reads the screen wrong** — you're probably not on the
-  clean botting profile, the sidebar is open, or you skipped Settings Searcher.
-  Re-check steps 3–4.
+  clean botting profile, plugins are still on there, the sidebar is open, or
+  you skipped Settings Searcher. Re-check steps 3–4.
 - **First launch of Simba** — it initializes its `Data/` folder; give it a moment
   on the first run.
 
 ## Golden rules
 
-- **Always** use your dedicated botting RuneLite profile — never your main one.
+- **Always** use your dedicated botting RuneLite profile, with its plugins
+  off — never your main one.
 - **Never** open the RuneLite sidebar while a script runs (glitches + misclicks).
 - Run **Settings Searcher** whenever you change client settings or profiles.
 - Botting breaks the OSRS ToS — use accounts you can afford to lose.
