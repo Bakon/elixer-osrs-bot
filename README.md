@@ -1,13 +1,13 @@
 # Elixer Scripts
 
-A fully **offline** Old School RuneScape botting suite: a modern desktop
-launcher on top of the [Simba](https://github.com/Villavu/Simba) color-bot
-engine. It preserves a collection of WaspScripts-era scripts after the platform
-shut down, plus a growing set of custom Elixer scripts and a custom anti-ban
-layer on top of WaspLib.
+An Old School RuneScape bot for Windows 10/11: a launcher with a library of
+scripts for most skills. Pick a script, pick your RuneLite window, press Run.
 
-No accounts, no servers, no telemetry — everything runs and stays on your own
-machine.
+- **Works fully offline.** Everything runs on your own PC. No sign-up, and
+  no internet needed to bot.
+- **Updates when you want them.** When something new is out, the Update
+  button in the launcher gets a dot. One click gets it, and nothing changes
+  without that click.
 
 <p>
   <img src="launcher/static/skills/Attack.png" alt="" width="16"/>
@@ -18,74 +18,126 @@ machine.
   <img src="launcher/static/skills/Woodcutting.png" alt="" width="16"/>
 </p>
 
-## Features
+## Download
 
-- **Script library** — 54 local scripts, searchable and filterable by skill
-  via an OSRS-style skills panel, with the real wiki skill icons.
-- **Personal metadata** — rename scripts, write your own markdown
-  descriptions (requirements, setup, notes), set images, favorite ★, hide,
-  and track which scripts *work* or are *broken*. All stored locally in
-  `library.json`.
-- **Generated documentation** — every script ships with a description
-  reconstructed from its source code (what it does, requirements, setup,
-  features), shown until you write your own.
-- **One-click running** — pick a RuneLite client, hit Run; live console
-  output per running script (also written to `runtime/Logs/<script>.log`),
-  kill switch included.
-- **Shared anti-ban layer** — a custom layer on top of WaspLib (attention
-  engine, per-account biohash tuning, breaks/sleep, off-client parking)
-  configured per run in the Antiban Manager tab.
+**[Download elixer-osrs-bot-all-in-one.zip](https://github.com/Bakon/elixer-osrs-bot/releases/latest/download/elixer-osrs-bot-all-in-one.zip)**
+(latest version). That one zip is everything: the launcher, the bot and all
+scripts. The only other thing you need is RuneLite.
 
-## Quick start
+The [Releases page](https://github.com/Bakon/elixer-osrs-bot/releases/latest)
+has the same zip, plus two files you can ignore:
 
-New here / setting up on a fresh machine? See **[docs/SETUP.md](docs/SETUP.md)**
-for the full first-time setup — installing RuneLite, building the launcher, a
-**dedicated clean RuneLite profile**, Fixed - Classic layout, and Settings
-Searcher. (The Simba engine + plugins are committed, so the clone is run-ready.)
+- `elixer-launcher.exe`: what the Update button downloads to update the
+  launcher itself.
+- "Source code": GitHub adds that to every release automatically.
 
-1. Launch via the **`osrs-bot launcher`** desktop shortcut (or
-   `launcher/src-tauri/target/release/elixer-launcher.exe`).
-2. Pick a script, select your game client at the bottom, press **Run**.
-3. The **`osrs-bot Simba`** shortcut opens the Simba IDE directly for editing
-   and debugging scripts.
+## Setup (one time)
 
-Accounts are configured per script in the startup GUI's **Account Manager**
-tab (and, for older scripts, via **Settings → Tools → Credentials Helper**).
-Credentials stay on your machine and are gitignored.
+### 1. Unzip
 
-## Repository structure
+Extract the whole zip to a fixed place, for example your Desktop. Keep
+`Elixer Scripts.exe` next to the `runtime` folder; never move it out.
+
+### 2. Load the bot profile in RuneLite
+
+The bot reads the screen, so RuneLite plugins and overlays can confuse it.
+Don't just make a new profile: RuneLite switches a lot of plugins on in a new
+one (fishing spot and agility course highlights, for example). The zip has the
+profile the scripts are made on, with those plugins off.
+
+1. Open RuneLite like you normally do (Jagex Launcher → RuneLite).
+2. Click the wrench icon (Configuration) on the right, then the **Profiles**
+   tab at the top.
+3. Click **Import profile** and pick `RuneLite bot profile.properties` from
+   the folder you unzipped.
+4. Rename the profile it adds to `bot` and double-click it to make it active
+   (an orange line means active).
+5. Close the RuneLite sidebar (the arrow on the right edge), so only the game
+   is visible. Never open it while a script is running.
+
+Don't switch on more plugins, unless a script's description says it needs one.
+
+### 3. Game layout
+
+Log in, then in the game: Settings tab (wrench) → Display (monitor icon) →
+**Game client layout: Fixed - Classic layout**.
+
+## Running a script
+
+1. Double-click `Elixer Scripts.exe`. If Windows says "Windows protected your
+   PC": click **More info** → **Run anyway**.
+2. Bottom right: choose your RuneLite client (press refresh if the list is
+   empty).
+3. Pick a script on the left, read its description (the items and location it
+   needs) and press **Run**.
+4. A settings window opens. The first time only, in the **Account Manager**
+   tab:
+   - Username: your character name.
+   - Password: anything, for example `x`. A Jagex account doesn't use it, but
+     it can't be empty.
+   - Bank PIN: only if you have one.
+   - Click **Add Account**. Every script uses it from now on.
+5. Press **Start**. To stop, press **Stop** in the launcher: the script lets go
+   of any held keys and mouse buttons and gives you your mouse and keyboard
+   back in RuneLite.
+
+## Updating
+
+When something new is out, the **Update** button at the bottom left gets a
+dot; hover it to see what changed. Stop your scripts, then click it. It only
+downloads what changed, updates the launcher too when needed, and never
+touches your account or settings.
+
+Launcher older than v2.2.9 (no Update button)? Download the zip once more and
+extract it over your folder, choosing "Replace the files".
+
+## If something goes wrong
+
+- **"No scripts found"**: the zip isn't fully extracted, or you opened the exe
+  from inside the zip. Extract everything first.
+- **Mouse does nothing, or the script can't find the client**: your antivirus
+  may have removed a file. Add the folder as an exception in Windows Security,
+  then extract the zip again.
+- **The script misclicks or reads the screen wrong**: you're not on the `bot`
+  profile, switched plugins on there, the sidebar is open, or the layout isn't
+  "Fixed - Classic".
+- **RuneLite ignores your mouse after a script stopped, or keeps holding shift
+  or turning the camera**: pick that client and run **Release Client**.
+- Every run is logged in `runtime\Logs`. When asking for help, send the log of
+  the script that failed.
+
+Botting is against the OSRS rules. Use accounts you can afford to lose.
+
+---
+
+## For developers
+
+The launcher is a Tauri 2 app (Rust + React 19). It runs the scripts on the
+[Simba](https://github.com/Villavu/Simba) colour-bot engine, which is
+committed in `runtime/` together with its libraries.
 
 ```
 elixer-osrs-bot/
-├── README.md
-├── docs/
-│   ├── AUDIT.md                  # full codebase audit (findings + severities)
-│   └── ROADMAP.md                # phased cleanup plan + decisions
-├── launcher/                     # desktop app — Tauri 2 + React 19 (Vite)
-│   ├── src/                      # React frontend (CSS Modules, skill icons)
-│   └── src-tauri/                # Rust backend (commands, Simba runner)
-└── runtime/                      # the Simba 1400 engine + everything it needs
-    ├── Simba64.exe               # the color-bot engine (gitignored binary)
-    ├── Scripts/                  # every .simba script, flat
-    ├── Logs/                     # per-script run logs (gitignored)
-    └── Includes/                 # the script libraries
-        ├── WaspLib                  # vendored WaspLib (v2)
-        ├── SRL-T                    # vendored SRL-T (v2)
-        └── WaspQuests               # quest helper library
+├── docs/                        # audits, roadmap, the RuneLite bot profile
+├── launcher/                    # desktop app: Tauri 2 + React 19 (Vite)
+│   ├── src/                     # React frontend
+│   └── src-tauri/               # Rust backend (Simba runner, updater)
+├── runtime/                     # Simba 1400 + everything it needs
+│   ├── Scripts/                 # every .simba script, flat
+│   └── Includes/                # WaspLib, SRL-T, WaspQuests (vendored)
+└── tools/package-release.sh     # builds the all-in-one release zip
 ```
 
-The capitalized `Scripts/`, `Includes/`, `Configs/`, `Data/` folder names are
-Simba's own convention — the engine and the scripts' include paths depend on
-them, so they're left as-is.
+The capitalized `Scripts/`, `Includes/`, `Configs/` and `Data/` folders are
+Simba's own convention, so they keep their names. Per-user state (settings in
+`runtime/Configs/`, `credentials.simba`, logs) is gitignored. The launcher
+finds `runtime/` by walking up from its own exe, so there are no hardcoded
+paths.
 
-`WaspLib` and `SRL-T` are plain vendored folders. The old v1 (pre-refactor,
-`osr.simba`) generation has been retired — everything runs against v2, so
-there's no per-run library switching anymore.
+### Building the launcher
 
-## Building the launcher
-
-Requires Node 24 (bundled under `launcher/.tools/`), pnpm and a Rust GNU
-toolchain (no MSVC — see `launcher/src-tauri/.cargo/config.toml`).
+Needs Node 24, pnpm and a Rust GNU toolchain (no MSVC; see
+`launcher/src-tauri/.cargo/config.toml`).
 
 ```sh
 cd launcher
@@ -93,30 +145,33 @@ pnpm install
 pnpm tauri build --no-bundle
 ```
 
-> **Important:** always build through the Tauri CLI. A plain
-> `cargo build --release` produces a dev-flavored exe that tries to load a
-> dev server on `localhost:1420` instead of the embedded frontend.
+Always build through the Tauri CLI: a plain `cargo build --release` gives an
+exe that looks for a dev server on `localhost:1420` instead of the built-in
+frontend. Every build raises the patch version by itself
+(`launcher/scripts/bump-version.mjs`), so don't raise it by hand.
 
-For development with hot reload:
+For development with hot reload: `pnpm tauri dev`.
 
-```sh
-pnpm tauri dev
-```
+### Releasing
 
-## Portability
+1. Build the launcher, then commit and push the raised version in
+   `launcher/package.json`.
+2. `tools/package-release.sh <output-dir> <launcher-exe>` builds
+   `elixer-osrs-bot-all-in-one.zip` from the pushed commit.
+3. Create a GitHub release `vX.Y.Z` (the version from step 1) with the zip and
+   the exe, named exactly `elixer-launcher.exe`.
 
-No hardcoded paths: the launcher locates the `runtime/` folder by walking up
-from its own executable, so the whole folder can be moved or cloned anywhere.
-Per-user state (`runtime/Configs/launcher.json`, `BASettings.ini`,
-`credentials.simba`) is gitignored and stays on your machine.
+Scripts and libraries reach everyone through the Update button as soon as
+they're pushed to `main`. Changes to the launcher itself only reach people
+through a new release.
 
 ## Credits & licensing
 
-Built on the work of the WaspScripts community — see
+Built on the work of the WaspScripts community. See
 [runtime/README.md](runtime/README.md) for full credits (Simba by Villavu,
 SRL-T and WaspLib by Torwent, both GPL-3.0) and the licensing status of the
-preserved scripts. The launcher itself is a heavily stripped offline fork of
+preserved scripts. The launcher is a heavily stripped offline fork of
 [wasp-launcher](https://github.com/WaspScripts/wasp-launcher) (GPL-3.0).
 
-Personal use only. Botting violates the OSRS terms of service — use at your
+Personal use only. Botting violates the OSRS terms of service; use it at your
 own risk, on accounts you can afford to lose.

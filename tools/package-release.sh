@@ -2,7 +2,6 @@
 # Builds the all-in-one release zip from HEAD:
 #   ElixerScripts/
 #     Elixer Scripts.exe        (launcher/src-tauri/target/release/elixer-launcher.exe)
-#     START HERE.txt            (docs/START-HERE.txt)
 #     RuneLite bot profile.properties  (docs/runelite-bot-profile.properties)
 #     runtime/                 (every tracked runtime file at HEAD + 7za.exe)
 #     runtime/.elixer-manifest.json  (blob hashes the self-updater diffs against)
@@ -37,7 +36,6 @@ mkdir -p "$stage"
 git -C "$repo" archive "$commit" runtime | tar -x -C "$stage"
 cp "$repo/runtime/Includes/WaspQuests/resources/7za.exe" "$stage/runtime/Includes/WaspQuests/resources/"
 cp "$exe" "$stage/Elixer Scripts.exe"
-cp "$repo/docs/START-HERE.txt" "$stage/START HERE.txt"
 cp "$repo/docs/runelite-bot-profile.properties" "$stage/RuneLite bot profile.properties"
 
 git -C "$repo" ls-tree -r -z "$commit" runtime | python -I -c '
