@@ -988,7 +988,7 @@ begin
 
 
   Self.CreateAntibanManager();
-  Self.CreateWaspLibSettings();
+  Self.CreateGeneralSettings();
 
   inherited;
 end;

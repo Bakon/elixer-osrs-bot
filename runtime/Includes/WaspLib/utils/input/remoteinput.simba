@@ -28,9 +28,9 @@ begin
   count := EIOS_GetClients(False);
   if count > {%codetools off} %0111 {%codetools on} then
     TerminateScript(
-      'You seem to be running ' + ToStr(count) + ' simba scripts.' +
-      LineEnding + 'WaspLib is not meant for gold farming, the maximum allowed are 7 instances.' +
-      LineEnding + 'If this is not the case, close the game clients you''ve used Simba on and try again!'
+      'You seem to be running ' + ToStr(count) + ' scripts at once.' +
+      LineEnding + 'Elixer Scripts is not meant for gold farming, the maximum is 7 clients.' +
+      LineEnding + 'If that is not the case, close the game clients you ran scripts on and try again.'
     );
 
   EIOS_SetInputEnabled(Self.EIOS, not WLSettings.GetObject('remote_input').getBoolean('block_real_input', True));

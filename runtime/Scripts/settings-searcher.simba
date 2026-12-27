@@ -602,7 +602,6 @@ begin
       if Options.GetDropDown(EOptionsDropDown.CLIENT_MODE).Select("Fixed", MOUSE_LEFT, true, true) then
       begin
         Writeln("Set client mode to fixed");
-        Writeln("Please @ .student in discord with this log to show you ran the setup script.");
         FixScreenPostResolutionChange();
         TerminateScript();
        end;
@@ -623,5 +622,4 @@ begin
   CheckMagicSettings();
   CheckDisplaySettings();
   CheckClient();
-  Writeln("Please @ .student in discord with this log to show you ran the setup script.");
 end.

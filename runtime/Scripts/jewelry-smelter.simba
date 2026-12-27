@@ -536,7 +536,7 @@ begin
   end;
 
   Self.CreateAntibanManager();
-  Self.CreateWaspLibSettings();
+  Self.CreateGeneralSettings();
 
   Self.JewelSelectorOnChange(Self.JewelTypeSelector.ComboBox);
 

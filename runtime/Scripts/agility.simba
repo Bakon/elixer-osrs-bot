@@ -188,7 +188,7 @@ type
     AlchItem: TItem;
   end;
 
-//Setup Antiban override. Will add some extra antiban features to our script aside from what's built in, in WaspLib.
+//Setup Antiban override. Will add some extra antiban features to our script aside from what's built into the library.
 procedure TAntiban.Setup(); override;
 begin
   Self.Skills := [ESKILL.AGILITY, ESKILL.TOTAL];
@@ -1675,7 +1675,7 @@ begin
 
   Self.CreateAlchemyPanel();
   Self.CreateAntibanManager();
-  Self.CreateWaspLibSettings();
+  Self.CreateGeneralSettings();
 
   inherited;
 end;

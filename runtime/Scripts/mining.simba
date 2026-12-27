@@ -97,7 +97,7 @@ type
     State: EMinerState;
     Mode: EMineMode;
 
-    // Standard ores run on the region walker with WaspLib's premade rocks.
+    // Standard ores run on the region walker with the library's premade rocks.
     WalkerRock: TGameObject;
 
     // Special mines run on the chunk map.
@@ -1616,7 +1616,7 @@ begin
   end;
 
   Self.CreateAntibanManager();
-  Self.CreateWaspLibSettings();
+  Self.CreateGeneralSettings();
 
   Self.OreSelectorOnChange(nil);
 

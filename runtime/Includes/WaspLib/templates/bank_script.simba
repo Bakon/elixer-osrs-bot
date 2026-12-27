@@ -155,7 +155,7 @@ begin
 
   Self.CreateAntibanManager();
   Self.CreateBankSettings();
-  Self.CreateWaspLibSettings();
+  Self.CreateGeneralSettings();
   Self.CreateAPISettings();
 
   inherited;

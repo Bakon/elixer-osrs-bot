@@ -332,7 +332,7 @@ begin
   ColLimit := StrToInt(C_lim.getText);
   Bot.Collectlimit := (ColLimit);
 
-  { Time settings: "Max time" from the shared WaspLib Settings tab, in minutes; 0 = no limit.
+  { Time settings: "Max time" from the shared General Settings tab, in minutes; 0 = no limit.
     Breaks/sleeps come from the shared Antiban Manager tab. }
   MaxRun           := WLSettings.MaxTime();
   Bot.ShutdownTime := (MaxRun * 60000) + Random(- (MaxRun * 6000), (MaxRun * 6000));
@@ -636,7 +636,7 @@ begin
   Self.AddTab(CreateSettingsTab());
   Self.CreateAccountManager();
   Self.CreateAntibanManager();
-  Self.CreateWaspLibSettings();
+  Self.CreateGeneralSettings();
   Self.CreateFarmRunSettingsTab();
   Self.CreateBirdhouseRunSettings();
 end;
@@ -1483,7 +1483,7 @@ begin
   Antiban.Tasks[I].Countdown.Resume;
 end;
 
-// Undo the bogged down version in WaspLib
+// Undo the slow library version
 function TChooseOption.Select(Text: TStringArray; MouseAction: Int32 = MOUSE_LEFT; caseSensitive: Boolean = True; CloseIfNotFound: Boolean = True): Boolean; override;
 var
   Choices: TChooseOption_OptionArray;
@@ -3152,7 +3152,6 @@ begin
 end;
 
 begin
-  //WaspClient.CheckSubscription(True);
   SettingsHandler.CheckGPUPlugin();
 
   if FileExists(AppPath+'\Includes\Farm') then

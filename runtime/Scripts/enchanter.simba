@@ -442,7 +442,7 @@ begin
     Self.JewelSelector.SetItemIndex(0);
 
   Self.CreateAntibanManager();
-  Self.CreateWaspLibSettings();
+  Self.CreateGeneralSettings();
 
   inherited;
 end;

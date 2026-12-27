@@ -290,7 +290,7 @@ begin
   d_rsn := Self.Form.GetChild('box_rsn_edit');
   Bot.dRSN := d_rsn.getText;
 
-{ Time settings: "Max time" from the shared WaspLib Settings tab, in minutes; 0 = no limit.
+{ Time settings: "Max time" from the shared General Settings tab, in minutes; 0 = no limit.
   Breaks/sleeps come from the shared Antiban Manager tab. }
   MaxRun           := WLSettings.MaxTime();
   Bot.ShutdownTime := (MaxRun * 60000) + Random(- (MaxRun * 6000), (MaxRun * 6000));
@@ -457,7 +457,7 @@ begin
   Self.CreateFarmRunSettingsTab();
   Self.CreateBirdhouseRunSettings();
   Self.CreateAntibanManager();
-  Self.CreateWaspLibSettings();
+  Self.CreateGeneralSettings();
 end;
 
 function TMinimap.IsUnloadedVisible(out unloadedBlackTPA: TPointArray): Boolean; // Skunk
@@ -661,7 +661,7 @@ begin
     Result := true;
 end;
 
-procedure TScript.SetupDamageItem();   // Torwent
+procedure TScript.SetupDamageItem();
 begin
   Self.WriteMsg('Checking inventory for an item to damage ourselves');
 
@@ -981,7 +981,7 @@ begin
   Exit(Length(Dots) >= 1);
 end;
 
-function TScript.GetChallengerTileMM(MMPos: TPoint): TPoint; // Stolen from Flight, Don't tell him
+function TScript.GetChallengerTileMM(MMPos: TPoint): TPoint;
 var
   Challenger: TPointArray;
 begin
@@ -998,7 +998,7 @@ begin
   end;
 end;
 
-function TScript.GetEnemyTileMM(MMPos: TPoint): TPoint; // Stolen from Flight, Don't tell him
+function TScript.GetEnemyTileMM(MMPos: TPoint): TPoint;
 var
   SWNPC: TPointArray;
 begin
@@ -1013,7 +1013,7 @@ begin
   end;
 end;
 
-function TScript.GetLootTileMM(MMPos: TPoint): TPoint; // Stolen from Flight, Don't tell him
+function TScript.GetLootTileMM(MMPos: TPoint): TPoint;
 var
   FragTile: TPointArray;
 begin
@@ -1397,7 +1397,7 @@ begin
   Self.ReceivesZealWalkToSpot();
 end;
 
-function TScript.NeedLowerHP(hpLevel: Int32 = -1): Boolean; // Torwent
+function TScript.NeedLowerHP(hpLevel: Int32 = -1): Boolean;
 begin
   if (MyPos := Self.RSW.GetMyPos()).InBox([4434, 4950, 4732, 5182]) then
     Result := True;
@@ -1409,7 +1409,7 @@ begin
     Result := True;
 end;
 
-procedure TScript.LowerHealth();  // Torwent
+procedure TScript.LowerHealth();
 var
   slotOption: String;
   currentHP, newHP: Int32;
@@ -2078,7 +2078,6 @@ begin
 end;
 
 begin
-  //WaspClient.CheckSubscription(True);
   SettingsHandler.CheckGPUPlugin();
 
   if not FileExists(AppPath+'\Data\soul_wars.dat') then

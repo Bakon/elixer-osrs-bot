@@ -577,7 +577,6 @@ begin
   WaitUntil(Bank.IsOpen(), 65, 2150);
 end;
 
-// Thank you flight for this TakeScreenshot procedure 
 procedure AIOLunarSpells.TakeScreenshot(Name: String);
 var
   i: Int32;
@@ -2756,7 +2755,7 @@ begin
 
   Self.CreateAntibanManager();
 
-  Self.CreateWaspLibSettings();
+  Self.CreateGeneralSettings();
 
 
   // Reload GUI values if they are in the .ini

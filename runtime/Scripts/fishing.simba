@@ -452,7 +452,7 @@ begin
   Self.Form.Close();
   Bot.WriteMsg('Starting script');
 
-{ Time settings: "Max time" from the shared WaspLib Settings tab, in minutes; 0 = no limit.
+{ Time settings: "Max time" from the shared General Settings tab, in minutes; 0 = no limit.
   Breaks/sleeps come from the shared Antiban Manager tab. }
   MaxRun           := WLSettings.MaxTime();
   Bot.ShutdownTime := (MaxRun * 60000) + Random(- (MaxRun * 6000), (MaxRun * 6000));
@@ -739,7 +739,7 @@ begin
   Self.AddTab(CreateSettingsTab());
   Self.CreateAccountManager();
   Self.CreateAntibanManager();
-  Self.CreateWaspLibSettings();
+  Self.CreateGeneralSettings();
 end;
 
 { Import SRL-F snippets }
@@ -1109,7 +1109,7 @@ begin
     VArr += ToStr(SRL.MsToTime(Self.ShutdownTime - GetTimeRunning, Time_Short));
   end;
 
-  ProgReport(1, 'AeroFisher','Flight & Student', Self.Version, SArr, VArr);
+  ProgReport(1, 'Fishing', 'Elixer', Self.Version, SArr, VArr);
 end;
 
 procedure BreakPause(Task: PBreakTask);
@@ -2790,7 +2790,6 @@ end;
 
 procedure TScript.Free();
 begin
-  Self.WriteMsg('Thanks for using AeroFisher, by Flight & Student!');
 end;
 
 procedure TScript.Init();

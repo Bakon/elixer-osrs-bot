@@ -340,7 +340,7 @@ function TScriptForm.CreateLimitSettings(owner: TControl): TPanel;
 function TScriptForm.CreateLimitSettings(owner: TControl): TPanel;
 function TScriptForm.CreateRemoteInputSettings(owner: TControl): TPanel;
 function TScriptForm.CreateVideoPanel(owner: TControl): TPanel;
-function TScriptForm.CreateWaspLibSettings(limits: Boolean = True): TTabSheet;
+function TScriptForm.CreateGeneralSettings(limits: Boolean = True): TTabSheet;
 function TScriptForm.CreateVersionPanel(owner: TControl; colors: TIntegerArray = [$27BA70, $00D8FF, $0000FF]; align: TAlign = alBottom): TPanel;
 ```
 Set of methods used to create pre-configured panels and/or tabs to interact with SRL/WaspLib.
@@ -402,7 +402,7 @@ begin
   Self.CreateVersionPanel(tab);
   Self.CreateAntibanManager();
   Self.CreateBankSettings();
-  Self.CreateWaspLibSettings();
+  Self.CreateGeneralSettings();
 
   inherited;
 end;
@@ -1969,11 +1969,11 @@ begin
   end;
 end;
 
-function TScriptForm.CreateWaspLibSettings(limits: Boolean = True): TTabSheet;
+function TScriptForm.CreateGeneralSettings(limits: Boolean = True): TTabSheet;
 var
   riPanel, limitPanel, videoPanel: TPanel;
 begin
-  Self.AddTab('WaspLib Settings');
+  Self.AddTab('General Settings');
   Result := Self.Tabs[High(Self.Tabs)];
 
   videoPanel := Self.CreateVideoPanel(Result);

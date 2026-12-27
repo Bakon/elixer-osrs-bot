@@ -1011,7 +1011,7 @@ begin
   Self.ChemNeckState.SetChecked(UseChemNecklace);
 
   Self.CreateAntibanManager();
-  Self.CreateWaspLibSettings();
+  Self.CreateGeneralSettings();
 
   inherited
 end;

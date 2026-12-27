@@ -87,7 +87,7 @@ begin
   Self.Form.Close();
   Bot.WriteMsg('Starting script');
 
-{ Time settings: "Max time" from the shared WaspLib Settings tab, in minutes; 0 = no limit. }
+{ Time settings: "Max time" from the shared General Settings tab, in minutes; 0 = no limit. }
   Bot.ShutdownTime := Int64(WLSettings.MaxTime()) * ONE_MINUTE;
 
 { Script settings }
@@ -175,7 +175,7 @@ begin
   Self.AddTab(CreateSettingsTab());
   Self.CreateAccountManager();
   Self.CreateAntibanManager();
-  Self.CreateWaspLibSettings();
+  Self.CreateGeneralSettings();
 end;
 
 // by Rasta Magician, veteran SRL-er
@@ -329,7 +329,7 @@ begin
   end;
 end;
 
-// Undo the bogged down version in WaspLib
+// Undo the slow library version
 function TChooseOption.Select(Text: TStringArray; MouseAction: Int32 = MOUSE_LEFT; CaseSensitive: Boolean = True; CloseIfNotFound: Boolean = True): Boolean; override;
 var
   Choices: TChooseOption_OptionArray;

@@ -13,9 +13,9 @@ Elixer Run Manager
 Runs herb (farm) runs and Fossil Island birdhouse runs back to back in one
 session, waits for the growth timers, and repeats.
 
-- Herb runs use WaspLib's farm run handler: pick patches, seeds, compost and
+- Herb runs use the library's farm run handler: pick patches, seeds, compost and
   teleports in the "Farm Run Settings" tab (it remembers its own settings).
-- Birdhouse runs use WaspLib's birdhouse handler: it travels to Fossil Island
+- Birdhouse runs use the library's birdhouse handler: it travels to Fossil Island
   via the transport handler, rebuilds and refills all four birdhouses, and
   withdraws the next run's supplies from the island bank afterwards.
 - Both activities are toggled in the GUI and your choices are remembered
@@ -430,7 +430,7 @@ begin
 
   Self.CreateFarmRunSettingsTab();
   Self.CreateAntibanManager();
-  Self.CreateWaspLibSettings();
+  Self.CreateGeneralSettings();
 
   inherited;
 end;

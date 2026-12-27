@@ -1821,7 +1821,7 @@ var
 procedure TScriptForm.SetupRuntimeSettings();
 begin
   // Breaks/sleeps come from the shared Antiban Manager tab (wired in
-  // Antiban.Setup at run start); the stop limit from the WaspLib Settings tab.
+  // Antiban.Setup at run start); the stop limit from the General Settings tab.
   if WLSettings.MaxTime() > 0 then
     ZMIBot.MaxRuntime := WLSettings.MaxTime() * ONE_MINUTE
   else
@@ -2004,11 +2004,10 @@ begin
   Self.CreateVersionPanel(ZMITab);
   Self.CreateAccountManager();
   Self.CreateAntibanManager();
-  Self.CreateWaspLibSettings();
+  Self.CreateGeneralSettings();
 end;
 
 begin
-  //WaspClient.CheckSubscription(True);
   SettingsHandler.CheckGPUPlugin();
 
   if (not DirectoryExists(AppPath + '\Resources\')) then

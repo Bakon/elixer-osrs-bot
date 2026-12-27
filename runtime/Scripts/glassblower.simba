@@ -382,7 +382,7 @@ begin
   GlassSelector.SetItemIndex(Ord(CurrentGlass));
 
   Self.CreateAntibanManager();
-  Self.CreateWaspLibSettings();
+  Self.CreateGeneralSettings();
 
   inherited;
 end;

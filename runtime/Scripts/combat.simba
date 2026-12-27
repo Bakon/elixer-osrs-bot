@@ -890,7 +890,7 @@ begin
   Self.MonsterSelectorOnChange(Self.MonsterSelector.Combobox);
   Self.CreateAlchemyPanel();
   Self.CreateAntibanManager();
-  Self.CreateWaspLibSettings();
+  Self.CreateGeneralSettings();
 
   inherited;
 end;

@@ -660,8 +660,8 @@ begin
   Self.CreateMyListManager();
   // Shared Antiban Manager tab: biohash, attention profile, breaks/sleeps/tasks.
   Self.CreateAntibanManager();
-  // Shared WaspLib Settings tab: video, remote input and the stop limits ("Max time").
-  Self.CreateWaspLibSettings();
+  // Shared General Settings tab: video, remote input and the stop limits ("Max time").
+  Self.CreateGeneralSettings();
   // Instructions Tab
   Self.AddTab('Instructions');
   InstructionsTab := Self.Tabs[High(Self.Tabs)];
@@ -2244,7 +2244,7 @@ begin
   xpbar.totalearnedxp(true);
   WL.GameSettings.MouseWheel := False;
   ABTimeMod := Random(1, 3);
-  // "Max time" from the shared WaspLib Settings tab, in minutes; 0 = no limit.
+  // "Max time" from the shared General Settings tab, in minutes; 0 = no limit.
   Self.ShutdownTime := Int64(WLSettings.MaxTime()) * ONE_MINUTE;
   Self.ActionsDone := 0;
   // osrs-bot: seed the per-account biohash then run the shared antiban setup

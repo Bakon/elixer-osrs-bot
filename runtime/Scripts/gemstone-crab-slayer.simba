@@ -156,7 +156,7 @@ type
     LastBoltEnchantTime: UInt64;
 
     SRLTVersion: String;
-    WaspLibVersion: String;
+    LibVersion: String;
     RSWWalker: TWalker;
     Transport: TUniversalTransport;
 
@@ -1850,7 +1850,7 @@ begin
   end;
 end;
 
-// Task params are fixed by the WaspLib callback signatures; unused here.
+// Task params are fixed by the library callback signatures; unused here.
 {$H-}
 procedure OnBreakStart(Task: PBreakTask);
 begin
@@ -4282,7 +4282,7 @@ begin
         SetLeft(TControl.AdjustToDPI(360));
         SetTop(TControl.AdjustToDPI(150));
         SetChecked(SavedOverrideBreaks);
-        SetHint('Override the default WaspLib break intervals with custom settings.');
+        SetHint('Override the default break intervals with custom settings.');
         CheckBox.SetOnChange(@OverrideBreaksCheckboxChanged);
       end;
 
@@ -4547,7 +4547,6 @@ begin
               'Runtime: 00:15:30' + LineEnding +
               'XP/HR: 45,000' + LineEnding +
              // 'SRL: v7.21.1' + LineEnding +
-             // 'Wasp: v20.3.8' + LineEnding +
               'Script Revision: 9');
   end;
 
@@ -4556,7 +4555,7 @@ begin
   Self.UIEnabledCheckboxChanged(nil);
   Self.UpdateUIPreview(nil);
 
-  Self.CreateWaspLibSettings();
+  Self.CreateGeneralSettings();
 
   inherited;
 end;
@@ -5684,7 +5683,6 @@ begin
   
   //GameClient.Image().DrawText('SRL: v' + srlVer, Point(drawBox.X1 + 3, yPos), Self.UITextColor);
   //yPos += lineSpacing;
-  //GameClient.Image().DrawText('Wasp: v' + waspVer, Point(drawBox.X1 + 3, yPos), Self.UITextColor);
   //yPos += lineSpacing;
   //GameClient.Image().DrawText('Script Revision: ' + revision, Point(drawBox.X1 + 3, yPos), Self.UITextColor);
   {$ENDIF}
@@ -5694,7 +5692,7 @@ procedure GemStoneCrabSlayer.DrawStatusOverlay(isPreviewMode: Boolean = False; p
 var
   statusBox: TBox;
   currentActivity, title: String;
-  srlVersion, wasplibVersion: String;
+  srlVersion, libraryVersion: String;
   xpPerHour: Int32;
   runtime: String;
   fontSize: Int32;
@@ -5791,7 +5789,7 @@ begin
 
     currentActivity := Self.GetCurrentActivity();
     srlVersion := Self.SRLTVersion;
-    wasplibVersion := Self.WaspLibVersion;
+    libraryVersion := Self.LibVersion;
     xpPerHour := Round(Self.GainedXP / (Self.RunningTime.ElapsedTime / 3600000));
 
     title := 'GemStone Crab Slayer';
@@ -5932,7 +5930,7 @@ begin
 
   // Check library versions before start as varlmore maps are new and need latest libs
   Self.SRLTVersion := GetPackageVersion('SRL-T');
-  Self.WaspLibVersion := GetPackageVersion('WaspLib');
+  Self.LibVersion := GetPackageVersion('WaspLib');
 
   if (CompareVersions(Self.SRLTVersion, '7.21.1') < 0) then
   begin
@@ -5941,14 +5939,13 @@ begin
     TerminateScript('SRL-T version too old');
   end;
 
-  if (CompareVersions(Self.WaspLibVersion, '20.3.8') < 0) then
+  if (CompareVersions(Self.LibVersion, '20.3.8') < 0) then
   begin
-    WriteLn('ERROR: WaspLib version ', Self.WaspLibVersion, ' is below required version 20.3.8');
-    WriteLn('Please update the vendored WaspLib to version 20.3.8 or higher');
-    TerminateScript('WaspLib version too old');
+    WriteLn('ERROR: library version ', Self.LibVersion, ' is below required version 20.3.8');
+    WriteLn('Please update the library to version 20.3.8 or higher');
+    TerminateScript('Library version too old');
   end;
 
-  //WriteLn('[FAILSAFE] Library versions check passed - SRL-T: ', Self.SRLTVersion, ', WaspLib: ', Self.WaspLibVersion);
 
   // Failsafe for no worlds.
   if Length(Login.GetPlayer().Worlds) = 0 then

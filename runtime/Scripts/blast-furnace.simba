@@ -1140,7 +1140,7 @@ begin
   end;
 
   Self.CreateAntibanManager();
-  Self.CreateWaspLibSettings();
+  Self.CreateGeneralSettings();
   Self.BarSelectorOnChange(Self.BarSelector.ComboBox);
 
   inherited;

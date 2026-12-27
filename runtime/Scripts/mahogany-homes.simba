@@ -499,7 +499,7 @@ begin
   ContractLimit := StrToInt(C_lim.getText);
   Bot.ContractLimit := (ContractLimit);
 
-{ Time settings: "Max time" from the shared WaspLib Settings tab, in minutes; 0 = no limit.
+{ Time settings: "Max time" from the shared General Settings tab, in minutes; 0 = no limit.
   Breaks/sleeps come from the shared Antiban Manager tab. }
   MaxRun           := WLSettings.MaxTime();
   Bot.ShutdownTime := (MaxRun * 60000) + Random(- (MaxRun * 6000), (MaxRun * 6000));
@@ -788,10 +788,10 @@ begin
   Self.CreateFarmRunSettingsTab();
   Self.CreateBirdhouseRunSettings();
   Self.CreateAntibanManager();
-  Self.CreateWaspLibSettings();
+  Self.CreateGeneralSettings();
 end;
 
-// Undo the bogged down version in WaspLib
+// Undo the slow library version
 function TChooseOption.Select(Text: TStringArray; MouseAction: Int32 = MOUSE_LEFT; CaseSensitive: Boolean = True; CloseIfNotFound: Boolean = True): Boolean; override;
 var
   Choices: TChooseOption_OptionArray;
@@ -1799,7 +1799,7 @@ begin
   try
     mhSObj.WalkClick(True, 10);
   except
-    Self.WriteMsg('Walk Click failed to find a viable path. If you see this, send it to Student');
+    Self.WriteMsg('Walk Click failed to find a viable path. If you see this, send the log to Bakon');
     Exit;
   end;
 
@@ -1847,7 +1847,7 @@ begin
   try
     mhSObj.WalkClick(True, 10);
   except
-    Self.WriteMsg('Walk Click failed to find a viable path. If you see this, send it to Student');
+    Self.WriteMsg('Walk Click failed to find a viable path. If you see this, send the log to Bakon');
     Exit;
   end;
 
@@ -2620,7 +2620,7 @@ begin
     try
       RSW.WebWalk(Destination, WaitUntilDistance);
     except
-      Self.WriteMsg('WebWalk failed to find a viable path. If you see this, send it to Student');
+      Self.WriteMsg('WebWalk failed to find a viable path. If you see this, send the log to Bakon');
       Self.walkToLocation('Failsafe');
     end;
   end;
@@ -5598,7 +5598,6 @@ begin
 end;
 
 begin
-  //WaspClient.CheckSubscription(True);
   SettingsHandler.CheckGPUPlugin();
 
   if FileExists(AppPath+'\Configs/StudentsSettings') then

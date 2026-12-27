@@ -193,7 +193,7 @@ var
   MaxRun: Int32;
   FarmRuns, BHRuns: TCheckBox;
 begin
-  // Stop limits come from the shared WaspLib Settings tab; 0 = no limit.
+  // Stop limits come from the shared General Settings tab; 0 = no limit.
   _MaxActions := WLSettings.MaxActions();
   _MaxRuntime := Int64(WLSettings.MaxTime()) * ONE_MINUTE;
 
@@ -260,7 +260,7 @@ begin
 
   // Shared tabs: breaks/sleeps/biohash/attention profile, and the stop limits.
   Self.CreateAntibanManager();
-  Self.CreateWaspLibSettings();
+  Self.CreateGeneralSettings();
 
   inherited;
 end;
@@ -1191,7 +1191,6 @@ begin
 end;
 
 begin
-  //WaspClient.CheckSubscription(True);
   SettingsHandler.CheckGPUPlugin();
 
   if FileExists(AppPath+'\Configs/StudentsSettings') then

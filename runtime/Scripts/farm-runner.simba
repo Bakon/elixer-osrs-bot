@@ -240,7 +240,7 @@ begin
   Self.Form.Close();
   Bot.WriteMsg('Starting script');
 
-{ Time settings: "Max time" from the shared WaspLib Settings tab, in minutes; 0 = no limit.
+{ Time settings: "Max time" from the shared General Settings tab, in minutes; 0 = no limit.
   Breaks/sleeps come from the shared Antiban Manager tab. }
   MaxRun           := WLSettings.MaxTime();
   Bot.ShutdownTime := (MaxRun * 60000) + Random(- (MaxRun * 6000), (MaxRun * 6000));
@@ -452,7 +452,7 @@ begin
   Self.CreateFarmRunSettingsTab();
   Self.CreateBirdhouseRunSettings();
   Self.CreateAntibanManager();
-  Self.CreateWaspLibSettings();
+  Self.CreateGeneralSettings();
 end;
 
 function TInventory.IsOpen(): Boolean; override;
@@ -473,7 +473,7 @@ begin
   Minimap.SetCompassAngle(preferredAngle);
 end;
 
-// Undo the bogged down version in WaspLib
+// Undo the slow library version
 function TChooseOption.Select(Text: TStringArray; MouseAction: Int32 = MOUSE_LEFT; CaseSensitive: Boolean = True; CloseIfNotFound: Boolean = True): Boolean; override;
 var
   Choices: TChooseOption_OptionArray;

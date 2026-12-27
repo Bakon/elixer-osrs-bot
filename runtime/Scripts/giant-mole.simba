@@ -2625,7 +2625,7 @@ var
   MS : TTabSheet;
 begin
   // Breaks/sleeps come from the shared Antiban Manager tab, the runtime limit
-  // from the WaspLib Settings tab ("Max time", minutes, 0 = no limit).
+  // from the General Settings tab ("Max time", minutes, 0 = no limit).
   MS := Self.PageControl.GetChild('mole_settings');
 
   MoleForm.MoleConfig := [
@@ -2754,11 +2754,10 @@ begin
   Self.SettingsTab.BuildSettings;
 
   Self.CreateAntibanManager();
-  Self.CreateWaspLibSettings();
+  Self.CreateGeneralSettings();
 end;
 
 begin
-  //WaspClient.CheckSubscription(True);
   SettingsHandler.CheckGPUPlugin();
   MoleForm.Setup;
   MoleForm.Run;

@@ -751,7 +751,7 @@ begin
   if not Discord.SetWebhook('https://discord.com/api/webhooks/your_webhook_id/your_webhook_token') then
     Exit;
   Discord.SetUsername('My Bot');
-  Discord.SetAvatar('https://raw.githubusercontent.com/Torwent/wasp-webapp/refs/heads/main/static/favicon.png');
+  Discord.SetAvatar('https://raw.githubusercontent.com/Bakon/elixer-osrs-bot/main/launcher/src-tauri/icons/128x128.png');
 
   try
     // Send a simple text message

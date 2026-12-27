@@ -70,7 +70,7 @@ begin
   CollectLimit := StrToInt(C_lim.getText);
   Bot.Collectlimit := (CollectLimit);
 
-{ Time settings: "Max time" from the shared WaspLib Settings tab, in minutes; 0 = no limit.
+{ Time settings: "Max time" from the shared General Settings tab, in minutes; 0 = no limit.
   Breaks/sleeps come from the shared Antiban Manager tab. }
   MaxRun           := WLSettings.MaxTime();
   Bot.ShutdownTime := (MaxRun * 60000) + Random(- (MaxRun * 6000), (MaxRun * 6000));
@@ -127,7 +127,7 @@ begin
   Self.AddTab(CreateSettingsTab());
   Self.CreateAccountManager();
   Self.CreateAntibanManager();
-  Self.CreateWaspLibSettings();
+  Self.CreateGeneralSettings();
 end;
 
 
@@ -205,7 +205,7 @@ begin
   If not ResultType = 2 then Result := true;
 end;
 
-// Undo the bogged down version in WaspLib
+// Undo the slow library version
 function TChooseOption.Select(Text: TStringArray; MouseAction: Int32 = MOUSE_LEFT; CaseSensitive: Boolean = True; CloseIfNotFound: Boolean = True): Boolean; override;
 var
   Choices: TChooseOption_OptionArray;

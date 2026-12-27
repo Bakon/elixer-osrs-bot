@@ -502,7 +502,7 @@ begin
   Self.ItemSelector.SetItemIndex(Ord(FletchItemType));
 
   Self.CreateAntibanManager();
-  Self.CreateWaspLibSettings();
+  Self.CreateGeneralSettings();
 
   inherited;
 end;

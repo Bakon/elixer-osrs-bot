@@ -1050,7 +1050,7 @@ begin
   end;
 
   Self.CreateAntibanManager();
-  Self.CreateWaspLibSettings();
+  Self.CreateGeneralSettings();
 
   Self.TreeSelectorOnChange(Self.TreeSelector.Combobox);
 

@@ -790,7 +790,7 @@ begin
     minHealthEdit.SetText(ToStr(MinHealth));
 
   Self.CreateAntibanManager();
-  Self.CreateWaspLibSettings();
+  Self.CreateGeneralSettings();
 
   inherited;
 end;

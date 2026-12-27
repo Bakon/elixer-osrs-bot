@@ -825,7 +825,7 @@ begin
 
   GameClient.Image.Clear;
 
-  // Login is handled by the WaspLib account manager (set up in the GUI).
+  // Login is handled by the account manager (set up in the GUI).
   if (not GameClient.IsLoggedIn) then
     Login.LoginPlayer();
 
@@ -864,7 +864,7 @@ begin
   AddOnTerminate(@Self.Free);
   Self.TrueRunTime.Start();
 
-  // Max runtime comes from the shared WaspLib settings ("Max time", minutes).
+  // Max runtime comes from the shared General Settings ("Max time", minutes).
   // 0 = run until stopped/breaks decide; cap the display at a sane 100h.
   if WLSettings.MaxTime() > 0 then
     Self.ShutdownTime := WLSettings.MaxTime() * ONE_MINUTE + Random(-(WLSettings.MaxTime()*6000), WLSettings.MaxTime()*6000)
@@ -966,7 +966,7 @@ begin
     Self.HopChat.SetChecked(True);
 
   Self.CreateAntibanManager();
-  Self.CreateWaspLibSettings();
+  Self.CreateGeneralSettings();
 
   inherited;
 end;

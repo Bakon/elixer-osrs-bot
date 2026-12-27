@@ -316,7 +316,7 @@ begin
 
   Self.CreateAntibanManager();
   Self.CreateBankSettings();
-  Self.CreateWaspLibSettings();
+  Self.CreateGeneralSettings();
 
   inherited;
 end;

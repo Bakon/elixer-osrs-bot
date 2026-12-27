@@ -62,7 +62,7 @@ begin
 
   Self.CreateHouseBuilder();
   Self.CreateAntibanManager();
-  Self.CreateWaspLibSettings();
+  Self.CreateGeneralSettings();
   Self.CreateAPISettings();
 
   inherited;
