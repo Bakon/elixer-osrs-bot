@@ -12,28 +12,6 @@
 	gap: 0.5rem;
 }
 
-.error {
-	margin: 0 1rem 0.5rem;
-	display: flex;
-	align-items: center;
-	justify-content: space-between;
-	gap: 1rem;
-	border-radius: var(--radius-base);
-	background-color: var(--color-error-500);
-	color: var(--color-error-contrast-500);
-	padding: 0.5rem 1rem;
-	font-size: 0.875rem;
-}
-
-.errorDismiss {
-	border-radius: var(--radius-base);
-	padding: 0.25rem 0.5rem;
-}
-
-.errorDismiss:hover {
-	background-color: var(--tonal-bg);
-}
-
 .controls {
 	display: flex;
 	gap: 0.5rem;

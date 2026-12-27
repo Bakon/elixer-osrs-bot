@@ -1,9 +1,10 @@
 import { useEffect, useState } from "react"
 import { Link, Outlet, useMatch, useNavigate } from "react-router-dom"
-import { invoke } from "@tauri-apps/api/core"
+import { invoke, type Channel } from "@tauri-apps/api/core"
 import { Copy, RotateCcw, Square, X } from "lucide-react"
 import { channelManager } from "../../lib/channels"
 import { useStore } from "../../lib/store"
+import { toasts } from "../../lib/toasts"
 import { SearchInput } from "../../components/SearchInput"
 import styles from "./RunningLayout.module.css"
 
@@ -32,9 +33,11 @@ export function RunningLayout() {
 	const [search, setSearch] = useState("")
 	const [runtime, setRuntime] = useState("00:00:00")
 
+	// A script that is stopping already counts as stopped here.
 	const [stopped, running] = channelManager.processes.reduce<[number[], number[]]>(
 		(acc, idx) => {
-			if (channelManager.channels[idx]?.stopped) acc[0].push(idx)
+			const entry = channelManager.channels[idx]
+			if (entry?.stopped || entry?.stopping) acc[0].push(idx)
 			else acc[1].push(idx)
 			return acc
 		},
@@ -44,6 +47,9 @@ export function RunningLayout() {
 	const runningIdx = running.indexOf(process)
 	const stoppedIdx = stopped.indexOf(process)
 	const selected = runningIdx > -1 ? runningIdx : stoppedIdx === -1 ? 0 : stoppedIdx + running.length
+	const selectedStopping =
+		selected >= running.length &&
+		!!channelManager.channels[stopped[selected - running.length]]?.stopping
 
 	const hasProcesses = running.length > 0 || stopped.length > 0
 
@@ -51,7 +57,9 @@ export function RunningLayout() {
 		const interval = setInterval(() => {
 			const entry = channelManager.channels[process]
 			if (!entry) return
-			setRuntime(getRuntime(entry.start, entry.stopped ? entry.finish : Date.now()))
+			setRuntime(
+				getRuntime(entry.start, entry.stopped || entry.stopping ? entry.finish : Date.now())
+			)
 		}, 1000)
 		return () => clearInterval(interval)
 	}, [process])
@@ -91,7 +99,19 @@ export function RunningLayout() {
 			await invoke("kill_orphan_script", { pid })
 			setOrphans((prev) => prev.filter((o) => o.pid !== pid))
 		} catch (err) {
-			console.error("kill orphan failed:", err)
+			toasts.error(String(err))
+		}
+	}
+
+	// Shows it stopping right away. It counts as stopped (Close, Restart) once
+	// its client has been given back, when process-finished arrives.
+	async function stop(id: number) {
+		channelManager.markStopping(id)
+		try {
+			await invoke("kill_script", { id })
+		} catch (err) {
+			channelManager.markStopping(id, false)
+			toasts.error(String(err))
 		}
 	}
 
@@ -115,7 +135,7 @@ export function RunningLayout() {
 			? live.title || live.name || "Unknown client"
 			: e.clientTitle || "Unknown client"
 		const g = ensure(key)
-		if (e.stopped) g.stopped.push(id)
+		if (e.stopped || e.stopping) g.stopped.push(id)
 		else g.running.push(id)
 	}
 	const groups = [...map.entries()].map(([title, v]) => ({ title, ...v }))
@@ -124,14 +144,16 @@ export function RunningLayout() {
 	async function restart(id: number) {
 		const e = channelManager.channels[id]
 		if (!e) return
+		let ch: Channel<string> | undefined
 		try {
 			if (e.client) await invoke("set_client", { client: e.client })
-			const ch = await channelManager.createChannel(e.name, e.clientTitle, e.client, e.args)
+			ch = await channelManager.createChannel(e.name, e.clientTitle, e.client, e.args)
 			await invoke("run_script", { args: e.args, channel: ch })
 			channelManager.removeChannel(id)
 			navigate("/running/" + ch.id)
 		} catch (err) {
-			console.error("restart failed:", err)
+			if (ch) channelManager.removeChannel(ch.id)
+			toasts.error(String(err))
 		}
 	}
 
@@ -169,13 +191,15 @@ export function RunningLayout() {
 											<span className={`${styles.dot} ${styles.dotStopped}`} />
 											<span className={styles.truncate}>{channelManager.channels[entry].name}</span>
 										</Link>
-										<button
-											className={styles.restart}
-											title="Restart this script on the same client"
-											onClick={() => restart(entry)}
-										>
-											<RotateCcw size={14} />
-										</button>
+										{!channelManager.channels[entry].stopping && (
+											<button
+												className={styles.restart}
+												title="Restart this script on the same client"
+												onClick={() => restart(entry)}
+											>
+												<RotateCcw size={14} />
+											</button>
+										)}
 									</li>
 								))}
 								{group.running.length === 0 && group.stopped.length === 0 && (
@@ -238,14 +262,13 @@ export function RunningLayout() {
 								<Copy size={16} />
 							</button>
 							{selected < running.length ? (
-								<button
-									className={styles.controlBtn}
-									onClick={async () => {
-										const result = await invoke("kill_script", { id: running[selected] })
-										console.log("kill_script: ", result)
-									}}
-								>
+								<button className={styles.controlBtn} onClick={() => stop(running[selected])}>
 									<span>Stop</span>
+									<Square size={16} />
+								</button>
+							) : selectedStopping ? (
+								<button className={styles.controlBtn} disabled>
+									<span>Stopping…</span>
 									<Square size={16} />
 								</button>
 							) : (

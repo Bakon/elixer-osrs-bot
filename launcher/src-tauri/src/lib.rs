@@ -157,6 +157,7 @@ pub fn run() {
             commands::write_script_library,
             updater::check_update,
             updater::run_update,
+            updater::update_scripts,
             commands::get_shared_config,
             commands::set_shared_value,
             commands::get_elixer_config,

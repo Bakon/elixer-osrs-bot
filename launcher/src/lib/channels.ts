@@ -5,6 +5,7 @@ export interface ChannelEntry {
 	name: string
 	version: number
 	stopped: boolean
+	stopping: boolean // Stop was pressed; its client is still being given back
 	start: number
 	finish: number
 	clientTitle: string // RSN / window title this ran on
@@ -109,6 +110,7 @@ class ChannelManager extends Store {
 			name,
 			version: 0,
 			stopped: false,
+			stopping: false,
 			start: Date.now(),
 			finish: 0,
 			clientTitle,
@@ -140,12 +142,21 @@ class ChannelManager extends Store {
 		return channel
 	}
 
+	markStopping(id: number, stopping = true) {
+		const entry = this.channels[id]
+		if (!entry || entry.stopped) return
+		entry.stopping = stopping
+		entry.finish = stopping ? Date.now() : 0
+		this.emit()
+	}
+
 	stopChannel(id: number) {
-		if (this.channels[id]) {
-			this.channels[id].stopped = true
-			this.channels[id].finish = Date.now()
-			this.emit()
-		}
+		const entry = this.channels[id]
+		if (!entry || entry.stopped) return
+		entry.stopped = true
+		entry.stopping = false
+		if (!entry.finish) entry.finish = Date.now()
+		this.emit()
 	}
 
 	removeChannel(id: number) {

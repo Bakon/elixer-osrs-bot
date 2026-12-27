@@ -147,8 +147,12 @@
 	padding: 0.5rem;
 }
 
-.controlBtn:hover {
+.controlBtn:hover:not(:disabled) {
 	filter: brightness(125%);
+}
+
+.controlBtn:disabled {
+	opacity: 0.6;
 }
 
 .container {

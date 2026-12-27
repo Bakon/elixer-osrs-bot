@@ -5,9 +5,9 @@ scripts for most skills. Pick a script, pick your RuneLite window, press Run.
 
 - **Works fully offline.** Everything runs on your own PC. No sign-up, and
   no internet needed to bot.
-- **Updates when you want them.** When something new is out, the Update
-  button in the launcher gets a dot. One click gets it, and nothing changes
-  without that click.
+- **Updates by itself.** New and fixed scripts arrive on their own, but never
+  while a script is running. A new launcher version waits for your click on
+  Update.
 
 <p>
   <img src="launcher/static/skills/Attack.png" alt="" width="16"/>
@@ -83,10 +83,15 @@ Log in, then in the game: Settings tab (wrench) → Display (monitor icon) →
 
 ## Updating
 
-When something new is out, the **Update** button at the bottom left gets a
-dot; hover it to see what changed. Stop your scripts, then click it. It only
-downloads what changed, updates the launcher too when needed, and never
-touches your account or settings.
+Scripts update by themselves. The launcher checks shortly after it starts and
+then every hour, and puts new scripts in place only while no script is
+running (otherwise as soon as your last one stops). A message at the bottom
+right shows what changed.
+
+A new launcher version gives the **Update** button at the bottom left a dot;
+hover it to see the version. Stop your scripts, then click it: the launcher
+updates and restarts. Updates only download what changed and never touch your
+account or settings.
 
 ## If something goes wrong
 
@@ -158,9 +163,9 @@ For development with hot reload: `pnpm tauri dev`.
 3. Create a GitHub release `vX.Y.Z` (the version from step 1) with the zip and
    the exe, named exactly `elixer-launcher.exe`.
 
-Scripts and libraries reach everyone through the Update button as soon as
-they're pushed to `main`. Changes to the launcher itself only reach people
-through a new release.
+Scripts and libraries reach everyone by themselves (within the hour, once no
+script runs) as soon as they're pushed to `main`. Changes to the launcher
+itself only reach people through a new release.
 
 ## Credits & licensing
 

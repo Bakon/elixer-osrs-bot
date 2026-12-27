@@ -10,7 +10,9 @@ export function Navigation() {
 	useStore(channelManager)
 
 	const avatarLetter = (getProfile().username?.[0] ?? "?").toUpperCase()
-	const runningCount = Object.values(channelManager.channels).filter((c) => !c.stopped).length
+	const runningCount = Object.values(channelManager.channels).filter(
+		(c) => !c.stopped && !c.stopping
+	).length
 	const onRunning = useLocation().pathname.startsWith("/running")
 
 	return (

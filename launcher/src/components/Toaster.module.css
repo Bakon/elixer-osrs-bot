@@ -1,0 +1,70 @@
+/* bottom right, above the footer (which holds the client picker and Run) */
+.stack {
+	position: fixed;
+	right: 1rem;
+	bottom: 5rem;
+	z-index: 1000;
+	display: flex;
+	flex-direction: column;
+	align-items: flex-end;
+	gap: 0.5rem;
+	width: 24rem;
+	max-width: calc(100vw - 2rem);
+	pointer-events: none;
+}
+
+.toast {
+	pointer-events: auto;
+	display: flex;
+	align-items: flex-start;
+	gap: 0.75rem;
+	width: 100%;
+	padding: 0.75rem 0.75rem 0.75rem 1rem;
+	border-radius: var(--radius-container);
+	border-left: 3px solid var(--color-primary-500);
+	background-color: var(--color-surface-100-900);
+	box-shadow: 0 0.5rem 1.5rem color-mix(in oklab, black 45%, transparent);
+	font-size: 0.875rem;
+	animation: enter 150ms ease-out;
+}
+
+.toast[data-kind="error"] {
+	border-left-color: var(--color-error-500);
+}
+
+.body {
+	flex: 1;
+	min-width: 0;
+}
+
+.title {
+	font-weight: 600;
+}
+
+.text {
+	color: var(--color-surface-200);
+	white-space: pre-line;
+	overflow-wrap: anywhere;
+	max-height: 12rem;
+	overflow-y: auto;
+}
+
+.close {
+	flex: none;
+	display: inline-flex;
+	padding: 0.125rem;
+	border-radius: var(--radius-base);
+	color: var(--color-surface-300);
+}
+
+.close:hover {
+	background-color: var(--tonal-bg);
+	color: var(--color-surface-50);
+}
+
+@keyframes enter {
+	from {
+		opacity: 0;
+		transform: translateY(0.5rem);
+	}
+}

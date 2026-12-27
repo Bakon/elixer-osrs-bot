@@ -38,7 +38,11 @@ export function App() {
 				unlisten()
 				return
 			}
-			setData({ scripts, simbaPath })
+			const reload = async () => {
+				const [fresh] = await Promise.all([getData(), library.loadShared()])
+				if (fresh.length > 0) setData((d) => (d ? { ...d, scripts: fresh } : d))
+			}
+			setData({ scripts, simbaPath, reload })
 		})().catch((e) => {
 			console.error("init failed:", e)
 			setInitError(String(e?.stack ?? e))

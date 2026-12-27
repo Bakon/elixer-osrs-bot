@@ -1,10 +1,15 @@
-import { useEffect, useState } from "react"
+import { useEffect, useRef, useState } from "react"
 import { invoke } from "@tauri-apps/api/core"
 import { Download, RefreshCw } from "lucide-react"
+import { useAppData } from "../AppData"
+import { channelManager } from "../lib/channels"
+import { useStore } from "../lib/store"
+import { toasts } from "../lib/toasts"
 import styles from "./social.module.css"
 
 interface UpdateReport {
 	checked: boolean
+	busy: boolean
 	updated: number
 	removed: number
 	error: string | null
@@ -17,27 +22,50 @@ interface UpdateInfo {
 }
 
 const CHECK_EVERY_MS = 60 * 60 * 1000
+// After a script stops, its client is still being given back for a moment.
+const AFTER_STOP_MS = 30 * 1000
 const MAX_NOTES = 15
+const TOAST_NOTES = 5
 
-function whatsNew(info: UpdateInfo) {
-	const lines: string[] = []
-	if (info.scripts > 0) {
-		lines.push(`${info.scripts} script file${info.scripts === 1 ? "" : "s"} changed:`)
-		for (const note of info.notes.slice(0, MAX_NOTES)) lines.push(`• ${note}`)
-		if (info.notes.length > MAX_NOTES) lines.push(`… and ${info.notes.length - MAX_NOTES} more`)
-	}
-	if (info.launcher) lines.push(`New launcher: ${info.launcher}`)
-	lines.push("", "Click to update (stop running scripts first)")
-	return lines.join("\n")
+function noteLines(notes: string[], max: number) {
+	const lines = notes.slice(0, max).map((note) => `• ${note}`)
+	if (notes.length > max) lines.push(`… and ${notes.length - max} more`)
+	return lines
 }
 
-// Nothing is downloaded on its own: the launcher only checks in the background
-// (silently, so it keeps working offline) whether something newer exists and
-// marks this button. The update itself runs only when it is clicked.
+function tooltip(info: UpdateInfo | null) {
+	if (info?.launcher) {
+		return [
+			`New launcher: ${info.launcher}`,
+			"",
+			"Click to update (stop running scripts first; the launcher restarts)"
+		].join("\n")
+	}
+	if (info && info.scripts > 0) {
+		return [
+			"New scripts, put in place as soon as no script is running:",
+			...noteLines(info.notes, MAX_NOTES)
+		].join("\n")
+	}
+	return "Scripts update by themselves while no script is running. Click to check now."
+}
+
+// Nothing network-related runs at startup: the launcher only checks in the
+// background (silently, so it keeps working offline). New scripts are put in
+// place on their own while no script runs, and a toast says what changed. A
+// new launcher marks this button instead: it needs a restart, so that update
+// runs only when the button is clicked.
 export function UpdateButton() {
+	useStore(channelManager)
+	const { reload } = useAppData()
 	const [busy, setBusy] = useState(false)
 	const [note, setNote] = useState("")
 	const [info, setInfo] = useState<UpdateInfo | null>(null)
+	const applying = useRef(false)
+
+	const running = Object.values(channelManager.channels).some((c) => !c.stopped)
+	const ranBefore = channelManager.processes.length > 0
+	const pending = !!info && info.scripts > 0
 
 	useEffect(() => {
 		const check = () =>
@@ -52,7 +80,40 @@ export function UpdateButton() {
 		}
 	}, [])
 
-	const available = !!info && (info.scripts > 0 || !!info.launcher)
+	// New scripts go in once nothing runs (the backend checks that again).
+	// When it can't yet, the next check or the next stop tries again.
+	useEffect(() => {
+		if (!info || !pending || running || busy) return
+		const found = info
+		const timer = setTimeout(
+			async () => {
+				if (applying.current) return
+				applying.current = true
+				try {
+					const report = await invoke<UpdateReport>("update_scripts")
+					if (report.error) console.log("script update:", report.error)
+					if (report.busy || !report.checked) return
+					if (report.updated + report.removed > 0) {
+						await reload()
+						toasts.info(
+							"Scripts updated",
+							noteLines(found.notes, TOAST_NOTES).join("\n"),
+							20_000
+						)
+					}
+					if (!report.error) setInfo({ ...found, scripts: 0, notes: [] })
+				} catch (e) {
+					console.log("script update:", e)
+				} finally {
+					applying.current = false
+				}
+			},
+			ranBefore ? AFTER_STOP_MS : 0
+		)
+		return () => clearTimeout(timer)
+	}, [info, pending, running, busy, ranBefore, reload])
+
+	const available = !!info?.launcher
 
 	function show(text: string) {
 		setNote(text)
@@ -92,12 +153,8 @@ export function UpdateButton() {
 			onClick={update}
 			disabled={busy}
 			className={styles.social}
-			aria-label={available ? "Update available" : "Update scripts"}
-			title={
-				available && info
-					? whatsNew(info)
-					: "Download the latest scripts from GitHub (stop running scripts first)"
-			}
+			aria-label={available ? "Update available" : "Update"}
+			title={tooltip(info)}
 		>
 			<span className={styles.icon}>
 				{busy ? <RefreshCw size={18} className={styles.spin} /> : <Download size={18} />}

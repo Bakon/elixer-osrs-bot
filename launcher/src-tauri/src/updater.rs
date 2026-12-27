@@ -1,8 +1,10 @@
-// osrs-bot: updater for installs made from the release zip. Nothing is ever
-// downloaded on its own: the launcher only checks in the background (silently,
-// so it keeps working offline) whether something newer exists and marks the
-// Update button in the footer. The update itself runs only when that button
-// is clicked, and it refuses while scripts are running.
+// osrs-bot: updater for installs made from the release zip. Nothing touches
+// the network at startup: the launcher checks in the background (silently, so
+// it keeps working offline) whether something newer exists. New runtime files
+// are then put in place on their own, but only while no script runs. A newer
+// launcher only marks the Update button in the footer: swapping the exe means
+// a restart, so that waits for a click, which refuses while scripts are
+// running.
 //
 // Runtime files (scripts, libraries, script-library.json, ...) follow the
 // `main` branch of the GitHub repo: the zip ships runtime/.elixer-manifest.json
@@ -38,6 +40,10 @@ const MANIFEST: &str = ".elixer-manifest.json";
 const STAGING: &str = ".update-staging";
 const EXE_ASSET: &str = "elixer-launcher.exe";
 
+// One update at a time: the silent one and a click share the staging folder
+// and the manifest.
+static UPDATING: Mutex<()> = Mutex::new(());
+
 #[derive(Serialize, Deserialize, Default)]
 struct Manifest {
     commit: String,
@@ -48,6 +54,8 @@ struct Manifest {
 #[derive(Serialize, Default)]
 pub struct UpdateReport {
     checked: bool,
+    // left alone because a script is running; the next try picks it up
+    busy: bool,
     updated: usize,
     removed: usize,
     error: Option<String>,
@@ -256,6 +264,14 @@ fn update_runtime(simba: &Path, report: &mut UpdateReport) -> Result<(), String>
         }
     }
 
+    // A script may have started while this downloaded; swapping files under it
+    // could break its run, so that waits for the next try.
+    if scripts_running()? {
+        let _ = fs::remove_dir_all(&staging);
+        report.busy = true;
+        return Ok(());
+    }
+
     // A file that can't be replaced right now (in use) keeps its old manifest
     // entry, so the next update retries it.
     let mut complete = true;
@@ -385,14 +401,20 @@ pub fn run_update(
     if is_author(&simba) {
         return Ok(report);
     }
+    let Ok(_updating) = UPDATING.try_lock() else {
+        return Err("An update is already running".into());
+    };
     // Swapping files (or restarting into a new launcher) under a running bot
     // could break it mid-run.
-    if !crate::simba::find_orphan_scripts(&[])?.is_empty() {
+    if scripts_running()? {
         return Err("Stop the running scripts first".into());
     }
     report.checked = true;
     if let Err(e) = update_runtime(&simba, &mut report) {
         report.error = Some(e);
+    }
+    if report.busy {
+        return Err("Stop the running scripts first".into());
     }
     if let Err(e) = update_launcher(&app) {
         report.error.get_or_insert(e);
@@ -402,4 +424,39 @@ pub fn run_update(
         report.updated, report.removed, report.error
     );
     Ok(report)
+}
+
+// Silent, from the background check: brings the runtime (scripts, libraries)
+// up to date while no script runs. The launcher exe stays with the Update
+// button, since swapping it means a restart.
+#[tauri::command(async)]
+pub fn update_scripts(
+    launcher: State<'_, Mutex<LauncherVariables>>,
+) -> Result<UpdateReport, String> {
+    let simba = launcher.lock().unwrap().simba.clone();
+    let mut report = UpdateReport::default();
+    if is_author(&simba) {
+        return Ok(report);
+    }
+    let Ok(_updating) = UPDATING.try_lock() else {
+        report.busy = true;
+        return Ok(report);
+    };
+    if scripts_running()? {
+        report.busy = true;
+        return Ok(report);
+    }
+    report.checked = true;
+    if let Err(e) = update_runtime(&simba, &mut report) {
+        report.error = Some(e);
+    }
+    println!(
+        "osrs-bot: script update - {} updated, {} removed, busy: {}, error: {:?}",
+        report.updated, report.removed, report.busy, report.error
+    );
+    Ok(report)
+}
+
+fn scripts_running() -> Result<bool, String> {
+    Ok(!crate::simba::find_orphan_scripts(&[])?.is_empty())
 }

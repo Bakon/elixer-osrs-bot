@@ -53,6 +53,11 @@ class Library extends Store {
 		this.hidden = ((await this.#store.get("hidden")) as string[]) ?? []
 		this.lastViewed = ((await this.#store.get("lastViewed")) as string) ?? ""
 
+		await this.loadShared()
+	}
+
+	// The shared file comes with the scripts, so a script update can change it.
+	async loadShared() {
 		const file = await invoke<ScriptLibraryFile>("read_script_library").catch((e) => {
 			console.error(e)
 			return { author: false, content: "" }

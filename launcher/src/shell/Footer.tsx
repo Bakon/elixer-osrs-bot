@@ -4,6 +4,7 @@ import { invoke } from "@tauri-apps/api/core"
 import { RefreshCw, SquaresSubtract } from "lucide-react"
 import { channelManager } from "../lib/channels"
 import { library } from "../lib/library"
+import { toasts } from "../lib/toasts"
 import { displayTitle } from "../pages/scripts/display"
 import { useAppData } from "../AppData"
 import { Button } from "../components/Button"
@@ -27,7 +28,6 @@ export function Footer() {
 	const slug = matchPath("/scripts/:slug", location.pathname)?.params.slug
 	const script = slug ? scripts.find((s) => s.id === slug) : undefined
 
-	const [runError, setRunError] = useState("")
 	const [client, setClient] = useState(-1)
 	const [clients, setClients] = useState<ClientWindow[]>([])
 
@@ -59,7 +59,6 @@ export function Footer() {
 			"" // no refresh token offline
 		]
 
-		setRunError("")
 		const clnt = clients[client]
 		const channel = await channelManager.createChannel(
 			displayTitle(script),
@@ -72,7 +71,7 @@ export function Footer() {
 		} catch (e) {
 			// e.g. a different library generation is already running
 			channelManager.stopChannel(channel.id)
-			setRunError(String(e))
+			toasts.error(String(e))
 			return null
 		}
 		await library.recordRun(script.id)
@@ -81,19 +80,6 @@ export function Footer() {
 
 	return (
 		<>
-			{runError && (
-				<div className={styles.error}>
-					<span>{runError}</span>
-					<button
-						className={styles.errorDismiss}
-						onClick={() => setRunError("")}
-						aria-label="Dismiss"
-					>
-						✕
-					</button>
-				</div>
-			)}
-
 			<footer className={styles.footer}>
 				<div className={styles.social}>
 					<GithubButton />
