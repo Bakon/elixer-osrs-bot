@@ -1,172 +1,182 @@
-.sidebar {
+.groups {
 	display: flex;
-	height: 100%;
-	max-width: 24rem;
-	min-width: 11rem;
 	flex-direction: column;
-	gap: 0.5rem;
-	border-right: 1px solid var(--color-surface-500);
-	padding: 0.5rem;
-	font-size: 0.875rem;
+	gap: 12px;
+	padding-top: 2px;
 }
 
-@media (min-width: 1024px) {
-	.sidebar {
-		min-width: 16rem;
-	}
-}
-
-.list {
-	height: 100%;
-	width: 100%;
-	overflow-y: scroll;
-}
-
-.groupTitle {
-	margin-top: 0.75rem;
-	overflow: hidden;
-	text-overflow: ellipsis;
-	white-space: nowrap;
-	padding: 0 0.5rem;
-	font-size: 0.75rem;
+.groupHead {
+	display: flex;
+	align-items: center;
+	gap: 8px;
+	height: var(--row-h);
+	padding: 0 8px;
+	color: var(--text-3);
+	font-size: var(--fs-xs);
 	font-weight: 600;
-	color: var(--color-surface-600-400);
 }
 
-.rowRunning,
-.rowStopped {
-	display: flex;
-	align-items: center;
-	font-size: 0.875rem;
-}
-
-.rowRunning {
-	border: 1px solid var(--color-success-800);
-}
-
-.rowStopped {
-	border: 1px solid var(--color-surface-200-800);
-	color: var(--color-surface-700-300);
-}
-
-.rowRunning:hover,
-.rowStopped:hover {
-	background-color: var(--tonal-bg);
-}
-
-.rowRunning[data-selected],
-.rowStopped[data-selected] {
-	background-color: var(--color-surface-300-700);
-	border-color: var(--color-primary-300-700);
-}
-
-.rowLink {
-	margin: 0.5rem 0;
-	display: flex;
-	height: 100%;
-	min-width: 0;
-	flex: 1;
-	align-items: center;
-	gap: 0.5rem;
-	padding: 0 0.5rem;
-}
-
-.dot {
-	width: 0.5rem;
-	height: 0.5rem;
-	flex-shrink: 0;
-	border-radius: 9999px;
-}
-
-.dotRunning {
-	background-color: var(--color-success-500);
-}
-
-.dotStopped {
-	background-color: var(--color-surface-500);
-}
-
-.truncate {
-	overflow: hidden;
-	text-overflow: ellipsis;
-	white-space: nowrap;
-}
-
-.restart {
-	margin-right: 0.25rem;
-	border-radius: 0.25rem;
-	padding: 0.25rem;
-}
-
-.restart:hover {
-	background-color: var(--color-primary-950);
-	color: var(--color-primary-50);
+.groupHead svg {
+	flex: none;
 }
 
 .groupEmpty {
-	padding: 0.25rem 0.5rem;
-	font-size: 0.75rem;
-	font-style: italic;
-	color: var(--color-surface-600-400);
+	padding: 2px 8px 2px 26px;
+	color: var(--text-4);
+	font-size: var(--fs-xs);
 }
 
-.main {
-	display: flex;
-	height: 100%;
-	width: 100%;
-	overflow-y: auto;
+.dot {
+	flex: none;
+	width: 8px;
+	height: 8px;
+	border-radius: 50%;
+	background: var(--idle);
 }
 
-.wrapper {
-	position: relative;
-	display: flex;
-	height: 100%;
-	width: 100%;
-	flex-direction: column;
-	overflow: hidden;
+.dot[data-state="live"] {
+	background: var(--ok);
+	box-shadow: 0 0 0 3px var(--ok-soft);
 }
 
-.controls {
-	position: absolute;
-	right: 0;
-	margin: 0 1rem;
-	display: flex;
-	justify-content: flex-end;
-	gap: 0.5rem;
-	padding: 1rem;
+.dot[data-state="stopping"] {
+	background: var(--gold);
+	box-shadow: 0 0 0 3px var(--gold-soft);
 }
 
-.runtime,
-.controlBtn {
+[data-stopped] > :nth-child(2) {
+	color: var(--text-3);
+}
+
+.mini {
+	display: grid;
+	place-items: center;
+	flex: none;
+	width: 22px;
+	height: 22px;
+	margin-right: -4px;
+	border-radius: var(--r-xs);
+	color: var(--text-3);
+}
+
+.mini:hover {
+	background: var(--fill-3);
+	color: var(--text-1);
+}
+
+.head {
+	container: logHead / inline-size;
 	display: flex;
+	flex: none;
 	align-items: center;
-	gap: 0.5rem;
-	border-radius: 0.5rem;
-	border: 1px solid var(--color-surface-500);
-	background-color: color-mix(in oklab, var(--color-surface-500) 65%, transparent);
-	padding: 0.5rem;
+	gap: 12px;
+	min-width: 0;
+	height: 56px;
+	padding: 0 16px 0 20px;
+	border-bottom: 1px solid var(--line-1);
 }
 
-.controlBtn:hover:not(:disabled) {
-	filter: brightness(125%);
+.title {
+	min-width: 0;
+	overflow: hidden;
+	color: var(--text-1);
+	font-family: var(--font-display);
+	font-size: var(--fs-lg);
+	font-weight: 600;
+	letter-spacing: -0.015em;
+	white-space: nowrap;
+	text-overflow: ellipsis;
 }
 
-.controlBtn:disabled {
-	opacity: 0.6;
+.chip {
+	display: inline-flex;
+	flex: none;
+	align-items: center;
+	gap: 6px;
+	height: 22px;
+	padding: 0 8px;
+	border: 1px solid var(--line-1);
+	border-radius: var(--r-pill);
+	background: var(--fill-1);
+	color: var(--text-2);
+	font-size: var(--fs-xs);
+	white-space: nowrap;
 }
 
-.container {
-	display: block;
-	min-height: 100%;
-	width: 100%;
-	min-width: fit-content;
-	padding: 0 1rem;
-	text-align: left;
-	overflow-wrap: break-word;
-	white-space: break-spaces;
+.chip svg {
+	color: var(--text-3);
 }
 
-.container[data-active] {
-	background-color: #0c0a09;
-	overflow-y: scroll;
+/* Narrow window: the client already shows in the list, so give the title the room. */
+@container logHead (max-width: 640px) {
+	.chip {
+		display: none;
+	}
+}
+
+.spacer {
+	flex: 1;
+}
+
+.clock,
+.btn {
+	display: inline-flex;
+	flex: none;
+	align-items: center;
+	gap: 6px;
+	height: var(--control-h);
+	padding: 0 10px;
+	border: 1px solid var(--line-2);
+	border-radius: var(--r-sm);
+	background: var(--fill-1);
+	color: var(--text-1);
+	font-size: var(--fs-sm);
+	white-space: nowrap;
+}
+
+.clock {
+	border-color: var(--line-1);
+	font-weight: 600;
+	font-variant-numeric: tabular-nums;
+}
+
+.clock svg,
+.btn svg {
+	color: var(--text-3);
+}
+
+.btn:hover:not(:disabled) {
+	background: var(--fill-2);
+	border-color: var(--line-3);
+}
+
+.btn:disabled {
+	color: var(--text-3);
+}
+
+.stop {
+	border-color: var(--bad-line);
+	background: var(--bad-soft);
+	color: var(--bad-text);
+}
+
+.stop svg {
+	color: var(--bad);
+}
+
+.stop:hover:not(:disabled) {
+	border-color: var(--bad);
+	background: rgba(236, 106, 106, 0.15);
+}
+
+.console {
+	flex: 1;
+	min-height: 0;
+	overflow: auto;
+}
+
+.console[data-active] {
+	padding: 14px 20px 20px;
+	background: var(--log-bg);
+	color: var(--log-text);
 }

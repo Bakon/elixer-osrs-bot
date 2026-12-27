@@ -1,0 +1,189 @@
+.runbar {
+	display: flex;
+	flex: none;
+	align-items: center;
+	padding: 4px;
+	border: 1px solid var(--line-2);
+	border-radius: var(--r-lg);
+	background: var(--fill-1);
+	box-shadow: inset 0 1px 0 var(--highlight);
+}
+
+.picker {
+	position: relative;
+}
+
+.client {
+	display: flex;
+	align-items: center;
+	gap: 8px;
+	width: 228px;
+	height: var(--control-h);
+	padding: 0 8px 0 10px;
+	border-radius: var(--r-sm);
+	color: var(--text-1);
+	text-align: left;
+}
+
+.client:hover {
+	background: var(--fill-2);
+}
+
+.client svg {
+	flex: none;
+	color: var(--text-3);
+}
+
+.client[data-empty] {
+	color: var(--text-3);
+}
+
+.clientName {
+	flex: 1;
+	min-width: 0;
+	overflow: hidden;
+	white-space: nowrap;
+	text-overflow: ellipsis;
+}
+
+.menu {
+	position: absolute;
+	top: calc(100% + 6px);
+	left: 0;
+	z-index: 50;
+	width: 100%;
+	padding: 4px;
+	border: 1px solid var(--line-2);
+	border-radius: var(--r-md);
+	background: var(--surface-2);
+	box-shadow: var(--shadow-pop);
+}
+
+.option {
+	display: flex;
+	align-items: center;
+	gap: 8px;
+	width: 100%;
+	height: var(--row-h);
+	padding: 0 8px;
+	border-radius: var(--r-sm);
+	color: var(--text-2);
+	text-align: left;
+}
+
+.option:hover {
+	background: var(--fill-3);
+	color: var(--text-1);
+}
+
+.option[aria-selected="true"] {
+	color: var(--text-1);
+}
+
+.option svg {
+	color: var(--gold);
+}
+
+.menuEmpty {
+	padding: 8px;
+	color: var(--text-3);
+	font-size: var(--fs-sm);
+}
+
+.sep {
+	width: 1px;
+	height: 16px;
+	margin: 0 4px;
+	background: var(--line-2);
+}
+
+.iconBtn {
+	display: grid;
+	place-items: center;
+	flex: none;
+	width: var(--control-h);
+	height: var(--control-h);
+	border-radius: var(--r-sm);
+	color: var(--text-2);
+}
+
+.iconBtn:hover:not(:disabled) {
+	background: var(--fill-2);
+	color: var(--text-1);
+}
+
+.iconBtn:disabled {
+	opacity: 0.35;
+	cursor: default;
+}
+
+.run {
+	display: flex;
+	align-items: center;
+	gap: 8px;
+	height: var(--control-h);
+	margin-left: 4px;
+	padding: 0 14px 0 12px;
+	border-radius: var(--r-sm);
+	background: var(--gold);
+	color: var(--gold-ink);
+	font-weight: 600;
+	box-shadow:
+		inset 0 1px 0 var(--gold-sheen),
+		0 0 0 1px var(--gold-line),
+		0 6px 16px var(--gold-glow);
+}
+
+.run:hover:not(:disabled) {
+	background: var(--gold-hi);
+}
+
+.run:disabled {
+	background: var(--fill-3);
+	color: var(--text-3);
+	box-shadow: inset 0 0 0 1px var(--line-2);
+	cursor: default;
+}
+
+.keys {
+	display: flex;
+	gap: 2px;
+}
+
+.keys kbd {
+	border-color: transparent;
+	background: var(--gold-ink-fill);
+	color: var(--gold-ink-soft);
+}
+
+.run:disabled .keys kbd {
+	background: var(--fill-2);
+	color: var(--text-4);
+}
+
+.spin {
+	animation: spin 0.8s linear infinite;
+}
+
+@keyframes spin {
+	to {
+		transform: rotate(360deg);
+	}
+}
+
+/* Narrow window: the run bar gets its own row across the full width. Kept
+   last so it wins over the widths above. */
+@container head (max-width: 720px) {
+	.runbar {
+		flex-basis: 100%;
+	}
+
+	.picker {
+		flex: 1;
+		min-width: 0;
+	}
+
+	.client {
+		width: 100%;
+	}
+}

@@ -1,139 +1,287 @@
-.header {
+/* Tile + title on one line, the run bar next to them; in a narrow window the
+   run bar drops to its own full-width row (see RunBar.module.css). */
+.head {
+	container: head / inline-size;
 	display: flex;
-	width: 100%;
-	flex-direction: column;
-	gap: 1rem;
-}
-
-@media (min-width: 1280px) {
-	.header {
-		flex-direction: row;
-	}
-}
-
-.imageBox {
-	margin: 0 auto;
-	display: flex;
-	height: 11rem;
-	width: 100%;
-	max-width: 35rem;
-	flex-shrink: 0;
+	flex: none;
+	flex-wrap: wrap;
 	align-items: center;
-	justify-content: center;
-	overflow: hidden;
-	border-radius: var(--radius-base);
-	border: 1px solid var(--color-surface-500);
+	gap: 14px 16px;
+	padding: 20px 20px 18px 24px;
+	border-bottom: 1px solid var(--line-1);
 }
 
-@media (min-width: 1280px) {
-	.imageBox {
-		margin: 0;
-		width: 20rem;
-	}
+.tile {
+	display: grid;
+	place-items: center;
+	flex: none;
+	width: 56px;
+	height: 56px;
+	overflow: hidden;
+	border: 1px solid var(--line-2);
+	border-radius: var(--r-lg);
+	background: radial-gradient(circle at 30% 22%, var(--fill-3), transparent 70%), var(--surface-2);
+	box-shadow: inset 0 1px 0 var(--highlight);
+}
+
+.skillIcon {
+	zoom: 2;
+	image-rendering: pixelated;
 }
 
 .image {
-	height: 100%;
 	width: 100%;
+	height: 100%;
 	object-fit: cover;
 }
 
-.imageFallback {
+.titleBlock {
 	display: flex;
+	flex: 1 1 200px;
 	flex-direction: column;
-	align-items: center;
-	gap: 0.75rem;
-	opacity: 0.5;
-}
-
-.fallbackIcon {
-	width: 3rem;
-	height: 3rem;
-}
-
-.fallbackName {
-	font-size: 0.875rem;
-}
-
-.meta {
-	display: flex;
-	width: 100%;
-	flex-direction: column;
-	justify-content: center;
-	gap: 0.75rem;
+	gap: 8px;
+	min-width: 0;
 }
 
 .titleRow {
 	display: flex;
-	align-items: flex-start;
-	justify-content: space-between;
-	gap: 0.5rem;
+	align-items: center;
+	gap: 4px;
+	min-width: 0;
 }
 
 .title {
-	font-size: 1.5rem;
-	font-weight: bold;
+	overflow: hidden;
+	color: var(--text-1);
+	font-family: var(--font-display);
+	font-size: var(--fs-xl);
+	font-weight: 600;
+	line-height: 1.2;
+	letter-spacing: -0.015em;
+	white-space: nowrap;
+	text-overflow: ellipsis;
 }
 
-.author {
-	opacity: 0.7;
+.fav {
+	display: grid;
+	place-items: center;
+	flex: none;
+	width: var(--control-h-sm);
+	height: var(--control-h-sm);
+	border-radius: var(--r-sm);
+	color: var(--text-3);
+}
+
+.fav:hover {
+	background: var(--fill-2);
+	color: var(--fav);
+}
+
+.fav[data-active] {
+	color: var(--fav);
+}
+
+.fav[data-kind="edit"]:hover {
+	color: var(--text-1);
+}
+
+.fav[data-kind="edit"][data-active] {
+	background: var(--fill-3);
+	color: var(--gold);
 }
 
 .badges {
 	display: flex;
 	flex-wrap: wrap;
 	align-items: center;
-	gap: 0.5rem;
-	font-size: 0.875rem;
+	gap: 6px;
 }
 
 .badgeIcon {
-	width: 1rem;
-	height: 1rem;
+	max-width: 13px;
+	max-height: 13px;
+	image-rendering: pixelated;
 }
 
-.actions {
+.body {
+	container: body / inline-size;
+	position: relative;
 	display: flex;
-	flex-wrap: wrap;
-	gap: 0.5rem;
+	flex: 1;
+	min-height: 0;
 }
 
-.description {
-	display: flex;
-	height: 100%;
-	width: 100%;
-	flex-direction: column;
-	gap: 0.5rem;
-	overflow-y: auto;
-	border-radius: var(--radius-base);
-	border: 1px solid var(--color-surface-500);
-	padding: 2rem;
-}
-
-.generatedNote {
-	font-size: 0.75rem;
-	opacity: 0.5;
+.about {
+	flex: 1;
+	min-width: 0;
+	min-height: 0;
+	overflow: auto;
+	padding: 20px 32px 24px 24px;
 }
 
 .noDescription {
-	margin: auto;
 	display: flex;
-	max-width: 28rem;
 	flex-direction: column;
 	align-items: center;
-	gap: 0.75rem;
-	padding: 3rem 0;
+	gap: 12px;
+	max-width: 28rem;
+	margin: 48px auto;
+	color: var(--text-3);
 	text-align: center;
-	opacity: 0.6;
 }
 
 .noDescriptionHint {
-	font-size: 0.875rem;
+	font-size: var(--fs-sm);
+}
+
+/* Author tools: slides out on the right. Next to the description when there
+   is room, over it in a narrow window. */
+.author {
+	display: flex;
+	flex: none;
+	flex-direction: column;
+	gap: 20px;
+	width: var(--author-w);
+	min-height: 0;
+	padding: 14px 16px 20px 20px;
+	overflow-y: auto;
+	border-left: 1px solid var(--line-2);
+	background: var(--surface-1);
+}
+
+@container body (max-width: 620px) {
+	.author {
+		position: absolute;
+		top: 0;
+		right: 0;
+		bottom: 0;
+		z-index: 5;
+		box-shadow: -16px 0 32px rgba(0, 0, 0, 0.45);
+	}
+}
+
+.authorHead {
+	display: flex;
+	align-items: center;
+	justify-content: space-between;
+	margin-bottom: -8px;
+}
+
+.close {
+	display: grid;
+	place-items: center;
+	width: 24px;
+	height: 24px;
+	border-radius: var(--r-xs);
+	color: var(--text-3);
+}
+
+.close:hover {
+	background: var(--fill-3);
+	color: var(--text-1);
+}
+
+.tagPicker {
+	display: flex;
+	flex-wrap: wrap;
+	gap: 6px;
+}
+
+.tagOption {
+	display: inline-flex;
+	align-items: center;
+	gap: 5px;
+	height: 26px;
+	padding: 0 10px;
+	border: 1px solid var(--line-2);
+	border-radius: var(--r-pill);
+	background: var(--fill-1);
+	color: var(--text-2);
+	font-size: var(--fs-sm);
+}
+
+.tagOption:hover {
+	border-color: var(--line-3);
+	color: var(--text-1);
+}
+
+.tagOption[data-on] {
+	border-color: var(--gold-line);
+	background: var(--gold-soft);
+	color: var(--gold-text);
+}
+
+.fieldLabel {
+	margin-bottom: 8px;
+	color: var(--text-3);
+	font-size: var(--fs-xs);
+}
+
+.seg {
+	display: grid;
+	grid-template-columns: 1fr 1fr;
+	gap: 2px;
+	padding: 2px;
+	border: 1px solid var(--line-2);
+	border-radius: var(--r-md);
+	background: var(--fill-1);
+}
+
+.segBtn {
+	display: flex;
+	align-items: center;
+	justify-content: center;
+	gap: 6px;
+	height: var(--control-h-sm);
+	border-radius: var(--r-sm);
+	color: var(--text-2);
+	font-size: var(--fs-sm);
+}
+
+.segBtn:hover {
+	background: var(--fill-2);
+	color: var(--text-1);
+}
+
+.segBtn[data-on="works"] {
+	background: var(--ok-soft);
+	color: var(--ok-text);
+	box-shadow: inset 0 0 0 1px var(--ok-line);
+}
+
+.segBtn[data-on="broken"] {
+	background: var(--bad-soft);
+	color: var(--bad-text);
+	box-shadow: inset 0 0 0 1px var(--bad-line);
+}
+
+.toggleRow {
+	display: flex;
+	align-items: center;
+	justify-content: space-between;
+	gap: 12px;
+	cursor: pointer;
+}
+
+.toggleLabel {
+	display: flex;
+	align-items: center;
+	gap: 8px;
+}
+
+.toggleLabel svg {
+	color: var(--text-3);
+}
+
+.editBtn kbd {
+	margin-left: auto;
 }
 
 .dialogTitle {
-	font-size: 1.25rem;
-	font-weight: bold;
+	color: var(--text-1);
+	font-family: var(--font-display);
+	font-size: var(--fs-lg);
+	font-weight: 600;
 }
 
 .descriptionEdit {
@@ -142,36 +290,44 @@
 
 .imageLabel {
 	display: block;
-	font-size: 0.875rem;
-	margin-bottom: 0.25rem;
+	margin-bottom: 6px;
+	color: var(--text-3);
+	font-size: var(--fs-xs);
 }
 
 .imageRow {
 	display: flex;
 	align-items: center;
-	gap: 0.75rem;
+	gap: 12px;
 }
 
 .imagePreview {
-	height: 4rem;
-	width: 6rem;
-	border-radius: 0.25rem;
+	width: 96px;
+	height: 64px;
+	border-radius: var(--r-sm);
 	object-fit: cover;
 }
 
 .imagePick {
-	font-size: 0.875rem;
+	color: var(--text-2);
+	font-size: var(--fs-sm);
 }
 
 .dialogFooter {
 	display: flex;
 	align-items: center;
 	justify-content: space-between;
-	gap: 0.5rem;
-	padding-top: 0.5rem;
+	gap: 8px;
+	padding-top: 6px;
 }
 
 .dialogFooterRight {
 	display: flex;
-	gap: 0.5rem;
+	gap: 8px;
+}
+
+/* Broken / Disabled sit on the title line, so the header keeps one line. */
+.flag {
+	flex: none;
+	margin-left: 6px;
 }

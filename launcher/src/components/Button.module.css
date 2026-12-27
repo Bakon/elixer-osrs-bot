@@ -1,16 +1,17 @@
 .btn {
-	border-radius: var(--radius-base);
 	display: inline-flex;
 	flex-direction: row;
 	align-items: center;
 	justify-content: center;
-	gap: 0.5rem;
+	gap: 8px;
+	border-radius: var(--r-sm);
+	font-weight: 500;
 	white-space: nowrap;
 	transition:
-		filter 150ms,
-		background-color 150ms,
-		border-color 150ms,
-		color 150ms;
+		background-color 120ms,
+		border-color 120ms,
+		color 120ms,
+		box-shadow 120ms;
 }
 
 .btn[data-justify="start"] {
@@ -22,30 +23,30 @@
 }
 
 .btn:disabled {
-	opacity: 0.5;
+	opacity: 0.45;
 	cursor: default;
 }
 
 /* sizes */
 .btn[data-size="xs"] {
-	height: 1.75rem;
-	padding: 0 0.5rem;
-	font-size: 0.75rem;
-	line-height: 1rem;
+	height: 24px;
+	padding: 0 8px;
+	font-size: var(--fs-xs);
 }
 .btn[data-size="sm"] {
-	height: 2rem;
-	padding: 0 0.75rem;
-	font-size: 0.875rem;
-	line-height: 1.25rem;
+	height: var(--control-h-sm);
+	padding: 0 10px;
+	font-size: var(--fs-sm);
 }
 .btn[data-size="md"] {
-	height: 2.25rem;
-	padding: 0 1rem;
+	height: var(--control-h);
+	padding: 0 12px;
+	font-size: var(--fs-sm);
 }
 .btn[data-size="lg"] {
-	height: 2.5rem;
-	padding: 0 1rem;
+	height: 34px;
+	padding: 0 14px;
+	font-size: var(--fs-base);
 }
 
 .btn[data-icon] {
@@ -53,61 +54,84 @@
 	padding: 0;
 }
 
+.btn svg {
+	flex: none;
+}
+
 /* filled */
 .btn[data-preset="filled"][data-color="primary"] {
-	background-color: var(--color-primary-500);
-	color: var(--color-primary-contrast-500);
+	background-color: var(--gold);
+	color: var(--gold-ink);
+	font-weight: 600;
+	box-shadow:
+		inset 0 1px 0 var(--gold-sheen),
+		0 0 0 1px var(--gold-line);
+}
+.btn[data-preset="filled"][data-color="primary"]:not(:disabled):hover {
+	background-color: var(--gold-hi);
 }
 .btn[data-preset="filled"][data-color="success"] {
-	background-color: var(--color-success-500);
-	color: var(--color-success-contrast-500);
+	background-color: var(--ok-soft);
+	color: var(--ok-text);
+	box-shadow: inset 0 0 0 1px var(--ok-line);
 }
 .btn[data-preset="filled"][data-color="warning"] {
-	background-color: var(--color-warning-500);
-	color: var(--color-warning-contrast-500);
+	background-color: var(--gold-soft);
+	color: var(--gold-text);
+	box-shadow: inset 0 0 0 1px var(--gold-line);
 }
 .btn[data-preset="filled"][data-color="error"] {
-	background-color: var(--color-error-500);
-	color: var(--color-error-contrast-500);
+	background-color: var(--bad-soft);
+	color: var(--bad-text);
+	box-shadow: inset 0 0 0 1px var(--bad-line);
 }
 .btn[data-preset="filled"][data-color="surface"] {
-	background-color: var(--color-surface-500);
-	color: var(--color-surface-contrast-500);
+	background-color: var(--fill-3);
+	color: var(--text-1);
+	box-shadow: inset 0 0 0 1px var(--line-2);
 }
-.btn[data-preset="filled"]:not(:disabled):hover {
-	filter: brightness(75%);
+.btn[data-preset="filled"]:not([data-color="primary"]):not(:disabled):hover {
+	filter: brightness(1.15);
 }
 
 /* outlined */
 .btn[data-preset="outlined"] {
-	border: 1px solid var(--color-surface-500);
+	border: 1px solid var(--line-2);
+	background-color: var(--fill-1);
+	color: var(--text-1);
+	box-shadow: inset 0 1px 0 var(--highlight);
 }
-.btn[data-preset="outlined"]:not([data-hover-border]):not(:disabled):hover {
-	background-color: var(--tonal-bg);
+.btn[data-preset="outlined"] svg {
+	color: var(--text-2);
 }
-.btn[data-preset="outlined"][data-hover-border="primary"]:not(:disabled):hover {
-	border-color: var(--color-primary-500);
+.btn[data-preset="outlined"]:not(:disabled):hover {
+	background-color: var(--fill-2);
+	border-color: var(--line-3);
 }
 .btn[data-preset="outlined"][data-hover-border="success"]:not(:disabled):hover {
-	border-color: var(--color-success-500);
+	border-color: var(--ok-line);
 }
 .btn[data-preset="outlined"][data-hover-border="warning"]:not(:disabled):hover {
-	border-color: var(--color-warning-500);
+	border-color: var(--gold-line);
 }
 .btn[data-preset="outlined"][data-hover-border="error"]:not(:disabled):hover {
-	border-color: var(--color-error-500);
+	border-color: var(--bad-line);
 }
 
 /* tonal */
 .btn[data-preset="tonal"] {
-	background-color: var(--tonal-bg);
-	color: var(--tonal-fg);
+	background-color: var(--fill-2);
+	color: var(--text-1);
 }
 .btn[data-preset="tonal"]:not(:disabled):hover {
-	filter: brightness(75%);
+	background-color: var(--fill-3);
 }
 
 /* ghost */
+.btn[data-preset="ghost"] {
+	color: var(--text-2);
+}
 .btn[data-preset="ghost"]:not(:disabled):hover {
-	background-color: var(--tonal-bg);
+	background-color: var(--fill-2);
+	color: var(--text-1);
 }

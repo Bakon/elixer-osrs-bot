@@ -1,5 +1,7 @@
 .log {
-	font-family: ui-monospace, "Cascadia Code", Consolas, monospace;
-	font-size: 0.875rem;
-	line-height: 1.25;
+	font-family: var(--font-mono);
+	font-size: var(--fs-log);
+	line-height: 1.17; /* box-drawing lines in the status tables stay connected */
+	white-space: break-spaces;
+	overflow-wrap: break-word;
 }

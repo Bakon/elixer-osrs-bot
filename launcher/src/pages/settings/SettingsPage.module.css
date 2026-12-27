@@ -1,120 +1,118 @@
-/* One scroll container for the whole settings page; the header sticks to the
-   top so a scroll (e.g. focus jump on toggling a switch) can never push it
-   out of view. */
-.page {
-	height: 100%;
-	width: 100%;
+.sections {
+	display: flex;
+	flex-direction: column;
+	gap: 2px;
+	padding-top: 2px;
+}
+
+.section {
+	height: auto;
+	padding-top: 7px;
+	padding-bottom: 7px;
+	align-items: flex-start;
+	text-align: left;
+}
+
+.section > svg {
+	flex: none;
+	margin-top: 2px;
+	color: var(--text-3);
+}
+
+.section[data-selected] > svg {
+	color: var(--gold);
+}
+
+.sectionText {
+	display: flex;
+	flex-direction: column;
+	min-width: 0;
+	font-weight: 500;
+}
+
+.sectionNote {
+	color: var(--text-3);
+	font-size: var(--fs-xs);
+	font-weight: 400;
+}
+
+/* One scroll container for the whole panel, so a focus jump (e.g. toggling a
+   switch) scrolls inside it and never moves the frame. */
+.scroll {
+	flex: 1;
+	min-height: 0;
 	overflow-y: auto;
 }
 
-.header {
-	position: sticky;
-	top: 0;
-	z-index: 20;
-	display: flex;
-	align-items: center;
-	justify-content: space-between;
-	border-bottom: 1px solid var(--color-surface-500);
-	background-color: var(--color-surface-50-950);
-	padding: 1rem;
-}
-
-.back {
-	display: flex;
-	gap: 0.5rem;
-}
-
-.back:hover {
-	color: var(--color-primary-100);
-}
-
-.headerTitle {
-	font-size: 1.25rem;
-	font-weight: bold;
-}
-
-.headerSpacer {
-	width: 4rem;
-}
-
-.body {
-	display: flex;
-	width: 100%;
-	align-items: flex-start;
-}
-
-.sections {
-	position: sticky;
-	top: 4rem;
-	display: flex;
-	width: 11rem;
-	flex-shrink: 0;
-	flex-direction: column;
-	gap: 0.25rem;
-	padding: 0.5rem;
-}
-
 .panel {
-	margin: 0 auto;
 	display: flex;
-	min-width: 0;
-	flex: 1;
-	max-width: 42rem;
 	flex-direction: column;
-	gap: 1rem;
-	padding: 1rem 2rem 4rem;
+	gap: 12px;
+	max-width: var(--measure);
+	padding: 24px 28px 48px;
 }
 
 .panelTitle {
-	font-size: 1.25rem;
-	font-weight: bold;
+	color: var(--text-1);
+	font-family: var(--font-display);
+	font-size: var(--fs-xl);
+	font-weight: 600;
+	letter-spacing: -0.015em;
 }
 
 .subTitle {
-	margin-top: 1rem;
-	font-size: 1.125rem;
-	font-weight: bold;
+	margin-top: 16px;
+	color: var(--text-1);
+	font-family: var(--font-display);
+	font-size: var(--fs-lg);
+	font-weight: 600;
 }
 
 .panelNote {
-	font-size: 0.875rem;
-	opacity: 0.6;
+	color: var(--text-3);
+	font-size: var(--fs-sm);
 }
 
 .panelBox {
 	display: flex;
 	flex-direction: column;
-	gap: 0.75rem;
-	border-radius: var(--radius-base);
-	border: 1px solid var(--color-surface-500);
-	padding: 1rem;
+	gap: 12px;
+	padding: 14px 16px;
+	border: 1px solid var(--line-1);
+	border-radius: var(--r-lg);
+	background: var(--fill-1);
 }
 
 .toggleRow {
 	display: flex;
 	align-items: center;
 	justify-content: space-between;
-	gap: 1rem;
-	border-radius: var(--radius-base);
-	border: 1px solid var(--color-surface-500);
-	padding: 1rem;
+	gap: 16px;
+	padding: 12px 16px;
+	border: 1px solid var(--line-1);
+	border-radius: var(--r-lg);
+	background: var(--fill-1);
 }
 
 .toggleText {
 	display: flex;
-	min-width: 0;
 	flex: 1;
 	flex-direction: column;
+	gap: 2px;
+	min-width: 0;
+	color: var(--text-1);
+	font-weight: 500;
 }
 
 .toggleDesc {
-	font-size: 0.875rem;
-	opacity: 0.7;
+	color: var(--text-3);
+	font-size: var(--fs-sm);
+	font-weight: 400;
 }
 
 .numRow {
 	display: flex;
-	gap: 0.75rem;
+	gap: 12px;
 }
 
 /* Equal-width fields, so "After actions" / "After minutes" line up. */
@@ -126,8 +124,8 @@
 /* Hotkey capture field + its Clear button, bottom-aligned on one row. */
 .hotkeyRow {
 	display: flex;
-	gap: 0.75rem;
 	align-items: flex-end;
+	gap: 12px;
 }
 
 .hotkeyRow > :first-child {
@@ -135,8 +133,8 @@
 	min-width: 0;
 }
 
-/* Bold heading inside a panel box (same weight as .toolName). */
 .panelHead {
+	color: var(--text-1);
 	font-weight: 600;
 }
 
@@ -147,9 +145,11 @@
 .tool {
 	display: flex;
 	flex-direction: column;
+	gap: 2px;
 }
 
 .toolName {
+	color: var(--text-1);
 	font-weight: 600;
 }
 
@@ -157,8 +157,14 @@
 	align-self: flex-start;
 }
 
+.aboutLinks {
+	display: flex;
+	gap: 4px;
+	margin-left: -7px;
+}
+
 .maintenanceRow {
 	display: flex;
 	flex-wrap: wrap;
-	gap: 0.5rem;
+	gap: 8px;
 }

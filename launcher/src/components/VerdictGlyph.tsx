@@ -1,0 +1,51 @@
+import type { ScriptVerdict } from "../lib/library"
+
+const COLORS = { works: "var(--ok)", broken: "var(--bad)", untested: "var(--text-4)" }
+export const VERDICT_LABELS = { works: "Works", broken: "Broken", untested: "Not tested" }
+
+// Tick in a ring = works, cross = broken, dashed ring = not tested yet.
+export function VerdictGlyph({ verdict, size = 12 }: { verdict?: ScriptVerdict; size?: number }) {
+	const kind = verdict ?? "untested"
+	return (
+		<svg
+			width={size}
+			height={size}
+			viewBox="0 0 12 12"
+			style={{ color: COLORS[kind], flex: "none" }}
+			aria-label={VERDICT_LABELS[kind]}
+		>
+			<title>{VERDICT_LABELS[kind]}</title>
+			{kind === "untested" ? (
+				<circle
+					cx="6"
+					cy="6"
+					r="4.9"
+					fill="none"
+					stroke="currentColor"
+					strokeWidth="1.2"
+					strokeDasharray="2.05 1.8"
+				/>
+			) : (
+				<>
+					<circle
+						cx="6"
+						cy="6"
+						r="5.2"
+						fill="currentColor"
+						fillOpacity="0.16"
+						stroke="currentColor"
+						strokeWidth="1.1"
+					/>
+					<path
+						d={kind === "works" ? "M3.7 6.1 5.3 7.7 8.4 4.5" : "M4.3 4.3 7.7 7.7M7.7 4.3 4.3 7.7"}
+						fill="none"
+						stroke="currentColor"
+						strokeWidth="1.35"
+						strokeLinecap="round"
+						strokeLinejoin="round"
+					/>
+				</>
+			)}
+		</svg>
+	)
+}

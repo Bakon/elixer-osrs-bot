@@ -1,37 +1,52 @@
 .group {
-	display: grid;
-	grid-template-columns: auto 1fr;
-	align-items: stretch;
-	height: 2.25rem;
-	flex-shrink: 0;
-	border-radius: var(--radius-base);
-	overflow: hidden;
-	box-shadow: inset 0 0 0 1px var(--color-surface-200-800);
+	display: flex;
+	flex: none;
+	align-items: center;
+	gap: 8px;
+	height: var(--field-h);
+	padding: 0 6px 0 10px;
+	border: 1px solid var(--line-2);
+	border-radius: var(--r-md);
+	background: var(--fill-1);
+	box-shadow: inset 0 1px 0 var(--highlight);
+	color: var(--text-3);
+	cursor: text;
+}
+
+.group:focus-within {
+	border-color: var(--gold-line);
 }
 
 .icon {
-	display: flex;
-	align-items: center;
-	justify-content: center;
-	padding: 0 0.5rem;
-	background-color: var(--tonal-bg);
-	color: var(--tonal-fg);
-	border-right: 1px solid var(--color-surface-200-800);
+	flex: none;
 }
 
 .input {
+	flex: 1;
+	min-width: 0;
+	height: 100%;
 	border: 0;
 	outline: none;
 	background: transparent;
-	width: 100%;
-	padding: 0 0.75rem;
-	font-size: inherit;
+	color: var(--text-1);
+	font-size: var(--fs-base);
 }
 
 .input::placeholder {
-	color: var(--color-surface-600-400);
+	color: var(--text-3);
 }
 
-.input:focus {
-	box-shadow: inset 0 0 0 1px var(--color-primary-500);
+.clear {
+	display: grid;
+	place-items: center;
+	flex: none;
+	width: 20px;
+	height: 20px;
+	border-radius: var(--r-xs);
+	color: var(--text-3);
+}
+
+.clear:hover {
+	background: var(--fill-2);
+	color: var(--text-1);
 }

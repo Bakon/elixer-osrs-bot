@@ -53,7 +53,7 @@
 			"title": "Magic (Enchanting)"
 		},
 		"274917ae-5643-4353-8f97-7fd0ac186f32": {
-			"title": "Fletching"
+			"title": "Fletching (AIO)"
 		},
 		"36c99610-4e32-4606-b4f9-c85d9d37f65a": {
 			"title": "Crafting (Tanning)"
@@ -157,7 +157,7 @@
 			"title": "Farming (Solo Farm & Birdhouse)"
 		},
 		"b97a7bdf-4d8b-4cfb-ae20-736a5f238c1e": {
-			"title": "Slayer (Nightmare Zone)"
+			"title": "Combat (Nightmare Zone)"
 		},
 		"chompy": {
 			"category": "minigame",
@@ -165,13 +165,13 @@
 		},
 		"cooking": {
 			"category": "cooking",
-			"title": "Cooking"
+			"title": "Cooking (AIO)"
 		},
 		"e8df872a-afaf-44b8-9fc5-eef079ada50b": {
 			"title": "Smithing (Smelting)"
 		},
 		"ef1b8afb-8a53-4825-8b89-90a7cbe968bb": {
-			"title": "Herblore"
+			"title": "Herblore (AIO)"
 		},
 		"f2a05a97-631a-4283-81c0-690b828402ca": {
 			"title": "Agility (Rooftops)"
@@ -184,14 +184,14 @@
 			"title": "Magic (Alching)"
 		},
 		"f8daec32-1d6f-4465-9634-ff12604b60ad": {
-			"title": "Slayer (Gemstone Crabs)"
+			"title": "Combat (Gemstone Crabs)"
 		},
 		"f8fb25da-bb0e-4ab2-9e0a-0fe5f2565428": {
 			"title": "Fletching (Darts & Bolts)"
 		},
 		"fishing": {
 			"category": "fishing",
-			"title": "Fishing"
+			"title": "Fishing (AIO)"
 		},
 		"hcim-helper-v2": {
 			"category": "misc",
@@ -199,7 +199,7 @@
 		},
 		"mining": {
 			"category": "mining",
-			"title": "Mining"
+			"title": "Mining (AIO)"
 		},
 		"run-manager": {
 			"category": "farming",
@@ -215,7 +215,7 @@
 		},
 		"woodcutter": {
 			"category": "woodcutting",
-			"title": "Woodcutting"
+			"title": "Woodcutting (AIO)"
 		}
 	}
 }

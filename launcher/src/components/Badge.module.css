@@ -1,37 +1,44 @@
 .badge {
-	border-radius: var(--radius-base);
 	display: inline-flex;
 	align-items: center;
 	justify-content: center;
-	gap: 0.5rem;
+	gap: 5px;
+	height: 20px;
+	padding: 0 8px;
+	border: 1px solid var(--line-1);
+	border-radius: var(--r-tile);
+	font-size: var(--fs-xs);
+	font-weight: 500;
+	line-height: 1;
 	white-space: nowrap;
-	font-size: 0.75rem;
-	line-height: 1rem;
-	padding: 0.25rem 0.75rem;
 }
 
 .badge[data-round] {
-	border-radius: 9999px;
-	padding: 0.25rem 0.5rem;
+	height: 16px;
+	padding: 0 6px;
+	border-radius: var(--r-pill);
+	font-size: var(--fs-micro);
+	font-weight: 600;
+	font-variant-numeric: tabular-nums;
 }
 
-.badge[data-color="tonal"] {
-	background-color: var(--tonal-bg);
-	color: var(--tonal-fg);
+.badge[data-color="tonal"],
+.badge[data-color="surface"] {
+	background-color: var(--fill-2);
+	color: var(--text-2);
 }
 .badge[data-color="primary"] {
-	background-color: var(--color-primary-500);
-	color: var(--color-primary-contrast-500);
+	border-color: var(--gold-line);
+	background-color: var(--gold-soft);
+	color: var(--gold-text);
 }
 .badge[data-color="success"] {
-	background-color: var(--color-success-500);
-	color: var(--color-success-contrast-500);
+	border-color: var(--ok-line);
+	background-color: var(--ok-soft);
+	color: var(--ok-text);
 }
 .badge[data-color="error"] {
-	background-color: var(--color-error-500);
-	color: var(--color-error-contrast-500);
-}
-.badge[data-color="surface"] {
-	background-color: var(--color-surface-500);
-	color: var(--color-surface-contrast-500);
+	border-color: var(--bad-line);
+	background-color: var(--bad-soft);
+	color: var(--bad-text);
 }

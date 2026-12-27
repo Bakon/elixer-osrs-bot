@@ -1,26 +1,26 @@
 .dialog {
-	width: 42rem;
+	width: 560px;
 	max-width: 90vw;
-	border-radius: var(--radius-container);
-	background-color: var(--color-surface-100-900);
+	border: 1px solid var(--line-2);
+	border-radius: var(--r-xl);
+	background-color: var(--surface-2);
+	box-shadow: var(--shadow-pop);
 	color: inherit;
-	padding: 1.5rem;
-	border: 0;
+	padding: 22px 24px;
 }
 
 .dialog > * + * {
-	margin-top: 1rem;
+	margin-top: 14px;
 }
 
 .dialog::backdrop {
-	background-color: color-mix(in oklab, var(--color-surface-950) 80%, transparent);
-	backdrop-filter: blur(16px);
+	background-color: var(--scrim);
+	backdrop-filter: blur(6px);
 }
 
-/* fade in/out (same behaviour the old app.css had) */
 .dialog,
 .dialog::backdrop {
-	--anim-duration: 250ms;
+	--anim-duration: 200ms;
 	transition:
 		display var(--anim-duration) allow-discrete,
 		overlay var(--anim-duration) allow-discrete,

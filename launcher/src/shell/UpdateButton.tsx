@@ -100,11 +100,7 @@ export function UpdateButton() {
 					if (report.busy || !report.checked) return
 					if (report.updated + report.removed > 0) {
 						await reload()
-						toasts.info(
-							"Scripts updated",
-							noteLines(found.notes, TOAST_NOTES).join("\n"),
-							20_000
-						)
+						toasts.info("Scripts updated", noteLines(found.notes, TOAST_NOTES).join("\n"), 20_000)
 					}
 					if (!report.error) setInfo({ ...found, scripts: 0, notes: [] })
 				} catch (e) {
@@ -157,17 +153,16 @@ export function UpdateButton() {
 		<button
 			onClick={update}
 			disabled={busy}
-			className={styles.social}
+			className={styles.update}
+			data-available={marked ? "" : undefined}
 			aria-label={available ? "Update available" : "Update"}
 			title={tooltip(info)}
 		>
 			<span className={styles.icon}>
-				{busy ? <RefreshCw size={18} className={styles.spin} /> : <Download size={18} />}
+				{busy ? <RefreshCw size={14} className={styles.spin} /> : <Download size={14} />}
 				{marked && <span className={styles.dot} />}
 			</span>
-			<span className={`${styles.note} ${marked ? styles.available : ""}`}>
-				{busy ? "Updating…" : note || (available ? "Update available" : "Update")}
-			</span>
+			{busy ? "Updating…" : note || (available ? "Update available" : "Update")}
 		</button>
 	)
 }

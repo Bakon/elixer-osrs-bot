@@ -1,15 +1,14 @@
-/* bottom right, above the footer (which holds the client picker and Run) */
 .stack {
 	position: fixed;
-	right: 1rem;
-	bottom: 5rem;
+	right: 16px;
+	bottom: 16px;
 	z-index: 1000;
 	display: flex;
 	flex-direction: column;
 	align-items: flex-end;
-	gap: 0.5rem;
-	width: 24rem;
-	max-width: calc(100vw - 2rem);
+	gap: 8px;
+	width: 360px;
+	max-width: calc(100vw - 32px);
 	pointer-events: none;
 }
 
@@ -17,19 +16,20 @@
 	pointer-events: auto;
 	display: flex;
 	align-items: flex-start;
-	gap: 0.75rem;
+	gap: 12px;
 	width: 100%;
-	padding: 0.75rem 0.75rem 0.75rem 1rem;
-	border-radius: var(--radius-container);
-	border-left: 3px solid var(--color-primary-500);
-	background-color: var(--color-surface-100-900);
-	box-shadow: 0 0.5rem 1.5rem color-mix(in oklab, black 45%, transparent);
-	font-size: 0.875rem;
+	padding: 12px 10px 12px 14px;
+	border: 1px solid var(--line-2);
+	border-left: 2px solid var(--gold);
+	border-radius: var(--r-lg);
+	background-color: var(--surface-2);
+	box-shadow: var(--shadow-pop);
+	font-size: var(--fs-sm);
 	animation: enter 150ms ease-out;
 }
 
 .toast[data-kind="error"] {
-	border-left-color: var(--color-error-500);
+	border-left-color: var(--bad);
 }
 
 .body {
@@ -38,11 +38,12 @@
 }
 
 .title {
+	color: var(--text-1);
 	font-weight: 600;
 }
 
 .text {
-	color: var(--color-surface-200);
+	color: var(--text-2);
 	white-space: pre-line;
 	overflow-wrap: anywhere;
 	max-height: 12rem;
@@ -52,19 +53,19 @@
 .close {
 	flex: none;
 	display: inline-flex;
-	padding: 0.125rem;
-	border-radius: var(--radius-base);
-	color: var(--color-surface-300);
+	padding: 3px;
+	border-radius: var(--r-xs);
+	color: var(--text-3);
 }
 
 .close:hover {
-	background-color: var(--tonal-bg);
-	color: var(--color-surface-50);
+	background-color: var(--fill-2);
+	color: var(--text-1);
 }
 
 @keyframes enter {
 	from {
 		opacity: 0;
-		transform: translateY(0.5rem);
+		transform: translateY(8px);
 	}
 }

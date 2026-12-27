@@ -1,6 +1,6 @@
 import { useEffect, useState, type ChangeEvent } from "react"
 import { Navigate, useParams } from "react-router-dom"
-import { Ban, EyeOff, Pencil, Star, ThumbsDown, ThumbsUp } from "lucide-react"
+import { Ban, Check, EyeOff, Pencil, Star, X } from "lucide-react"
 import { categorize, CATEGORIES } from "../../lib/categories"
 import { defaultTitle } from "./display"
 import { library } from "../../lib/library"
@@ -13,6 +13,10 @@ import { Badge } from "../../components/Badge"
 import { Dialog } from "../../components/Dialog"
 import { Input, Label, Select, Textarea } from "../../components/Field"
 import { Markdown } from "../../components/Markdown"
+import { Switch } from "../../components/Switch"
+import { VerdictGlyph } from "../../components/VerdictGlyph"
+import { RunBar } from "./RunBar"
+import frame from "../../shell/Frame.module.css"
 import styles from "./ScriptDetail.module.css"
 
 export function ScriptDetail() {
@@ -26,6 +30,7 @@ export function ScriptDetail() {
 	const [editCategory, setEditCategory] = useState("")
 	const [editDescription, setEditDescription] = useState("")
 	const [editImage, setEditImage] = useState("")
+	const [authorOpen, setAuthorOpen] = useState(false)
 
 	// Remember the open script so the app reopens on it next time.
 	useEffect(() => {
@@ -33,6 +38,23 @@ export function ScriptDetail() {
 	}, [slug, scripts])
 
 	const script = scripts.find((s) => s.id === slug)
+	const author = library.author
+
+	// E opens Edit details (author only).
+	useEffect(() => {
+		if (!author || !script) return
+		function onKey(e: KeyboardEvent) {
+			if (e.key !== "e" || e.ctrlKey || e.altKey || e.metaKey) return
+			const t = e.target as HTMLElement | null
+			if (t && (t.isContentEditable || /^(INPUT|TEXTAREA|SELECT)$/.test(t.tagName))) return
+			if (document.querySelector("dialog[open]")) return
+			e.preventDefault()
+			openEdit()
+		}
+		window.addEventListener("keydown", onKey)
+		return () => window.removeEventListener("keydown", onKey)
+	})
+
 	if (!script || !library.isAvailable(script.id)) return <Navigate to="/scripts" replace />
 
 	const override = library.override(script.id)
@@ -42,12 +64,10 @@ export function ScriptDetail() {
 	// Description precedence: user's own edit > generated-from-code default.
 	const generated = (descriptions as Record<string, string>)[stemOf(script)] ?? ""
 	const description = override.description ?? generated
-	const isCustom = override.description != null
 	const image = override.image ?? ""
 	const verdict = library.verdicts[script.id]
 	const favorite = library.isFavorite(script.id)
 	const disabled = library.isDisabled(script.id)
-	const author = library.author
 
 	function openEdit() {
 		setEditTitle(override.title ?? defaultTitle(script!))
@@ -79,113 +99,133 @@ export function ScriptDetail() {
 	}
 
 	return (
-		<>
-			<div className={styles.header}>
-				<div className={styles.imageBox}>
+		<main className={frame.panel}>
+			<header className={styles.head}>
+				<div className={styles.tile} data-image={image ? "" : undefined}>
 					{image ? (
 						<img src={image} alt={title} className={styles.image} />
 					) : (
-						<div className={styles.imageFallback}>
-							<img src={category.icon} alt={category.name} className={styles.fallbackIcon} />
-							<span className={styles.fallbackName}>{category.name}</span>
-						</div>
+						<img src={category.icon} alt={category.name} className={styles.skillIcon} />
 					)}
 				</div>
 
-				<div className={styles.meta}>
+				<div className={styles.titleBlock}>
 					<div className={styles.titleRow}>
-						<h1 className={styles.title}>{title}</h1>
-						{author && (
-							<Button hoverBorder="primary" onClick={openEdit}>
-								<Pencil size={16} /> Edit
-							</Button>
+						<h1 className={styles.title} title={title}>
+							{title}
+						</h1>
+						{verdict === "broken" && (
+							<Badge color="error" className={styles.flag} title="This script is known to be broken right now">
+								<VerdictGlyph verdict="broken" size={11} />
+								Broken
+							</Badge>
 						)}
-					</div>
-
-					<div className={styles.badges}>
-						<Badge>
-							<img src={category.icon} alt="" className={styles.badgeIcon} />
-							{category.name}
-						</Badge>
-						<Badge>Revision {script.protected.revision}</Badge>
-						<Badge color={verdict === "works" ? "success" : verdict === "broken" ? "error" : "surface"}>
-							{verdict === "works" ? "Works" : verdict === "broken" ? "Broken" : "Not tested"}
-						</Badge>
-						{disabled && <Badge color="error">Disabled for others</Badge>}
-					</div>
-
-					<div className={styles.actions}>
-						<Button
-							preset={favorite ? "filled" : "outlined"}
-							color="warning"
-							hoverBorder={favorite ? undefined : "warning"}
+						{disabled && (
+							<Badge color="error" className={styles.flag} title="Disabled for other users">
+								<EyeOff size={11} />
+								Disabled
+							</Badge>
+						)}
+						<button
+							className={styles.fav}
+							data-active={favorite ? "" : undefined}
+							title={favorite ? "Remove from favorites" : "Add to favorites"}
 							onClick={async () => await library.toggleFavorite(script.id)}
 						>
 							<Star size={16} fill={favorite ? "currentColor" : "none"} />
-							{favorite ? "Favorited" : "Favorite"}
-						</Button>
+						</button>
 						{author && (
-							<>
-								<Button
-									preset={verdict === "works" ? "filled" : "outlined"}
-									color="success"
-									hoverBorder={verdict === "works" ? undefined : "success"}
-									onClick={async () => await library.setVerdict(script.id, "works")}
-								>
-									<ThumbsUp size={16} /> Works
-								</Button>
-								<Button
-									preset={verdict === "broken" ? "filled" : "outlined"}
-									color="error"
-									hoverBorder={verdict === "broken" ? undefined : "error"}
-									onClick={async () => await library.setVerdict(script.id, "broken")}
-								>
-									<ThumbsDown size={16} /> Broken
-								</Button>
-								<Button
-									preset={disabled ? "filled" : "outlined"}
-									color="surface"
-									title="Hide this script from everyone else's launcher"
-									onClick={async () => await library.toggleDisabled(script.id)}
-								>
-									<Ban size={16} /> {disabled ? "Disabled for others" : "Disable for others"}
-								</Button>
-							</>
+							<button
+								className={styles.fav}
+								data-active={authorOpen ? "" : undefined}
+								data-kind="edit"
+								title={authorOpen ? "Close author tools" : "Author tools: verdict, disable, edit"}
+								onClick={() => setAuthorOpen(!authorOpen)}
+							>
+								<Pencil size={15} />
+							</button>
 						)}
 					</div>
 				</div>
-			</div>
 
-			<div className={styles.description}>
-				{description ? (
-					<>
-						{!isCustom && (
-							<p className={styles.generatedNote}>
-								Auto-generated from the script's code — edit to refine or correct it.
-							</p>
-						)}
+				{script.access && <RunBar script={script} />}
+			</header>
+
+			<div className={styles.body}>
+				<article className={styles.about}>
+					{description ? (
 						<Markdown source={description} />
-					</>
-				) : (
-					<div className={styles.noDescription}>
-						<p>No description yet.</p>
-						{author && (
-							<>
-								<p className={styles.noDescriptionHint}>
-									Add your own notes — what it does, setup, requirements — with the <b>Edit</b>{" "}
-									button. Markdown works.
-								</p>
-								<Button preset="filled" onClick={openEdit}>
-									Add a description
-								</Button>
-							</>
-						)}
-					</div>
+					) : (
+						<div className={styles.noDescription}>
+							<p>No description yet.</p>
+							{author && (
+								<>
+									<p className={styles.noDescriptionHint}>
+										Add your own notes (what it does, setup, requirements) with Edit details.
+										Markdown works.
+									</p>
+									<Button preset="outlined" onClick={openEdit}>
+										<Pencil size={14} /> Add a description
+									</Button>
+								</>
+							)}
+						</div>
+					)}
+				</article>
+
+				{author && authorOpen && (
+					<aside className={styles.author} aria-label="Author tools">
+						<div className={styles.authorHead}>
+							<p className={frame.eyebrow}>Author</p>
+							<button className={styles.close} title="Close" onClick={() => setAuthorOpen(false)}>
+								<X size={14} />
+							</button>
+						</div>
+						<div>
+							<p className={styles.fieldLabel}>Verdict</p>
+							<div className={styles.seg}>
+								<button
+									className={styles.segBtn}
+									data-on={verdict === "works" ? "works" : undefined}
+									title={verdict === "works" ? "Works (click again to clear)" : "Mark as working"}
+									onClick={async () => await library.setVerdict(script.id, "works")}
+								>
+									<Check size={13} /> Works
+								</button>
+								<button
+									className={styles.segBtn}
+									data-on={verdict === "broken" ? "broken" : undefined}
+									title={verdict === "broken" ? "Broken (click again to clear)" : "Mark as broken"}
+									onClick={async () => await library.setVerdict(script.id, "broken")}
+								>
+									<X size={13} /> Broken
+								</button>
+							</div>
+						</div>
+						<label
+							className={styles.toggleRow}
+							title="Hide this script from everyone else's launcher"
+						>
+							<span className={styles.toggleLabel}>
+								<Ban size={14} />
+								Disable for others
+							</span>
+							<Switch
+								checked={disabled}
+								onChange={async () => await library.toggleDisabled(script.id)}
+								aria-label="Disable for others"
+							/>
+						</label>
+						<Button preset="outlined" justify="start" className={styles.editBtn} onClick={openEdit}>
+							<Pencil size={14} />
+							Edit details
+						</Button>
+					</aside>
 				)}
 			</div>
 
 			<Dialog open={editOpen} onClose={() => setEditOpen(false)}>
-				<h2 className={styles.dialogTitle}>Edit script</h2>
+				<h2 className={styles.dialogTitle}>Edit details</h2>
 
 				<Label text="Name">
 					<Input
@@ -205,7 +245,7 @@ export function ScriptDetail() {
 					</Select>
 				</Label>
 
-				<Label text="Description (markdown — add setup, requirements, notes)">
+				<Label text="Description (markdown: setup, requirements, notes)">
 					<Textarea
 						className={styles.descriptionEdit}
 						value={editDescription}
@@ -219,7 +259,7 @@ export function ScriptDetail() {
 						{editImage && <img src={editImage} alt="" className={styles.imagePreview} />}
 						<input type="file" accept="image/*" onChange={pickImage} className={styles.imagePick} />
 						{editImage && (
-							<Button preset="tonal" onClick={() => setEditImage("")}>
+							<Button preset="tonal" size="sm" onClick={() => setEditImage("")}>
 								Remove
 							</Button>
 						)}
@@ -236,7 +276,7 @@ export function ScriptDetail() {
 							setEditOpen(false)
 						}}
 					>
-						<EyeOff size={16} />
+						<EyeOff size={14} />
 						{library.isHidden(script.id) ? "Unhide" : "Hide"}
 					</Button>
 					<div className={styles.dialogFooterRight}>
@@ -249,6 +289,6 @@ export function ScriptDetail() {
 					</div>
 				</footer>
 			</Dialog>
-		</>
+		</main>
 	)
 }

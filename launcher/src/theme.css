@@ -1,92 +1,129 @@
-/* The Elixer theme, dark mode only, as plain CSS variables. The color values
-   are copied from the palette the old Skeleton-based UI used (its internal
-   name was "cerberus"), so the app looks identical without Tailwind/Skeleton.
-   Pair tokens like surface-100-900 are the dark-mode half of the old
-   light/dark pairs. */
+/* The Elixer theme, dark only: warm graphite surfaces with one gold accent. */
 
 :root {
 	color-scheme: dark;
 
-	--radius-base: 0.25rem;
-	--radius-container: 0.25rem;
+	/* surfaces */
+	--bg: #0b0b0d;
+	--panel: #0f0f12;
+	--surface-1: #111114;
+	--surface-2: #16161a;
+	--surface-3: #1d1d22;
+	--surface-4: #26262c;
+	--log-bg: #09090b;
+	--scrim: rgba(0, 0, 0, 0.6);
 
-	--color-primary-50: oklch(0.92 0.04 257.51);
-	--color-primary-100: oklch(0.84 0.08 254.62);
-	--color-primary-200: oklch(0.77 0.11 254.28);
-	--color-primary-300: oklch(0.7 0.15 254.36);
-	--color-primary-400: oklch(0.63 0.19 255.71);
-	--color-primary-500: oklch(0.57 0.21 258.29);
-	--color-primary-600: oklch(0.52 0.19 258.15);
-	--color-primary-700: oklch(0.46 0.17 257.78);
-	--color-primary-800: oklch(0.4 0.14 257.62);
-	--color-primary-900: oklch(0.34 0.11 257.14);
-	--color-primary-950: oklch(0.28 0.08 257.49);
-	--color-primary-contrast-500: var(--color-primary-50);
+	/* alpha fills that stack on any surface */
+	--fill-0: rgba(255, 255, 255, 0.015);
+	--fill-1: rgba(255, 255, 255, 0.025);
+	--fill-2: rgba(255, 255, 255, 0.045);
+	--fill-3: rgba(255, 255, 255, 0.07);
+	--fill-4: rgba(255, 255, 255, 0.11);
 
-	--color-success-50: oklch(0.94 0.09 178.68);
-	--color-success-100: oklch(0.92 0.1 178.62);
-	--color-success-200: oklch(0.89 0.11 177.17);
-	--color-success-300: oklch(0.87 0.12 176.91);
-	--color-success-400: oklch(0.85 0.13 175.46);
-	--color-success-500: oklch(0.83 0.13 174.96);
-	--color-success-600: oklch(0.73 0.12 175.71);
-	--color-success-700: oklch(0.62 0.1 176);
-	--color-success-800: oklch(0.51 0.08 178.29);
-	--color-success-900: oklch(0.4 0.06 179.75);
-	--color-success-950: oklch(0.27 0.04 185.3);
-	--color-success-contrast-500: var(--color-success-950);
+	/* hairlines */
+	--line-1: rgba(255, 255, 255, 0.05);
+	--line-2: rgba(255, 255, 255, 0.08);
+	--line-3: rgba(255, 255, 255, 0.13);
+	--highlight: rgba(255, 255, 255, 0.04);
 
-	--color-warning-50: oklch(0.96 0.05 84.57);
-	--color-warning-100: oklch(0.93 0.06 82.17);
-	--color-warning-200: oklch(0.9 0.08 80.34);
-	--color-warning-300: oklch(0.88 0.1 80.02);
-	--color-warning-400: oklch(0.85 0.12 78.36);
-	--color-warning-500: oklch(0.82 0.14 76.72);
-	--color-warning-600: oklch(0.76 0.13 72.26);
-	--color-warning-700: oklch(0.7 0.13 68.1);
-	--color-warning-800: oklch(0.64 0.13 63.18);
-	--color-warning-900: oklch(0.58 0.13 57.97);
-	--color-warning-950: oklch(0.52 0.13 51.44);
-	--color-warning-contrast-500: var(--color-warning-950);
+	/* text */
+	--text-1: #f2f2f4;
+	--text-2: #c3c3ca;
+	--text-3: #8a8a94;
+	--text-4: #5a5a64;
 
-	--color-error-50: oklch(0.9 0.04 14);
-	--color-error-100: oklch(0.83 0.07 19.8);
-	--color-error-200: oklch(0.77 0.11 21.97);
-	--color-error-300: oklch(0.72 0.15 24.89);
-	--color-error-400: oklch(0.67 0.19 26.71);
-	--color-error-500: oklch(0.64 0.22 28.71);
-	--color-error-600: oklch(0.59 0.21 28.53);
-	--color-error-700: oklch(0.55 0.2 28.58);
-	--color-error-800: oklch(0.51 0.19 28.72);
-	--color-error-900: oklch(0.46 0.18 28.88);
-	--color-error-950: oklch(0.42 0.17 29.23);
-	--color-error-contrast-500: var(--color-error-50);
+	/* accent */
+	--gold: #e0b05a;
+	--gold-hi: #ecc77e;
+	--gold-text: #efc77b;
+	--gold-ink: #1c1408;
+	--gold-ink-soft: rgba(28, 20, 8, 0.6);
+	--gold-ink-fill: rgba(28, 20, 8, 0.14);
+	--gold-soft: rgba(224, 176, 90, 0.11);
+	--gold-line: rgba(224, 176, 90, 0.36);
+	--gold-glow: rgba(224, 176, 90, 0.22);
+	--gold-sheen: rgba(255, 255, 255, 0.35);
 
-	--color-surface-50: oklch(0.99 0 0);
-	--color-surface-100: oklch(0.91 0 0);
-	--color-surface-200: oklch(0.81 0 0);
-	--color-surface-300: oklch(0.72 0 0);
-	--color-surface-400: oklch(0.62 0 0);
-	--color-surface-500: oklch(0.51 0 0);
-	--color-surface-600: oklch(0.45 0 0);
-	--color-surface-700: oklch(0.39 0 0);
-	--color-surface-800: oklch(0.32 0 0);
-	--color-surface-900: oklch(0.25 0 0);
-	--color-surface-950: oklch(0.18 0 0);
-	--color-surface-contrast-500: var(--color-surface-50);
+	/* status */
+	--ok: #4fc48c;
+	--ok-text: #8fdcb5;
+	--ok-soft: rgba(79, 196, 140, 0.11);
+	--ok-line: rgba(79, 196, 140, 0.34);
+	--bad: #ec6a6a;
+	--bad-text: #f19a9a;
+	--bad-soft: rgba(236, 106, 106, 0.09);
+	--bad-line: rgba(236, 106, 106, 0.34);
+	--idle: #60606a;
+	--fav: var(--gold);
 
-	/* dark-resolved Skeleton pair tokens */
-	--color-surface-50-950: var(--color-surface-950);
-	--color-surface-100-900: var(--color-surface-900);
-	--color-surface-200-800: var(--color-surface-800);
-	--color-surface-300-700: var(--color-surface-700);
-	--color-surface-600-400: var(--color-surface-400);
-	--color-surface-700-300: var(--color-surface-300);
-	--color-primary-300-700: var(--color-primary-700);
-	--color-primary-950-50: var(--color-primary-50);
+	/* log */
+	--log-text: #d6d6dc;
+	--log-yellow: #ecd04f;
 
-	--tonal-bg: color-mix(in oklab, var(--color-surface-50) 5%, transparent);
-	--tonal-fg: var(--color-primary-50);
+	--shadow-pop: 0 18px 48px rgba(0, 0, 0, 0.55), 0 0 0 1px rgba(255, 255, 255, 0.06);
+
+	/* radii */
+	--r-xs: 4px;
+	--r-tile: 5px;
+	--r-sm: 6px;
+	--r-md: 8px;
+	--r-lg: 10px;
+	--r-xl: 12px;
+	--r-pill: 999px;
+
+	/* sizes */
+	--topbar-h: 44px;
+	--nav-w: clamp(236px, 26vw, 312px);
+	--author-w: 256px;
+	--measure: 680px;
+	--row-h: 28px;
+	--field-h: 32px;
+	--tab-h: 28px;
+	--control-h: 30px;
+	--control-h-sm: 26px;
+
+	/* type */
+	--font-ui: "Segoe UI Variable Text", "Segoe UI", system-ui, sans-serif;
+	--font-display: "Segoe UI Variable Display", "Segoe UI Variable Text", "Segoe UI", system-ui, sans-serif;
+	--font-mono: "Cascadia Mono", "Cascadia Code", Consolas, monospace;
+	--fs-micro: 10.5px;
+	--fs-xs: 11.5px;
+	--fs-sm: 12.5px;
+	--fs-base: 13px;
+	--fs-body: 13.5px;
+	--fs-lg: 15px;
+	--fs-xl: 21px;
+	--fs-log: 12.5px;
+
+	/* Older names, still used by the shared components. */
+	--radius-base: var(--r-sm);
+	--radius-container: var(--r-md);
+	--color-primary-50: var(--gold-ink);
+	--color-primary-100: var(--gold-hi);
+	--color-primary-300-700: var(--gold-line);
+	--color-primary-400: var(--gold-hi);
+	--color-primary-500: var(--gold);
+	--color-primary-950: var(--gold-soft);
+	--color-primary-contrast-500: var(--gold-ink);
+	--color-success-500: var(--ok);
+	--color-success-800: var(--ok-line);
+	--color-success-contrast-500: #06140d;
+	--color-warning-500: var(--gold);
+	--color-warning-contrast-500: var(--gold-ink);
+	--color-error-500: var(--bad);
+	--color-error-contrast-500: #1a0707;
+	--color-surface-50: var(--text-1);
+	--color-surface-500: var(--line-3);
+	--color-surface-900: var(--surface-2);
+	--color-surface-950: var(--bg);
+	--color-surface-contrast-500: var(--text-1);
+	--color-surface-50-950: var(--bg);
+	--color-surface-200-800: var(--line-2);
+	--color-surface-300-700: var(--fill-3);
+	--color-surface-600-400: var(--text-3);
+	--color-surface-700-300: var(--text-3);
+	--tonal-bg: var(--fill-2);
+	--tonal-fg: var(--text-1);
 }
 
 *,
@@ -95,7 +132,7 @@
 	box-sizing: border-box;
 	border-width: 0;
 	border-style: solid;
-	border-color: var(--color-surface-500);
+	border-color: var(--line-2);
 }
 
 /* Never let the root element scroll. A control's focus can trigger
@@ -112,11 +149,12 @@ body {
 	height: 100vh;
 	max-height: 100vh;
 	overflow: clip;
-	background-color: var(--color-surface-950);
-	color: var(--color-surface-50);
-	font-family: system-ui, -apple-system, "Segoe UI", sans-serif;
-	font-size: 1rem;
-	line-height: 1.5;
+	background-color: var(--bg);
+	color: var(--text-1);
+	font-family: var(--font-ui);
+	font-size: var(--fs-base);
+	line-height: 1.4;
+	-webkit-font-smoothing: antialiased;
 }
 
 #root {
@@ -168,6 +206,54 @@ button:not(:disabled) {
 	cursor: pointer;
 }
 
+::selection {
+	background: var(--gold-soft);
+	color: var(--text-1);
+}
+
+::-webkit-scrollbar {
+	width: 10px;
+	height: 10px;
+}
+::-webkit-scrollbar-track {
+	background: transparent;
+}
+::-webkit-scrollbar-thumb {
+	border: 3px solid transparent;
+	border-radius: var(--r-pill);
+	background: var(--fill-3);
+	background-clip: padding-box;
+}
+::-webkit-scrollbar-thumb:hover {
+	background: var(--fill-4);
+	background-clip: padding-box;
+}
+::-webkit-scrollbar-corner {
+	background: transparent;
+}
+
+:focus-visible {
+	outline: 1.5px solid var(--gold-line);
+	outline-offset: 1px;
+}
+
+kbd {
+	display: inline-grid;
+	place-items: center;
+	flex: none;
+	min-width: 18px;
+	height: 18px;
+	padding: 0 4px;
+	border: 1px solid var(--line-2);
+	border-radius: var(--r-xs);
+	background: var(--fill-2);
+	color: var(--text-3);
+	font-family: var(--font-ui);
+	font-size: var(--fs-micro);
+	font-weight: 600;
+	line-height: 1;
+}
+
 /* Shiki code blocks (markdown descriptions) — always the dark variant */
 .shiki,
 .shiki span {
@@ -178,27 +264,36 @@ button:not(:disabled) {
 	text-decoration: var(--shiki-dark-text-decoration) !important;
 }
 
-/* Rendered-markdown typography (replaces @tailwindcss/typography .prose) */
+/* Rendered-markdown typography */
 .prose {
-	max-width: none;
-	line-height: 1.7;
+	max-width: var(--measure);
+	color: var(--text-2);
+	font-size: var(--fs-body);
+	line-height: 1.65;
+}
+.prose strong,
+.prose b {
+	color: var(--text-1);
+	font-weight: 600;
 }
 .prose h1,
 .prose h2,
 .prose h3,
 .prose h4 {
-	font-weight: bold;
+	color: var(--text-1);
+	font-family: var(--font-display);
+	font-weight: 600;
 	margin: 1.25em 0 0.5em;
 	line-height: 1.3;
 }
 .prose h1 {
-	font-size: 1.6rem;
+	font-size: 1.45rem;
 }
 .prose h2 {
-	font-size: 1.35rem;
+	font-size: 1.2rem;
 }
 .prose h3 {
-	font-size: 1.15rem;
+	font-size: 1.05rem;
 }
 .prose h4 {
 	font-size: 1rem;
@@ -210,57 +305,63 @@ button:not(:disabled) {
 	margin: 0.75em 0;
 }
 .prose a {
-	color: var(--color-primary-400);
+	color: var(--gold-text);
 }
 .prose a:hover {
 	text-decoration: underline;
 }
 .prose ul,
 .prose ol {
-	margin: 0.75em 0;
-	padding-left: 1.5em;
+	margin: 0.5em 0 0.75em;
+	padding-left: 1.4em;
 }
 .prose ul {
 	list-style: disc;
+}
+.prose ul ::marker {
+	color: var(--text-4);
 }
 .prose ol {
 	list-style: decimal;
 }
 .prose li {
-	margin: 0.25em 0;
+	margin: 0.2em 0;
 }
 .prose code {
-	font-family: ui-monospace, "Cascadia Code", Consolas, monospace;
+	font-family: var(--font-mono);
 	font-size: 0.875em;
-	background-color: var(--color-surface-900);
-	border-radius: 0.25rem;
-	padding: 0.15em 0.35em;
+	background-color: var(--fill-2);
+	border: 1px solid var(--line-1);
+	border-radius: var(--r-xs);
+	padding: 0.1em 0.35em;
 }
 .prose pre {
-	background-color: var(--color-surface-900);
-	border-radius: var(--radius-container);
+	background-color: var(--log-bg);
+	border: 1px solid var(--line-1);
+	border-radius: var(--r-md);
 	padding: 1rem;
 	overflow-x: auto;
 	margin: 0.75em 0;
 }
 .prose pre code {
 	background: none;
+	border: 0;
 	padding: 0;
 	font-size: 0.875rem;
 }
 .prose blockquote {
-	border-left: 3px solid var(--color-surface-500);
+	border-left: 2px solid var(--line-3);
 	margin: 0.75em 0;
 	padding-left: 1em;
-	opacity: 0.8;
+	color: var(--text-3);
 }
 .prose img {
-	border-radius: var(--radius-container);
+	border-radius: var(--r-md);
 	margin: 0.75em 0;
 }
 .prose hr {
 	border: 0;
-	border-top: 1px solid var(--color-surface-700);
+	border-top: 1px solid var(--line-2);
 	margin: 1.5em 0;
 }
 .prose table {
@@ -269,7 +370,7 @@ button:not(:disabled) {
 }
 .prose th,
 .prose td {
-	border: 1px solid var(--color-surface-700);
+	border: 1px solid var(--line-2);
 	padding: 0.35em 0.75em;
 	text-align: left;
 }

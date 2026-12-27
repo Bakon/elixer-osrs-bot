@@ -38,6 +38,9 @@ export const CATEGORIES: Record<string, Category> = {
 	farming: { key: "farming", name: "Farming", icon: "/skills/Farming.png" },
 	sailing: { key: "sailing", name: "Sailing", icon: "/skills/Sailing.png" },
 	// Not real skills, appended after the panel for scripts that don't map to one.
+	// Combat is the exception: it has no tile of its own but shows under every
+	// combat skill it trains (see categorySkills).
+	combat: { key: "combat", name: "Combat", icon: "/skills/Combat.png" },
 	minigame: { key: "minigame", name: "Minigame", icon: "/skills/Minigame.png" },
 	questing: { key: "questing", name: "Questing", icon: "/skills/Quest_point.png" },
 	misc: { key: "misc", name: "Misc", icon: "/skills/Stats.png" }
@@ -45,6 +48,7 @@ export const CATEGORIES: Record<string, Category> = {
 
 // Exact in-game OSRS skills-panel order (row-major, 3 columns), then the two
 // non-skill buckets.
+// prettier-ignore
 export const CATEGORY_ORDER = [
 	"attack", "hitpoints", "mining",
 	"strength", "agility", "smithing",
@@ -59,17 +63,27 @@ export const CATEGORY_ORDER = [
 
 export const ORDERED_CATEGORIES = CATEGORY_ORDER.map((k) => CATEGORIES[k])
 
+// The skill-panel tiles a category shows under.
+const COMBAT_SKILLS = ["attack", "strength", "defence", "ranged", "hitpoints"]
+export function categorySkills(key: string): string[] {
+	return key === "combat" ? COMBAT_SKILLS : [key]
+}
+
 const PATTERNS: { pattern: RegExp; key: string }[] = [
 	{ pattern: /super.?combat|potion|clean herb|herblore/, key: "herblore" },
 	{ pattern: /runecraft|zmi|ourania|abyss|gotr|guardians of the rift/, key: "runecrafting" },
 	{ pattern: /woodcut|chop|forestry|treechopper/, key: "woodcutting" },
 	{ pattern: /superheat|smith|smelt|blast furnace|cannonball|anvil/, key: "smithing" },
+	// prettier-ignore
 	{ pattern: /min(e|er|ing)|motherlode|shooting star|amethyst|quarry|barronite|basalt|calcified/, key: "mining" },
 	{ pattern: /fish|tempoross|karambwan|seagull/, key: "fishing" },
 	{ pattern: /cook|wine/, key: "cooking" },
 	{ pattern: /wintertodt|firemak|log.?burner/, key: "firemaking" },
 	{ pattern: /fletch/, key: "fletching" },
-	{ pattern: /superglass|tab maker|spell|magic|alch|enchant|splash|lunar|plank make|teleport/, key: "magic" },
+	{
+		pattern: /superglass|tab maker|spell|magic|alch|enchant|splash|lunar|plank make|teleport/,
+		key: "magic"
+	},
 	{ pattern: /pray|bones|ecto|gilded altar|offerer/, key: "prayer" },
 	{ pattern: /agility|rooftop|sepulchre|roofhopper/, key: "agility" },
 	{ pattern: /thiev|pickpocket|stall|glassblow/, key: "thieving" },
@@ -79,7 +93,9 @@ const PATTERNS: { pattern: RegExp; key: string }[] = [
 	{ pattern: /hunt|birdhouse|chinchompa|salamander|kebbit|bird catcher/, key: "hunter" },
 	{ pattern: /farm|tithe|herb run|hardwood/, key: "farming" },
 	{ pattern: /construction|mahogany home|builder/, key: "construction" },
-	{ pattern: /slayer|kraken|nightmare zone|\bnmz\b|crab|seagull slayer/, key: "slayer" },
+	// Trains the combat stats, not Slayer.
+	{ pattern: /nightmare zone|\bnmz\b|crab/, key: "combat" },
+	{ pattern: /slayer|kraken|seagull slayer/, key: "slayer" },
 	{ pattern: /quest/, key: "questing" },
 	{ pattern: /craft|jewelry|jewellery|tanner|gem|hide/, key: "crafting" },
 	{ pattern: /combat|fight|dream|bandit|splasher|barrows|knights|warrior/, key: "attack" }
