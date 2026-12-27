@@ -167,6 +167,8 @@ type
     RepotDeferUntil: UInt64;
     SpecDeferUntil: UInt64;
     DbaDeferUntil: UInt64;
+    SpecPendingSince: UInt64;
+    SpecPendingLevel: Int32;
 
   end;
 
@@ -1542,23 +1544,30 @@ begin
   end;
 end;
 
-// Add random delay to rebuff
+// Add random delay to rebuff. With cycleMs 0 it never skips a whole cycle: it
+// only acts a little late, and acts as soon as that delay is over.
 function GemStoneCrabSlayer.ShouldBuff(var deferUntil: UInt64; cycleMs: Int32; const buffName: String): Boolean;
 var
   lateMs: Int32;
 begin
   Result := True;
 
-  if BUFF_TIMING_ANTIBAN_CHANCE <= 0 then
-    Exit;
-
   if GetTickCount() < deferUntil then
     Exit(False);
+
+  if (cycleMs <= 0) and (deferUntil > 0) then
+  begin
+    deferUntil := 0;
+    Exit;
+  end;
+
+  if BUFF_TIMING_ANTIBAN_CHANCE <= 0 then
+    Exit;
 
   if Random(100) >= BUFF_TIMING_ANTIBAN_CHANCE then
     Exit;
 
-  if Random(2) = 0 then
+  if (cycleMs <= 0) or (Random(2) = 0) then
   begin
     lateMs := Random(4000, 28000);
     deferUntil := GetTickCount() + UInt64(lateMs);
@@ -1628,11 +1637,9 @@ begin
           Self.UseDragonBattleaxeSpecial();
         end;
       UPKEEP_SPEC:
-        if Self.ShouldUseSpecialAttack() then
-        begin
-          WriteLn('[SPECIAL] Using weapon special attack');
-          Self.UseSpecialAttack();
-        end;
+        if not Self.CheckPendingSpecialAttack() then
+          if Self.ShouldUseSpecialAttack() then
+            Self.UseSpecialAttack();
       UPKEEP_REPOT:
         if Self.InCombat then
           Self.TryRepot();
@@ -6134,6 +6141,8 @@ begin
   Self.RepotDeferUntil := 0;
   Self.SpecDeferUntil := 0;
   Self.DbaDeferUntil := 0;
+  Self.SpecPendingSince := 0;
+  Self.SpecPendingLevel := 0;
 
   WriteLn('[ANTIBAN] Food threshold: ', Self.FoodHPThreshold, ' HP, Prayer threshold: ', Self.PrayerThreshold, '%');
 
@@ -7674,10 +7683,10 @@ begin
   end;
 end;
 
+// Asked every loop and by the status line, so it doesn't log.
 function GemStoneCrabSlayer.ShouldUseSpecialAttack(): Boolean;
 var
   currentSpec: Int32;
-  requiredSpec: Int32;
 begin
   Result := False;
 
@@ -7688,10 +7697,7 @@ begin
     Exit;
 
   if not Minimap.IsSpecWeapon() then
-  begin
-    WriteLn('[SPECIAL] Not using special attack - not a spec weapon');
     Exit;
-  end;
 
   if not (Self.InCombat and Self.IsAttacking) then
     Exit;
@@ -7699,23 +7705,9 @@ begin
   currentSpec := Minimap.GetSpecLevel();
 
   if Self.SpecialAttackDiscovered then
-  begin
-    requiredSpec := Self.SpecialAttackCost;
-
-    if currentSpec >= Self.NextSpecialAttackThreshold then
-    begin
-      WriteLn('[SPECIAL] Special attack ready: ', currentSpec, '% >= ', Self.NextSpecialAttackThreshold, '% (cost: ', requiredSpec, '%)');
-      Result := True;
-    end;
-  end
+    Result := currentSpec >= Self.NextSpecialAttackThreshold
   else
-  begin
-    if currentSpec >= 100 then
-    begin
-      WriteLn('[SPECIAL] First special attack ready at 100% - will discover special attack cost during combat');
-      Result := True;
-    end;
-  end;
+    Result := currentSpec >= 100;
 end;
 
 function GemStoneCrabSlayer.ShouldUseDragonBattleaxe(): Boolean;
@@ -7754,58 +7746,72 @@ begin
   end;
 end;
 
-function GemStoneCrabSlayer.UseSpecialAttack(): Boolean;
+// A spec that is turned on fires with the next attack, which can take a few
+// seconds. Until the bar drops, no new spec is started; once it drops, its
+// cost (the first time) and the next threshold are set. Returns True while
+// the spec is still waiting to fire.
+function GemStoneCrabSlayer.CheckPendingSpecialAttack(): Boolean;
 var
-  specBefore, specAfter: Int32;
+  specNow: Int32;
 begin
   Result := False;
 
-  if not Self.ShouldBuff(Self.SpecDeferUntil, 60000, 'Special attack') then
+  if Self.SpecPendingSince = 0 then
     Exit;
 
-  WriteLn('[SPECIAL] Using special attack');
+  // Too long ago to measure (it may have fired before a fight ended, with
+  // regen since): start over.
+  if GetTickCount() - Self.SpecPendingSince > 10000 then
+  begin
+    WriteLn('[SPECIAL] No special attack seen within 10s, trying again');
+    Self.SpecPendingSince := 0;
+    Exit;
+  end;
+
+  specNow := Minimap.GetSpecLevel();
+  if (specNow >= Self.SpecPendingLevel) or (Minimap.GetSpecLevel() <> specNow) then
+    Exit(True);
+
+  if not Self.SpecialAttackDiscovered then
+  begin
+    Self.SpecialAttackCost := Self.SpecPendingLevel - specNow;
+    Self.SpecialAttackDiscovered := True;
+    WriteLn('[SPECIAL] Special attack cost discovered: ', Self.SpecialAttackCost, '%');
+  end;
+
+  Self.LastSpecialAttackTime := GetTickCount();
+  Self.SpecPendingSince := 0;
+
+  Self.NextSpecialAttackThreshold := Random(Min(Self.SpecialAttackCost + 1, 100), 100);
+  WriteLn('[SPECIAL] Next threshold set to: ', Self.NextSpecialAttackThreshold, '%');
+end;
+
+function GemStoneCrabSlayer.UseSpecialAttack(): Boolean;
+var
+  specBefore: Int32;
+begin
+  Result := False;
+
+  if not Self.ShouldBuff(Self.SpecDeferUntil, 0, 'Special attack') then
+    Exit;
 
   specBefore := Minimap.GetSpecLevel();
+  WriteLn('[SPECIAL] Using special attack (', specBefore, '%)');
 
   if Self.SpecialAttackDiscovered then
-  begin
-    if not Minimap.EnableSpec(Self.SpecialAttackCost) then
-    begin
-      WriteLn('[SPECIAL] Failed to enable special attack (required: ', Self.SpecialAttackCost, '%)');
-      Exit;
-    end;
-  end
+    Result := Minimap.EnableSpec(Self.SpecialAttackCost)
   else
+    Result := Minimap.EnableSpec(100);
+
+  if not Result then
   begin
-    if not Minimap.EnableSpec(100) then
-    begin
-      Exit;
-    end;
+    WriteLn('[SPECIAL] Could not turn on the special attack, trying again in a few seconds');
+    Self.SpecDeferUntil := GetTickCount() + UInt64(Random(3000, 6000));
+    Exit;
   end;
 
-  Wait(600, 1400);
-
-  specAfter := Minimap.GetSpecLevel();
-
-  if specAfter < specBefore then
-  begin
-    if not Self.SpecialAttackDiscovered then
-    begin
-      Self.SpecialAttackCost := specBefore - specAfter;
-      Self.SpecialAttackDiscovered := True;
-      WriteLn('[SPECIAL] Special attack cost discovered: ', Self.SpecialAttackCost, '%');
-    end;
-
-    Self.LastSpecialAttackTime := GetTickCount();
-
-    Self.NextSpecialAttackThreshold := Random(Self.SpecialAttackCost + 1, 100);
-    WriteLn('[SPECIAL] Next threshold set to: ', Self.NextSpecialAttackThreshold, '%');
-    Result := True;
-  end
-  else
-  begin
-    Result := False;
-  end;
+  Self.SpecPendingSince := GetTickCount();
+  Self.SpecPendingLevel := specBefore;
 end;
 
 function GemStoneCrabSlayer.UseDragonBattleaxeSpecial(): Boolean;
