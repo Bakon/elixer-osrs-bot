@@ -14,36 +14,6 @@ use crate::{
     LauncherVariables,
 };
 
-// osrs-bot: the client of every script this launcher runs, and whether that
-// script is on its way out (stopped or ended, its client not given back yet).
-// No new script starts on such a client until it is given back, so that
-// cleanup never touches the new script.
-struct ScriptClient {
-    id: u32,
-    pid: u32,
-    stopping: bool,
-}
-
-static SCRIPT_CLIENTS: Mutex<Vec<ScriptClient>> = Mutex::new(Vec::new());
-
-fn mark_stopping(id: u32) {
-    if let Some(script) = SCRIPT_CLIENTS.lock().unwrap().iter_mut().find(|s| s.id == id) {
-        script.stopping = true;
-    }
-}
-
-fn forget_script(id: u32) {
-    SCRIPT_CLIENTS.lock().unwrap().retain(|s| s.id != id);
-}
-
-fn client_stopping(pid: u32) -> bool {
-    SCRIPT_CLIENTS
-        .lock()
-        .unwrap()
-        .iter()
-        .any(|s| s.pid == pid && s.stopping)
-}
-
 // Learn more about Tauri commands at https://tauri.app/develop/calling-rust/
 #[tauri::command]
 pub fn get_dev_mode(launcher_vars: State<'_, Mutex<LauncherVariables>>) -> bool {
@@ -225,24 +195,9 @@ pub async fn run_script(
         .first()
         .map_or(true, |s| !s.ends_with(crate::simba::RELEASE_CLIENT_SCRIPT));
 
-    // osrs-bot: a script stopped on this client a moment ago may still be
-    // giving it back; starting now would run into that.
-    if client_stopping(pid) {
-        return Err(
-            "The last script on this client is still stopping. Try again in a few seconds."
-                .to_string(),
-        );
-    }
-
     let process = run_simba_script(simba_path, hwnd, pid, args, channel).await?;
 
     let shared_process = Arc::new(Mutex::new(Some(process)));
-
-    SCRIPT_CLIENTS.lock().unwrap().push(ScriptClient {
-        id,
-        pid,
-        stopping: false,
-    });
 
     let guard = launcher.lock().unwrap();
     guard
@@ -267,31 +222,31 @@ pub async fn run_script(
             Ok(Some(exit_status)) => {
                 println!("Process {} exited with status: {}", id, exit_status);
 
-                // osrs-bot: whether it ended, crashed or got stopped, give its
-                // client back before another script may start on it. Our
-                // handle on the dead Simba goes first, so RemoteInput sees it
-                // gone and lets the cleanup pair.
-                mark_stopping(id);
                 shared_process.lock().unwrap().take();
-                if cleans_client {
-                    crate::simba::release_client(&cleanup_path, client_pid);
-                }
-                forget_script(id);
 
                 if let Some(launcher_state) = app_clone.try_state::<Mutex<LauncherVariables>>() {
                     let guard = launcher_state.lock().unwrap();
                     guard.scripts.lock().unwrap().remove(&id);
                 }
 
+                // osrs-bot: whether it ended, crashed or got stopped, it is
+                // done now, and a new script may start on its client right
+                // away; giving the client back runs on behind that (see
+                // release_marker).
+                let release = (cleans_client && client_pid != 0)
+                    .then(|| crate::simba::begin_release(client_pid));
                 let _ = app_clone.emit("process-finished", id);
+                if release.is_some() {
+                    crate::simba::release_client(&cleanup_path, client_pid);
+                }
+                drop(release);
                 break;
             }
             Ok(None) => {
-                std::thread::sleep(std::time::Duration::from_millis(500));
+                std::thread::sleep(std::time::Duration::from_millis(100));
             }
             Err(e) => {
                 println!("Error checking process status: {}", e);
-                forget_script(id);
                 break;
             }
         }
@@ -318,14 +273,13 @@ pub async fn kill_script(
     };
 
     // osrs-bot: only kill here. The script's watcher in run_script sees it
-    // exit, gives the client back and then reports it finished, so a Stop
-    // gets the same cleanup as a script that ends by itself.
+    // exit, reports it finished and gives the client back, so a Stop gets the
+    // same cleanup as a script that ends by itself.
     if let Some(child) = shared_process.lock().unwrap().as_mut() {
         child.kill().map_err(|e| format!("Failed to kill: {}", e))?;
     } else {
         return Ok(format!("Process {} is already stopping", id));
     }
-    mark_stopping(id);
     Ok(format!("Process {} killed", id))
 }
 

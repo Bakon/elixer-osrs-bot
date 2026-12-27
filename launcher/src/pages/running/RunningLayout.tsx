@@ -104,7 +104,7 @@ export function RunningLayout() {
 	}
 
 	// Shows it stopping right away. It counts as stopped (Close, Restart) once
-	// its client has been given back, when process-finished arrives.
+	// its Simba has exited, when process-finished arrives.
 	async function stop(id: number) {
 		channelManager.markStopping(id)
 		try {

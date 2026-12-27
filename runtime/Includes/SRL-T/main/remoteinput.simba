@@ -129,6 +129,32 @@ begin
 end;
 
 
+// osrs-bot: right after a script stops, the launcher gives its client back
+// (Release Client) for a few seconds and marks that with CLIENT_RELEASE_FILE.
+// Two scripts working one client at once garble each other's input, so wait
+// for it. A file the launcher left behind is cleared after 25 s.
+procedure TRemoteInput.WaitForClientRelease();
+var
+  marker: String;
+  giveUp: UInt64;
+begin
+  marker := GetEnvironmentVariable('CLIENT_RELEASE_FILE');
+  if (marker = '') or not FileExists(marker) then
+    Exit;
+
+  Self.DebugLn('Elixer: waiting for the client to be given back');
+  giveUp := GetTickCount() + 25000;
+  while FileExists(marker) do
+  begin
+    if GetTickCount() > giveUp then
+    begin
+      DeleteFile(marker);
+      Break;
+    end;
+    Wait(100);
+  end;
+end;
+
 procedure TRemoteInput.Setup();
 const
   EXECUTABLES: TStringArray = [{$IFDEF WINDOWS}'RuneLite.exe', 'JagexLauncher.exe'{$ELSE}'java'{$ENDIF}];
@@ -150,6 +176,7 @@ begin
   if (Self.PID = 0) then
     Self.PID := StrToIntDef(GetEnvironmentVariable('TARGET_PID'), 0);
   Self.DebugLn('Elixer: using client PID ' + ToStr(Self.PID));
+  Self.WaitForClientRelease();
 
   try
     if (Self.PID = 0) then

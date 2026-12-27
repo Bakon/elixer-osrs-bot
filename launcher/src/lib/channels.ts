@@ -5,7 +5,7 @@ export interface ChannelEntry {
 	name: string
 	version: number
 	stopped: boolean
-	stopping: boolean // Stop was pressed; its client is still being given back
+	stopping: boolean // Stop was pressed; its Simba has not exited yet
 	start: number
 	finish: number
 	clientTitle: string // RSN / window title this ran on
@@ -20,6 +20,10 @@ export interface LogSegment {
 }
 
 const MAX_LOGS = 5000
+
+// "Stopping…" stays up at least this long after a Stop click, so a double
+// click can't land on the Close button that takes its place.
+const MIN_STOPPING_MS = 800
 
 function parseLogMessage(msg: string): LogSegment[] {
 	const segments: LogSegment[] = []
@@ -153,6 +157,11 @@ class ChannelManager extends Store {
 	stopChannel(id: number) {
 		const entry = this.channels[id]
 		if (!entry || entry.stopped) return
+		const wait = entry.stopping ? entry.finish + MIN_STOPPING_MS - Date.now() : 0
+		if (wait > 0) {
+			setTimeout(() => this.stopChannel(id), wait)
+			return
+		}
 		entry.stopped = true
 		entry.stopping = false
 		if (!entry.finish) entry.finish = Date.now()

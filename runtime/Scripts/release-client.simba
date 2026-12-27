@@ -22,8 +22,7 @@ var
   key, button, w, h: Int32;
   p: TPoint;
 begin
-  // Fails when RemoteInput never got into this client (nothing to undo) or
-  // when a running script still holds it (leave that one alone).
+  // Fails when RemoteInput never got into this client (nothing to undo).
   eios := EIOS_PairClient(pid);
   if eios = nil then
   begin

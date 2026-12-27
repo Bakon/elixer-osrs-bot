@@ -3,6 +3,7 @@ use std::{
     io::{self, BufRead, BufReader},
     path::{Path, PathBuf},
     process::Stdio,
+    sync::Mutex,
     thread,
     time::{Duration, Instant},
 };
@@ -164,11 +165,66 @@ pub fn kill_all_running_scripts() -> usize {
 
 pub const RELEASE_CLIENT_SCRIPT: &str = "release-client.simba";
 
+// osrs-bot: a script counts as stopped as soon as its Simba is gone; giving
+// its client back runs on behind that. Meanwhile a file marks the client busy,
+// and a script starting on it waits for the file to go before it takes the
+// client (SRL-T TRemoteInput.WaitForClientRelease), so the two never work one
+// client at the same time.
+pub fn release_marker(client_pid: u32) -> PathBuf {
+    std::env::temp_dir().join(format!("elixer-release-{}", client_pid))
+}
+
+// The client of every release going on, once per release.
+static RELEASING: Mutex<Vec<u32>> = Mutex::new(Vec::new());
+
+// Keeps the client marked busy until dropped, also when the release panics.
+pub struct ClientRelease(u32);
+
+impl Drop for ClientRelease {
+    fn drop(&mut self) {
+        end_release(self.0);
+    }
+}
+
+pub fn begin_release(client_pid: u32) -> ClientRelease {
+    let mut releasing = RELEASING.lock().unwrap();
+    releasing.push(client_pid);
+    let _ = std::fs::write(release_marker(client_pid), b"");
+    ClientRelease(client_pid)
+}
+
+fn end_release(client_pid: u32) {
+    let mut releasing = RELEASING.lock().unwrap();
+    if let Some(i) = releasing.iter().position(|p| *p == client_pid) {
+        releasing.remove(i);
+    }
+    if !releasing.contains(&client_pid) {
+        let _ = std::fs::remove_file(release_marker(client_pid));
+    }
+}
+
+pub fn releases_running() -> bool {
+    !RELEASING.lock().unwrap().is_empty()
+}
+
+// A launcher that closed during a release leaves its marker behind.
+pub fn clear_release_markers() {
+    let Ok(entries) = std::fs::read_dir(std::env::temp_dir()) else {
+        return;
+    };
+    for entry in entries.flatten() {
+        if entry.file_name().to_string_lossy().starts_with("elixer-release-") {
+            let _ = std::fs::remove_file(entry.path());
+        }
+    }
+}
+
 // osrs-bot: a script that stops can leave its client half taken: keys or mouse
 // buttons still held (shift, the camera arrows), the bot's mouse drawn as a red
 // dot, and the player's own mouse and keyboard switched off. A killed script
 // never runs its own cleanup, so run Scripts/release-client.simba on that
-// client after every script. Bounded, so a stuck run can't hold up the stop.
+// client after every script. Bounded, so a stuck run can't keep the client
+// busy for long.
 pub fn release_client(path: &Path, client_pid: u32) {
     let script = path.join("Scripts").join(RELEASE_CLIENT_SCRIPT);
     if client_pid == 0 || !script.exists() {
@@ -279,6 +335,7 @@ pub async fn run_simba_script(
         // client instead of auto-selecting the first one (fixes wrong-client +
         // the "auto select client?" popup when multiple clients are open).
         .env("TARGET_PID", pid.to_string())
+        .env("CLIENT_RELEASE_FILE", release_marker(pid))
         .env("SCRIPT_ID", &args[3])
         .env("SCRIPT_REVISION", &args[4]);
 

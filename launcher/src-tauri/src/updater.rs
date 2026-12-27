@@ -457,6 +457,8 @@ pub fn update_scripts(
     Ok(report)
 }
 
+// A client being given back after a stop counts too: that run has Simba and
+// RemoteInput open.
 fn scripts_running() -> Result<bool, String> {
-    Ok(!crate::simba::find_orphan_scripts(&[])?.is_empty())
+    Ok(crate::simba::releases_running() || !crate::simba::find_orphan_scripts(&[])?.is_empty())
 }

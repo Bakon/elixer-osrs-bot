@@ -107,6 +107,8 @@ pub fn run() {
                 }
             };
 
+            simba::clear_release_markers();
+
             app.manage(Mutex::new(LauncherVariables {
                 simba: simba_path.clone(),
                 devmode: devmode,

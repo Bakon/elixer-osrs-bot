@@ -24,6 +24,7 @@ interface UpdateInfo {
 const CHECK_EVERY_MS = 60 * 60 * 1000
 // After a script stops, its client is still being given back for a moment.
 const AFTER_STOP_MS = 30 * 1000
+const BUSY_RETRY_MS = 60 * 1000
 const MAX_NOTES = 15
 const TOAST_NOTES = 5
 
@@ -61,6 +62,7 @@ export function UpdateButton() {
 	const [busy, setBusy] = useState(false)
 	const [note, setNote] = useState("")
 	const [info, setInfo] = useState<UpdateInfo | null>(null)
+	const [retry, setRetry] = useState(0)
 	const applying = useRef(false)
 
 	const running = Object.values(channelManager.channels).some((c) => !c.stopped)
@@ -92,6 +94,9 @@ export function UpdateButton() {
 				try {
 					const report = await invoke<UpdateReport>("update_scripts")
 					if (report.error) console.log("script update:", report.error)
+					// Busy while nothing shows as running: a client still being
+					// given back, or a script from before this launcher started.
+					if (report.busy) setTimeout(() => setRetry((n) => n + 1), BUSY_RETRY_MS)
 					if (report.busy || !report.checked) return
 					if (report.updated + report.removed > 0) {
 						await reload()
@@ -111,7 +116,7 @@ export function UpdateButton() {
 			ranBefore ? AFTER_STOP_MS : 0
 		)
 		return () => clearTimeout(timer)
-	}, [info, pending, running, busy, ranBefore, reload])
+	}, [info, pending, running, busy, ranBefore, reload, retry])
 
 	const available = !!info?.launcher
 
