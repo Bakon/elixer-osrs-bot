@@ -5,20 +5,18 @@ Elixer Scripts launcher (see the [root README](../README.md)).
 
 ## Credits & licensing
 
-| Component | Author | License |
-|-----------|--------|---------|
-| Simba (`Simba64.exe`) | Villavu | GPL-3.0 |
-| SRL-T (`Includes/SRL-T_v2`) | Torwent (fork of SRL) | GPL-3.0 |
-| WaspLib (`Includes/WaspLib_v2`) | Torwent | GPL-3.0 |
+| Component | License |
+|-----------|---------|
+| Simba (`Simba64.exe`) | GPL-3.0 |
+| SRL-T (`Includes/SRL-T_v2`) | GPL-3.0 |
+| WaspLib (`Includes/WaspLib_v2`) | GPL-3.0 |
 
 The GPL libraries are vendored unmodified apart from the offline patches
 below; original license texts and copyright headers are left intact.
 
-`Scripts/` holds all scripts (flat). Most are from various authors (Torwent,
-bigaussie, Flight, aetherdescent, bootje, and others) that were sold on
-subscription before the platform shut down — **not** GPL, kept here for
-personal use only. A few are freely published community scripts (e.g. from
-BigAussie's public repo). The author is encoded in each filename (`-by-<name>`).
+`Scripts/` holds all scripts (flat). Most are from various authors that were
+sold on subscription before the platform shut down — **not** GPL, kept here for
+personal use only. A few are freely published community scripts.
 
 ## Local changes vs. a stock install
 
@@ -38,8 +36,3 @@ Only these, all to run standalone/offline after waspscripts.com went down:
 `Includes/WaspLib` and `Includes/SRL-T` are the vendored libraries (v2). The old
 v1 (pre-refactor, `osr.simba`) generation has been retired — every script now
 runs against v2, so they're plain folders (no junction switching anymore).
-
-## Running directly
-
-Launch `Simba64.exe` (or the `osrs-bot Simba` desktop shortcut), open a script
-from `Scripts/`, and Run. Scripts compile from source at runtime.

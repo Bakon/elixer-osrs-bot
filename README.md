@@ -168,9 +168,9 @@ through a new release.
 ## Credits & licensing
 
 Built on the work of the WaspScripts community. See
-[runtime/README.md](runtime/README.md) for full credits (Simba by Villavu,
-SRL-T and WaspLib by Torwent, both GPL-3.0) and the licensing status of the
-preserved scripts. The launcher is a heavily stripped offline fork of
+[runtime/README.md](runtime/README.md) for the licenses (Simba, SRL-T and
+WaspLib are GPL-3.0) and the licensing status of the preserved scripts. The
+launcher is a heavily stripped offline fork of
 [wasp-launcher](https://github.com/WaspScripts/wasp-launcher) (GPL-3.0).
 
 Personal use only. Botting violates the OSRS terms of service; use it at your

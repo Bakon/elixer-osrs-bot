@@ -2001,7 +2001,6 @@ begin
 
   ZMITab := Self.CreateZMISettingsTab;
   Self.AddTab(ZMITab);
-  Self.CreateVersionPanel(ZMITab);
   Self.CreateAccountManager();
   Self.CreateAntibanManager();
   Self.CreateGeneralSettings();

@@ -245,7 +245,6 @@ begin
   Self.Start.SetOnClick(@Self.StartScript);
 
   Self.AddTab(CreateSettingsTab());
-  Self.CreateVersionPanel(Self.Tabs[0]);
   Self.CreateAccountManager();
   Self.CreateAntibanManager();
   Self.CreateGeneralSettings();
