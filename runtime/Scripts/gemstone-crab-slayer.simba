@@ -1544,8 +1544,9 @@ begin
   end;
 end;
 
-// Add random delay to rebuff. With cycleMs 0 it never skips a whole cycle: it
-// only acts a little late, and acts as soon as that delay is over.
+// Add random delay to rebuff. With cycleMs -1 (special attack) it never skips
+// a whole cycle: it only acts a little late, and acts as soon as that delay is
+// over.
 function GemStoneCrabSlayer.ShouldBuff(var deferUntil: UInt64; cycleMs: Int32; const buffName: String): Boolean;
 var
   lateMs: Int32;
@@ -1555,7 +1556,7 @@ begin
   if GetTickCount() < deferUntil then
     Exit(False);
 
-  if (cycleMs <= 0) and (deferUntil > 0) then
+  if (cycleMs < 0) and (deferUntil > 0) then
   begin
     deferUntil := 0;
     Exit;
@@ -1567,7 +1568,7 @@ begin
   if Random(100) >= BUFF_TIMING_ANTIBAN_CHANCE then
     Exit;
 
-  if (cycleMs <= 0) or (Random(2) = 0) then
+  if (cycleMs < 0) or (Random(2) = 0) then
   begin
     lateMs := Random(4000, 28000);
     deferUntil := GetTickCount() + UInt64(lateMs);
@@ -7792,7 +7793,7 @@ var
 begin
   Result := False;
 
-  if not Self.ShouldBuff(Self.SpecDeferUntil, 0, 'Special attack') then
+  if not Self.ShouldBuff(Self.SpecDeferUntil, -1, 'Special attack') then
     Exit;
 
   specBefore := Minimap.GetSpecLevel();
@@ -7802,6 +7803,10 @@ begin
     Result := Minimap.EnableSpec(Self.SpecialAttackCost)
   else
     Result := Minimap.EnableSpec(100);
+
+  // A spec that fires on the same tick is never seen lit; the bar shows it.
+  if (not Result) and (Minimap.GetSpecLevel() < specBefore) then
+    Result := True;
 
   if not Result then
   begin
