@@ -34,6 +34,9 @@ class CrashScreen extends React.Component<{ children: React.ReactNode }, { error
 	}
 }
 
+// Outside Tauri (a plain browser during development) the UI runs on sample data.
+if (import.meta.env.DEV && !("__TAURI_INTERNALS__" in window)) await import("./dev/preview")
+
 ReactDOM.createRoot(document.getElementById("root")!).render(
 	<React.StrictMode>
 		<CrashScreen>

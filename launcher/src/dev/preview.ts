@@ -1,0 +1,136 @@
+// Development only: runs the launcher UI in a plain browser (no Tauri) on
+// sample data, so it can be looked at and screenshotted without touching a
+// real client or script. Loaded from main.tsx when there is no Tauri backend.
+import { mockIPC, mockWindows } from "@tauri-apps/api/mocks"
+import { emit } from "@tauri-apps/api/event"
+import type { Channel } from "@tauri-apps/api/core"
+import { channelManager } from "../lib/channels"
+import data from "./preview-data.json"
+
+const CLIENTS = [
+	{ pid: 4120, hwnd: 1, name: "RuneLite", title: "RuneLite - Zezima" },
+	{ pid: 5532, hwnd: 2, name: "RuneLite", title: "RuneLite - Iron Elixer" }
+]
+
+const idOf = (url: string) => data.scripts.find((s) => s.url === url)?.id ?? url
+
+const store: Record<string, unknown> = {
+	favorites: ["gemstone-crab-slayer.simba", "motherlode-mine.simba", "run-manager.simba"].map(idOf),
+	recents: {
+		[idOf("motherlode-mine.simba")]: Date.now() - 3_600_000,
+		[idOf("gemstone-crab-slayer.simba")]: Date.now() - 7_200_000
+	},
+	hidden: [],
+	lastViewed: idOf("motherlode-mine.simba")
+}
+
+const SHARED_CONFIG = {
+	remote_input: { enabled: true },
+	antiban: {
+		tasks: { enabled: true, camera: true, mouse: true, chat: false, gametabs: true, bank: true },
+		breaks: true,
+		sleep: { enabled: false }
+	},
+	keybinds: { enabled: true, esc_close: true, inventory: "ESC", combat: "F1", prayer: "F3", magic: "F4", stats: "F2" },
+	max_actions: "0",
+	max_time: "0"
+}
+
+const LOG = [
+	"[Bot]: Starting script",
+	"Elixer: using client PID 4120",
+	"Elixer: paired with the client",
+	"Antiban: camera, mouse, game tabs, bank, breaks",
+	"Walking to the upper level",
+	"Mining pay-dirt",
+	"Depositing pay-dirt in the hopper",
+	"\u0000\u00001\u0000\u000000FFFF" + "Golden nugget found!",
+	"Fixing a broken strut",
+	"Collecting ore from the sack",
+	"Banking: Coal x23, Gold ore x6, Mithril ore x4",
+	"┌──────────────────────────────────────┐",
+	"│ Motherlode Mine                      │",
+	"├──────────────────────────────────────┤",
+	"│ Runtime          01:12:44            │",
+	"│ Pay-dirt         1,284  (1,059 / h)  │",
+	"│ Golden nuggets   18                  │",
+	"│ Mining XP        81,420  (67.2k / h) │",
+	"└──────────────────────────────────────┘",
+	"Mining pay-dirt"
+]
+
+function feed(channel: Channel<string>, lines: string[]) {
+	for (const line of lines) channel.onmessage(line)
+}
+
+mockWindows("main")
+mockIPC(
+	(cmd, payload) => {
+		const args = (payload ?? {}) as Record<string, any>
+		switch (cmd) {
+			case "list_local_scripts":
+				return data.scripts
+			case "read_script_library":
+				return { author: true, content: data.library }
+			case "get_executable_path":
+				return "C:\\Elixer Scripts\\runtime\\Simba64.exe"
+			case "list_clients":
+				return CLIENTS
+			case "list_orphan_scripts":
+				return []
+			case "run_script": {
+				const channel = args.channel as Channel<string>
+				setTimeout(() => feed(channel, LOG.slice(0, 7)), 300)
+				return null
+			}
+			case "kill_script":
+				setTimeout(() => emit("process-finished", String(args.id)), 400)
+				return null
+			case "check_update":
+				return { scripts: 0, notes: [], launcher: null }
+			case "update_scripts":
+			case "run_update":
+				return { checked: true, busy: false, updated: 0, removed: 0, error: null }
+			case "get_panic_hotkey":
+				return "End"
+			case "get_shared_config":
+				return SHARED_CONFIG
+			case "get_elixer_config":
+				return { enabled: false, achievements: false, apiKey: "", interval: 60, prompt: "" }
+			case "plugin:store|load":
+				return 1
+			case "plugin:store|get":
+				return [store[args.key], args.key in store]
+			case "plugin:store|set":
+				store[args.key] = args.value
+				return null
+			case "plugin:app|version":
+				return "2.2.17"
+			default:
+				return null
+		}
+	},
+	{ shouldMockEvents: true }
+)
+
+// A few scripts already running (and one stopped) so every page has content.
+async function seed() {
+	const now = Date.now()
+	const runs = [
+		{ name: "Mining (Motherlode Mine)", client: CLIENTS[0], started: 72, stopped: 0 },
+		{ name: "Slayer (Gemstone Crab)", client: CLIENTS[1], started: 41, stopped: 0 },
+		{ name: "Woodcutting (Redwoods)", client: CLIENTS[0], started: 190, stopped: 95 }
+	]
+	for (const run of runs) {
+		const channel = await channelManager.createChannel(run.name, run.client.title, run.client, [])
+		const entry = channelManager.channels[channel.id]
+		entry.start = now - run.started * 60_000
+		feed(channel, LOG)
+		if (run.stopped) {
+			entry.finish = now - run.stopped * 60_000
+			channelManager.stopChannel(channel.id)
+		}
+	}
+}
+
+await seed()
