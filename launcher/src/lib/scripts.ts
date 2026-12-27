@@ -1,8 +1,8 @@
 import type { ScriptEx } from "./types/collection"
 
 // osrs-bot: the filename stem (basename without .simba) is the stable key used
-// for generated descriptions and matching. script.url looks like
-// "waspscripts.com/foo-by-bar.simba" or "community/foo.simba".
+// for generated descriptions and matching. script.url is the path relative to
+// Scripts/, e.g. "foo.simba".
 export function stemOf(script: ScriptEx): string {
 	const base = script.url.split("/").pop() ?? script.url
 	return base.replace(/\.simba$/i, "")

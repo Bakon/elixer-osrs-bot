@@ -1,5 +1,5 @@
 use std::{
-    fs::{create_dir_all, File},
+    fs::create_dir_all,
     io::{self, BufRead, BufReader},
     path::{Path, PathBuf},
     process::Stdio,
@@ -9,7 +9,7 @@ use std::{
 #[cfg(windows)]
 use std::os::windows::process::CommandExt;
 
-use tauri::{ipc::Channel, Error};
+use tauri::ipc::Channel;
 
 // osrs-bot: suppress the console window Windows would otherwise pop up for
 // each spawned child (the mklink junction calls and Simba itself).
@@ -22,54 +22,6 @@ fn no_window(cmd: &mut std::process::Command) {
 }
 #[cfg(not(windows))]
 fn no_window(_cmd: &mut std::process::Command) {}
-
-pub fn read_plugins_version(path: &Path) -> Result<String, Error> {
-    let file = match File::open(path) {
-        Ok(f) => f,
-        Err(e) if e.kind() == io::ErrorKind::NotFound => {
-            return Ok("Not installed".to_string());
-        }
-        Err(e) => return Err(e.into()),
-    };
-    let reader = BufReader::new(file);
-
-    let mut year = None;
-    let mut month = None;
-    let mut day = None;
-    let mut hash = None;
-
-    for line in reader.lines() {
-        let line = line?;
-        let line = line.trim();
-
-        // osrs-bot: parse leniently — a malformed version.simba must not crash
-        // the settings page. Unparseable numbers/missing fields -> "unknown".
-        let parse_field = |val: &str| val.trim_end_matches(';').trim().parse::<u32>().ok();
-        if line.starts_with("WL_PLUGINS_VERSION_YEAR") {
-            if let Some(val) = line.split('=').nth(1) {
-                year = parse_field(val);
-            }
-        } else if line.starts_with("WL_PLUGINS_VERSION_MONTH") {
-            if let Some(val) = line.split('=').nth(1) {
-                month = parse_field(val);
-            }
-        } else if line.starts_with("WL_PLUGINS_VERSION_DAY") {
-            if let Some(val) = line.split('=').nth(1) {
-                day = parse_field(val);
-            }
-        } else if line.starts_with("WL_PLUGINS_VERSION_COMMIT_HASH") {
-            if let Some(val) = line.split('=').nth(1) {
-                let val = val.trim_end_matches(';').trim();
-                hash = Some(val.trim_matches('\'').to_string());
-            }
-        }
-    }
-
-    match (year, month, day, hash) {
-        (Some(y), Some(m), Some(d), Some(h)) => Ok(format!("{}.{:02}.{:02}-{}", y, m, d, h)),
-        _ => Ok("unknown".to_string()),
-    }
-}
 
 pub fn ensure_simba_directories(path: &PathBuf) -> std::io::Result<()> {
     create_dir_all(path)?;
@@ -98,9 +50,8 @@ pub async fn run_simba(path: PathBuf, args: Vec<String>) {
         return;
     }
 
-    // osrs-bot offline: use a local Simba build; never download Simba or
-    // WaspLib (the old download path did remove_dir_all(Includes/WaspLib) then
-    // re-download, which offline wiped WaspLib).
+    // osrs-bot offline: use a local Simba build; never download Simba or the
+    // libraries.
     let exe_path = {
         let explicit = path.join(format!("Simba-{}.exe", args[1]));
         if explicit.exists() {
@@ -122,15 +73,10 @@ pub async fn run_simba(path: PathBuf, args: Vec<String>) {
     cmd.arg("--open")
         .arg(script_file)
         .env("SCRIPT_ID", &args[3])
-        .env("SCRIPT_REVISION", &args[4])
-        .env("WASP_REFRESH_TOKEN", &args[5]);
+        .env("SCRIPT_REVISION", &args[4]);
 
     if args[1] != "latest" {
         cmd.env("SCRIPT_SIMBA_VERSION", &args[1]);
-    }
-
-    if (args[2] != "latest") && (args[2] != "none") {
-        cmd.env("SCRIPT_WASPLIB_VERSION", &args[2]);
     }
 
     no_window(&mut cmd);
@@ -304,7 +250,7 @@ pub async fn run_simba_script(
     }
 
     // osrs-bot offline: use an existing local Simba build; never download
-    // Simba or WaspLib from the server (WaspLib already lives in Includes/).
+    // Simba or the libraries (they already live in Includes/).
     let exe_path = {
         let explicit = path.join(format!("Simba-{}.exe", args[1]));
         if explicit.exists() {
@@ -321,9 +267,6 @@ pub async fn run_simba_script(
         .to_string_lossy()
         .to_string();
 
-    // osrs-bot: WaspLib and SRL-T are plain folders under Includes/ now (the v1
-    // generation was retired, so there's nothing to switch between at launch).
-
     let trgt = format!("--target={}", target);
     let mut cmd = std::process::Command::new(exe_path);
     cmd.current_dir(&path); // osrs-bot: scripts load "Resources\..." relative to CWD, so run from the Simba dir
@@ -337,15 +280,10 @@ pub async fn run_simba_script(
         // the "auto select client?" popup when multiple clients are open).
         .env("TARGET_PID", pid.to_string())
         .env("SCRIPT_ID", &args[3])
-        .env("SCRIPT_REVISION", &args[4])
-        .env("WASP_REFRESH_TOKEN", &args[5]);
+        .env("SCRIPT_REVISION", &args[4]);
 
     if args[1] != "latest" {
         cmd.env("SCRIPT_SIMBA_VERSION", &args[1]);
-    }
-
-    if (args[2] != "latest") && (args[2] != "none") {
-        cmd.env("SCRIPT_WASPLIB_VERSION", &args[2]);
     }
 
     cmd.stdout(Stdio::piped()).stderr(Stdio::piped());

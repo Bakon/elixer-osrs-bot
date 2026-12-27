@@ -38,7 +38,7 @@ const TOOLS = [
 	{ name: "Credentials Helper", note: "Set up the account login stored in credentials.simba." },
 	{ name: "Settings Searcher", note: "Browse and edit saved script settings." },
 	{
-		name: "Object Creator & ACA (Slacky)",
+		name: "Object Creator & ACA",
 		note: "Dev tool: paint over an object to auto-generate CTS2 colour finders for writing scripts. Run it with remote input off."
 	}
 ]
@@ -104,7 +104,7 @@ export function SettingsPage() {
 	const [active, setActive] = useState("bot")
 	const [version, setVersion] = useState("...")
 
-	// --- Shared WaspLib config (Configs/wasplib.json) ----------------------
+	// --- Shared script config -----------------------------------------------
 	const [cfg, setCfg] = useState<any>({})
 
 	// --- AI chat config (Configs/elixer.ini) -------------------------------
@@ -165,7 +165,7 @@ export function SettingsPage() {
 	useEffect(() => {
 		getVersion().then(setVersion).catch(console.error)
 		invoke<string>("get_panic_hotkey").then(setPanicKey).catch(console.error)
-		invoke("get_wasplib_config")
+		invoke("get_shared_config")
 			.then((c) => setCfg((c as any) ?? {}))
 			.catch(console.error)
 		invoke("get_elixer_config")
@@ -194,7 +194,7 @@ export function SettingsPage() {
 		})
 	}
 
-	// helpers to read/write nested keys, with defaults matching WaspLib
+	// helpers to read/write nested keys, with defaults matching the scripts
 	function flag(section: string, sub: string | null, key: string, def = true): boolean {
 		let o = cfg?.[section]
 		if (sub) o = o?.[sub]
@@ -207,7 +207,7 @@ export function SettingsPage() {
 		if (sub) o = o[sub] ??= {}
 		o[key] = value
 		setCfg(next)
-		await invoke("set_wasplib_value", { section, sub, key, value })
+		await invoke("set_shared_value", { section, sub, key, value })
 	}
 	function num(key: string): string {
 		return String(cfg?.[key] ?? "0")
@@ -219,14 +219,14 @@ export function SettingsPage() {
 		const next = structuredClone(cfg)
 		;(next[section] ??= {})[key] = value
 		setCfg(next)
-		await invoke("set_wasplib_value", { section, sub: null, key, value })
+		await invoke("set_shared_value", { section, sub: null, key, value })
 	}
 	async function setNum(key: string, raw: string) {
 		const v = raw.trim() === "" ? "0" : raw.trim()
 		const next = structuredClone(cfg)
-		next[key] = v // WaspLib stores these as strings
+		next[key] = v // the scripts store these as strings
 		setCfg(next)
-		await invoke("set_wasplib_value", { section: "", sub: null, key, value: v })
+		await invoke("set_shared_value", { section: "", sub: null, key, value: v })
 	}
 
 	// --- Maintenance -------------------------------------------------------
@@ -272,8 +272,8 @@ export function SettingsPage() {
 						<>
 							<h2 className={styles.panelTitle}>Bot</h2>
 							<p className={styles.panelNote}>
-								Shared across every script (WaspLib global config). A script's own GUI changes
-								these same settings.
+								Shared across every script. A script's own settings window changes these same
+								settings.
 							</p>
 							<ToggleRow
 								label="Remote input"
@@ -375,7 +375,7 @@ export function SettingsPage() {
 						<>
 							<h2 className={styles.panelTitle}>Antiban</h2>
 							<p className={styles.panelNote}>
-								Shared across every script (WaspLib global config). "Lose focus" (cursor leaving
+								Shared across every script. "Lose focus" (cursor leaving
 								the window) rides on the Mouse task.
 							</p>
 							<ToggleRow
@@ -425,7 +425,7 @@ export function SettingsPage() {
 							<h3 className={styles.subTitle}>AI chat</h3>
 							<p className={styles.panelNote}>
 								Occasionally replies to nearby players in public chat via Claude, to look human.
-								Runs on every WaspLib script. Your API key is stored locally in Configs/elixer.ini
+								Runs on every script. Your API key is stored locally in Configs/elixer.ini
 								(never synced).
 							</p>
 							<ToggleRow

@@ -51,9 +51,9 @@ export function Footer() {
 		// Simba/Scripts). Skip every server call — session token, version
 		// lookup, storage download — and just run the local file.
 		const args = [
-			script.url, // path relative to Simba/Scripts, e.g. waspscripts.com/foo.simba
+			script.url, // path relative to Simba/Scripts, e.g. foo.simba
 			"local", // Simba version -> use the local Simba build (no download)
-			"none", // WaspLib -> use the local Includes copy (no download)
+			"none", // libraries -> use the local Includes copy (no download)
 			script.id,
 			script.protected.revision.toString(),
 			"" // no refresh token offline

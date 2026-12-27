@@ -10,7 +10,7 @@ use tauri_plugin_store::StoreExt;
 
 use crate::{
     client::{bring_window_to_top, list_processes, WindowMatch},
-    simba::{read_plugins_version, run_simba, run_simba_script},
+    simba::{run_simba, run_simba_script},
     LauncherVariables,
 };
 
@@ -322,19 +322,6 @@ pub async fn kill_orphan_script(pid: u32) -> Result<(), String> {
 }
 
 #[tauri::command]
-pub fn get_plugin_version(
-    launcher_vars: State<'_, Mutex<LauncherVariables>>,
-) -> Result<String, String> {
-    let path = {
-        let paths = launcher_vars.lock().unwrap();
-        paths.simba.clone()
-    };
-    let version_path = path.join("Plugins/wasp-plugins/version.simba");
-
-    read_plugins_version(&version_path).map_err(|e| e.to_string())
-}
-
-#[tauri::command]
 pub async fn list_clients() -> Result<Vec<WindowMatch>, String> {
     list_processes()
 }
@@ -425,7 +412,7 @@ fn first_comment(content: &str) -> String {
 }
 
 // osrs-bot / Elixer: read/write the AI-chat config (Configs/elixer.ini). This
-// is the same file the WaspLib antiban handler reads at runtime; it holds the
+// is the same file the antiban handler reads at runtime; it holds the
 // API key so it is gitignored. Simple single-section [AIChat] INI.
 fn elixer_ini_path(launcher: &State<'_, Mutex<LauncherVariables>>) -> PathBuf {
     let simba = launcher.lock().unwrap().simba.clone();
@@ -491,39 +478,40 @@ pub fn set_elixer_config(
     std::fs::write(&path, contents).map_err(|e| e.to_string())
 }
 
-// osrs-bot: read/write flags in Configs/wasplib.json — WaspLib's shared,
-// global config. Scripts flip these via their in-Simba GUI and the change
-// sticks across every script, so exposing the important ones (remote input)
-// in the launcher avoids one script silently breaking another.
-fn wasplib_config_path(launcher: &State<'_, Mutex<LauncherVariables>>) -> PathBuf {
+// osrs-bot: read/write flags in the shared, global script config. Scripts flip
+// these via their GUI and the change sticks across every script, so exposing
+// the important ones (remote input) in the launcher avoids one script silently
+// breaking another.
+fn shared_config_path(launcher: &State<'_, Mutex<LauncherVariables>>) -> PathBuf {
     let simba = launcher.lock().unwrap().simba.clone();
     simba.join("Configs").join("wasplib.json")
 }
 
 #[tauri::command]
-pub fn get_wasplib_config(
+pub fn get_shared_config(
     launcher: State<'_, Mutex<LauncherVariables>>,
 ) -> Result<serde_json::Value, String> {
-    let path = wasplib_config_path(&launcher);
+    let path = shared_config_path(&launcher);
     match std::fs::read_to_string(&path) {
         Ok(text) => serde_json::from_str(&text).map_err(|e| e.to_string()),
         Err(_) => Ok(json!({})),
     }
 }
 
-// Set one wasplib.json field. `value` is any JSON value (bool/number/string)
-// so the frontend can match WaspLib's existing types (some numbers are stored
-// as strings, e.g. max_actions "0.00"). `section` "" writes a top-level key;
-// otherwise it writes section.key, or section.sub.key when `sub` is set.
+// Set one field of the shared config. `value` is any JSON value
+// (bool/number/string) so the frontend can match the existing types (some
+// numbers are stored as strings, e.g. max_actions "0.00"). `section` "" writes
+// a top-level key; otherwise it writes section.key, or section.sub.key when
+// `sub` is set.
 #[tauri::command]
-pub fn set_wasplib_value(
+pub fn set_shared_value(
     launcher: State<'_, Mutex<LauncherVariables>>,
     section: String,
     sub: Option<String>,
     key: String,
     value: serde_json::Value,
 ) -> Result<(), String> {
-    let path = wasplib_config_path(&launcher);
+    let path = shared_config_path(&launcher);
     let mut cfg: serde_json::Value = std::fs::read_to_string(&path)
         .ok()
         .and_then(|t| serde_json::from_str(&t).ok())

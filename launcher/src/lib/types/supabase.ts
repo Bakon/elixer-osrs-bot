@@ -411,10 +411,6 @@ export type Database = {
         Args: Record<PropertyKey, never>
         Returns: string
       }
-      get_wasplib_hash: {
-        Args: Record<PropertyKey, never>
-        Returns: string
-      }
     }
     Enums: {
       [_ in never]: never
@@ -595,21 +591,18 @@ export type Database = {
           id: string
           revision: number
           simba: string
-          wasplib: string
         }
         Insert: {
           files?: string[]
           id?: string
           revision: number
           simba?: string
-          wasplib?: string
         }
         Update: {
           files?: string[]
           id?: string
           revision?: number
           simba?: string
-          wasplib?: string
         }
         Relationships: [
           {
@@ -625,24 +618,6 @@ export type Database = {
             referencedColumns: ["id"]
           },
         ]
-      }
-      wasplib: {
-        Row: {
-          created_at: string
-          simba: string
-          version: string
-        }
-        Insert: {
-          created_at?: string
-          simba: string
-          version: string
-        }
-        Update: {
-          created_at?: string
-          simba?: string
-          version?: string
-        }
-        Relationships: []
       }
     }
     Views: {
