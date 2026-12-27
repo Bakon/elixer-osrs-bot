@@ -5,6 +5,8 @@
 		"43fb935e-03f8-4738-aa49-834ac2b8a7ed": "works",
 		"50223476-286c-49c5-b29f-36ed5bf6dae6": "works",
 		"6b89f2d1-3fea-42dd-955e-0184c4487646": "works",
+		"76a32464-6be0-40df-8ee7-4d1d9c05be6c": "works",
+		"7ab2acdb-3272-4006-aa1b-e5ab8c6eed18": "works",
 		"7bc987a4-3f39-4dd1-840a-6c298132db22": "works",
 		"9bc73a97-4b58-47c9-a43a-f20c182fcd86": "works",
 		"a17eeda7-b3e7-4aba-9d9a-cc2d338e41ba": "broken",
@@ -16,6 +18,7 @@
 		"cooking": "works",
 		"e8df872a-afaf-44b8-9fc5-eef079ada50b": "works",
 		"f2a05a97-631a-4283-81c0-690b828402ca": "works",
+		"f4e5d8e1-468c-496c-ac9c-504331e0ea4e": "works",
 		"f8daec32-1d6f-4465-9634-ff12604b60ad": "works",
 		"fishing": "works",
 		"hcim-helper-v2": "works",
@@ -24,7 +27,9 @@
 		"runecrafter": "works",
 		"woodcutter": "works"
 	},
-	"disabled": [],
+	"disabled": [
+		"354a829c-192a-49cf-afa3-e1dff830a5cf"
+	],
 	"overrides": {
 		"003b8e09-e988-42ca-b261-b2b76d131800": {
 			"title": "Thieving (Pickpocket)"

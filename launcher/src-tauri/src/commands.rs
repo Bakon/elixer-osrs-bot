@@ -573,6 +573,10 @@ fn collect_scripts(dir: &std::path::Path, base: &std::path::Path, out: &mut Vec<
             }
             collect_scripts(&path, base, out);
         } else if path.extension().and_then(|e| e.to_str()) == Some("simba") {
+            // The launcher's own clean-up after a stop, not a script to run.
+            if path.file_name().and_then(|n| n.to_str()) == Some(crate::simba::RELEASE_CLIENT_SCRIPT) {
+                continue;
+            }
             let stem = path
                 .file_stem()
                 .and_then(|s| s.to_str())

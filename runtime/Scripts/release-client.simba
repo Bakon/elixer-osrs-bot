@@ -10,8 +10,7 @@ Gives a game client back after a script stopped:
 - wipes what the script drew on the client;
 - turns your own mouse and keyboard back on in the client.
 
-The launcher runs this by itself after a script stops. If a client still
-ignores your mouse, select that client below and press Run.
+The launcher runs this by itself after a script stops.
 *)
 program ReleaseClient;
 {$loadlib ../Includes/SRL-T/plugins/libremoteinput/libremoteinput}
