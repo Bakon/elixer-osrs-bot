@@ -12,7 +12,6 @@
 		"a17eeda7-b3e7-4aba-9d9a-cc2d338e41ba": "broken",
 		"a3626cb3-395a-4b68-a793-921c8f3c20f0": "works",
 		"ardy-knights": "works",
-		"b8297207-a728-420b-a4f3-f4f16993f956": "works",
 		"b97a7bdf-4d8b-4cfb-ae20-736a5f238c1e": "broken",
 		"chompy": "works",
 		"cooking": "works",
@@ -151,10 +150,6 @@
 		"b38bc44b-b24e-465c-9200-84259e223052": {
 			"category": "misc",
 			"title": "Misc (Collector)"
-		},
-		"b8297207-a728-420b-a4f3-f4f16993f956": {
-			"category": "farming",
-			"title": "Farming (Solo Farm & Birdhouse)"
 		},
 		"b97a7bdf-4d8b-4cfb-ae20-736a5f238c1e": {
 			"title": "Slayer (Nightmare Zone)"
