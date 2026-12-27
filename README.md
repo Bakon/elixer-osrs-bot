@@ -27,8 +27,8 @@ scripts. The only other thing you need is RuneLite.
 The [Releases page](https://github.com/Bakon/elixer-osrs-bot/releases/latest)
 has the same zip, plus two files you can ignore:
 
-- `elixer-launcher.exe`: what the Update button downloads to update the
-  launcher itself.
+- `elixer-launcher.exe`: just the launcher, without the scripts. The Update
+  button uses it to update your launcher, so you never need it yourself.
 - "Source code": GitHub adds that to every release automatically.
 
 ## Setup (one time)
@@ -38,7 +38,7 @@ has the same zip, plus two files you can ignore:
 Extract the whole zip to a fixed place, for example your Desktop. Keep
 `Elixer Scripts.exe` next to the `runtime` folder; never move it out.
 
-### 2. Load the bot profile in RuneLite
+### 2. Load the Bare profile in RuneLite
 
 The bot reads the screen, so RuneLite plugins and overlays can confuse it.
 Don't just make a new profile: RuneLite switches a lot of plugins on in a new
@@ -48,9 +48,9 @@ profile the scripts are made on, with those plugins off.
 1. Open RuneLite like you normally do (Jagex Launcher → RuneLite).
 2. Click the wrench icon (Configuration) on the right, then the **Profiles**
    tab at the top.
-3. Click **Import profile** and pick `RuneLite bot profile.properties` from
-   the folder you unzipped.
-4. Rename the profile it adds to `bot` and double-click it to make it active
+3. Click **Import profile** and pick `Bare profile.properties` from the
+   folder you unzipped.
+4. Rename the profile it adds to `Bare` and double-click it to make it active
    (an orange line means active).
 5. Close the RuneLite sidebar (the arrow on the right edge), so only the game
    is visible. Never open it while a script is running.
@@ -98,7 +98,7 @@ extract it over your folder, choosing "Replace the files".
 - **Mouse does nothing, or the script can't find the client**: your antivirus
   may have removed a file. Add the folder as an exception in Windows Security,
   then extract the zip again.
-- **The script misclicks or reads the screen wrong**: you're not on the `bot`
+- **The script misclicks or reads the screen wrong**: you're not on the `Bare`
   profile, switched plugins on there, the sidebar is open, or the layout isn't
   "Fixed - Classic".
 - **RuneLite ignores your mouse after a script stopped, or keeps holding shift
@@ -118,7 +118,7 @@ committed in `runtime/` together with its libraries.
 
 ```
 elixer-osrs-bot/
-├── docs/                        # audits, roadmap, the RuneLite bot profile
+├── docs/                        # audits, roadmap, the Bare RuneLite profile
 ├── launcher/                    # desktop app: Tauri 2 + React 19 (Vite)
 │   ├── src/                     # React frontend
 │   └── src-tauri/               # Rust backend (Simba runner, updater)
