@@ -132,7 +132,8 @@ end;
 // osrs-bot: right after a script stops, the launcher gives its client back
 // (Release Client) for a few seconds and marks that with CLIENT_RELEASE_FILE.
 // Two scripts working one client at once garble each other's input, so wait
-// for it. A file the launcher left behind is cleared after 25 s.
+// for it. A file the launcher left behind is cleared after 45 s (two releases
+// in a row, each capped at 20 s).
 procedure TRemoteInput.WaitForClientRelease();
 var
   marker: String;
@@ -143,7 +144,7 @@ begin
     Exit;
 
   Self.DebugLn('Elixer: waiting for the client to be given back');
-  giveUp := GetTickCount() + 25000;
+  giveUp := GetTickCount() + 45000;
   while FileExists(marker) do
   begin
     if GetTickCount() > giveUp then

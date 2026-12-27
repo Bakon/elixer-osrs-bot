@@ -123,9 +123,11 @@ class ChannelManager extends Store {
 		}
 		this.processes = [...this.processes, id]
 
+		// A script's last lines (often why it ended) can arrive just after
+		// process-finished; its pipe carries nothing else, so keep them.
 		channel.onmessage = (msg: string) => {
 			const entry = this.channels[id]
-			if (!entry || entry.stopped) {
+			if (!entry) {
 				return
 			}
 

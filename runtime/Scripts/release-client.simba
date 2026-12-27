@@ -53,7 +53,16 @@ end;
 
 var
   pid: Int32;
+  marker: String;
+  giveUp: UInt64;
 begin
+  // Run by hand right after a script stopped: let the launcher finish giving
+  // this client back first (only runs by hand get CLIENT_RELEASE_FILE).
+  marker := GetEnvironmentVariable('CLIENT_RELEASE_FILE');
+  giveUp := GetTickCount() + 45000;
+  while (marker <> '') and FileExists(marker) and (GetTickCount() < giveUp) do
+    Wait(100);
+
   pid := StrToIntDef(GetEnvironmentVariable('TARGET_PID'), 0);
   if pid > 0 then
     ReleaseClient(pid)

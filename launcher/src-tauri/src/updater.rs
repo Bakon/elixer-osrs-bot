@@ -404,6 +404,12 @@ pub fn run_update(
     let Ok(_updating) = UPDATING.try_lock() else {
         return Err("An update is already running".into());
     };
+    // A client still being given back after a stop takes a few seconds; the
+    // user already stopped everything, so wait for it instead of refusing.
+    let since = std::time::Instant::now();
+    while crate::simba::releases_running() && since.elapsed().as_secs() < 45 {
+        std::thread::sleep(std::time::Duration::from_millis(200));
+    }
     // Swapping files (or restarting into a new launcher) under a running bot
     // could break it mid-run.
     if scripts_running()? {

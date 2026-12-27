@@ -3,7 +3,7 @@ use std::{
     io::{self, BufRead, BufReader},
     path::{Path, PathBuf},
     process::Stdio,
-    sync::Mutex,
+    sync::{Arc, Mutex},
     thread,
     time::{Duration, Instant},
 };
@@ -203,6 +203,19 @@ fn end_release(client_pid: u32) {
     }
 }
 
+// One release at a time per client: two at once garble each other's input.
+static CLIENT_TURNS: Mutex<Vec<(u32, Arc<Mutex<()>>)>> = Mutex::new(Vec::new());
+
+fn client_turn(client_pid: u32) -> Arc<Mutex<()>> {
+    let mut turns = CLIENT_TURNS.lock().unwrap();
+    if let Some((_, turn)) = turns.iter().find(|(pid, _)| *pid == client_pid) {
+        return turn.clone();
+    }
+    let turn = Arc::new(Mutex::new(()));
+    turns.push((client_pid, turn.clone()));
+    turn
+}
+
 pub fn releases_running() -> bool {
     !RELEASING.lock().unwrap().is_empty()
 }
@@ -234,11 +247,15 @@ pub fn release_client(path: &Path, client_pid: u32) {
         return;
     };
 
+    let turn = client_turn(client_pid);
+    let _turn = turn.lock().unwrap_or_else(|e| e.into_inner());
+
     let mut cmd = std::process::Command::new(exe);
     cmd.current_dir(path)
         .arg("--run")
         .arg(&script)
         .env("TARGET_PID", client_pid.to_string())
+        .env_remove("CLIENT_RELEASE_FILE")
         .stdout(Stdio::piped())
         .stderr(Stdio::null());
     no_window(&mut cmd);
