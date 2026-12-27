@@ -21,8 +21,8 @@ export function RunningLog() {
 
 	return (
 		<div className={styles.log}>
-			{logs.map((log, i) => (
-				<span key={i}>
+			{logs.map((log) => (
+				<span key={log.id}>
 					<span style={{ color: `#${log.color}` }}>{log.text}</span>
 					{log.close && <br />}
 				</span>
