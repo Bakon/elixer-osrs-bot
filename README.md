@@ -88,9 +88,6 @@ dot; hover it to see what changed. Stop your scripts, then click it. It only
 downloads what changed, updates the launcher too when needed, and never
 touches your account or settings.
 
-Launcher older than v2.2.9 (no Update button)? Download the zip once more and
-extract it over your folder, choosing "Replace the files".
-
 ## If something goes wrong
 
 - **"No scripts found"**: the zip isn't fully extracted, or you opened the exe
