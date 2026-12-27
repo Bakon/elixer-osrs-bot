@@ -14,12 +14,18 @@ export interface ChannelEntry {
 }
 
 export interface LogSegment {
+	id: number // stable React key, so trimming old lines doesn't re-render the rest
 	text: string
 	color: string
 	close: boolean
 }
 
 const MAX_LOGS = 5000
+
+// A script can print hundreds of lines a second. Redrawing the log for every
+// line managed about 12 lines a second; the rest piled up in memory until the
+// launcher, and the PC with it, crawled. Redraw at most this often instead.
+const LOG_REDRAW_MS = 100
 
 // "Stopping…" stays up at least this long after a Stop click, so a double
 // click can't land on the Close button that takes its place.
@@ -49,6 +55,7 @@ function parseLogMessage(msg: string): LogSegment[] {
 		if (type === 1) {
 			if (i > textStart) {
 				segments.push({
+					id: 0,
 					text: msg.slice(textStart, i),
 					color,
 					close: false
@@ -65,6 +72,7 @@ function parseLogMessage(msg: string): LogSegment[] {
 		else if (type === 2 && msg.slice(i + 3, i + 11) === "00000000") {
 			if (i > textStart) {
 				segments.push({
+					id: 0,
 					text: msg.slice(textStart, i),
 					color,
 					close: false
@@ -82,6 +90,7 @@ function parseLogMessage(msg: string): LogSegment[] {
 	// Remaining text
 	if (textStart < msg.length) {
 		segments.push({
+			id: 0,
 			text: msg.slice(textStart),
 			color,
 			close: true
@@ -96,6 +105,16 @@ function parseLogMessage(msg: string): LogSegment[] {
 
 class ChannelManager extends Store {
 	private _logsBuffer: Record<number, LogSegment[]> = {}
+	private _nextSegmentId = 0
+	private _redrawTimer: ReturnType<typeof setTimeout> | null = null
+
+	private scheduleRedraw() {
+		if (this._redrawTimer !== null) return
+		this._redrawTimer = setTimeout(() => {
+			this._redrawTimer = null
+			this.emit()
+		}, LOG_REDRAW_MS)
+	}
 
 	processes: number[] = []
 	channels: Record<number, ChannelEntry> = {}
@@ -132,16 +151,17 @@ class ChannelManager extends Store {
 			}
 
 			const buffer = this._logsBuffer[id]
-			const parsed = parseLogMessage(msg)
+			for (const segment of parseLogMessage(msg)) {
+				segment.id = this._nextSegmentId++
+				buffer.push(segment)
+			}
 
-			buffer.push(...parsed)
-
-			while (buffer.length > MAX_LOGS) {
-				buffer.shift()
+			if (buffer.length > MAX_LOGS) {
+				buffer.splice(0, buffer.length - MAX_LOGS)
 			}
 
 			entry.version++
-			this.emit()
+			this.scheduleRedraw()
 		}
 
 		this.emit()
