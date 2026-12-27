@@ -144,6 +144,8 @@ begin
   Result += ' Total Profit  : ' + SRL.FormatNumber(Self.TotalProfit, 2);
   Result += ' Profit/Hour   : ' + SRL.FormatNumber(NumberPerHour(Self.TotalProfit, elapsedTime), 2);
 
+  Result += Antiban.ElixerTimeReport(WLSettings.GetObject('antiban').getBoolean('breaks'));
+
   Result += ' ' + Self.Welcome + ' Elixer Scripts';
 end;
 
@@ -187,6 +189,15 @@ begin
 
     Self.PreviousAction := Self.Action;
     Exit;
+  end;
+
+  // osrs-bot: BuildTextReport returns its cached array while the action is
+  // unchanged; rebuild it for the timed print so the values (and not the
+  // antiban callbacks' 'Breaking'/'Antiban' lines) are current.
+  if Self.Action = Self.PreviousAction then
+  begin
+    Self.PreviousAction := '';
+    ProgressReport.ProgressArray := Self.BuildTextReport();
   end;
 
   WriteLn();

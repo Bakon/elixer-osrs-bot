@@ -1498,66 +1498,19 @@ begin
   inherited;
 end;
 
-function TAntiban.NextBreak(): PBreakTask;
-var
-  I : Int32;
-  ShortestLength : Double;
-  ShortestIndex : Int32;
-begin
-  case Length(Self.Breaks) of
-    0: Exit;
-    1: Exit(@Self.Breaks[0]);
-  end;
-
-  ShortestIndex := 0;
-  ShortestLength := Self.Breaks[0].NextAtTime - GetTimeRunning;
-
-  for I := 1 to High(Self.Breaks) do
-    if (Self.Breaks[0].NextAtTime - GetTimeRunning) < ShortestLength then begin
-      ShortestLength := Self.Breaks[0].NextAtTime - GetTimeRunning;
-      ShortestIndex := I;
-    end;
-
-  Result := @Self.Breaks[ShortestIndex];
-end;
-
-function TAntiban.NextSleep(): PSleepTask;
-var
-  I : Int32;
-  ShortestLength : Double;
-  ShortestIndex : Int32;
-begin
-  case Length(Self.Sleeps) of
-    0: Exit;
-    1: Exit(@Self.Sleeps[0]);
-  end;
-
-  ShortestIndex := 0;
-  ShortestLength := Self.Sleeps[0].NextAtTime - GetTimeRunning;
-
-  for I := 1 to High(Self.Sleeps) do
-    if (Self.Sleeps[0].NextAtTime - GetTimeRunning) < ShortestLength then begin
-      ShortestLength := Self.Sleeps[0].NextAtTime - GetTimeRunning;
-      ShortestIndex := I;
-    end;
-
-  Result := @Self.Sleeps[ShortestIndex];
-end;
-
 procedure TMoleFighter.PrintReport();
-var
-  NextBreak : PBreakTask;
-  NextSleep : PSleepTask;
 begin
   Writeln('~~~~~~~~~Giant Mole Fighter~~~~~~~~~');
   WriteLn('Runtime: ', SRL.MsToTime(Self.Runtime.ElapsedTime, Time_Short));
   Writeln('Kill Count: ' + ToStr(Self.LastReadKillCount - Self.StartingKillCount) +
           '(' + ToStr(NumberPerHour(Self.LastReadKillCount - Self.StartingKillCount, Self.Runtime.ElapsedTime)) + '/H)');
 
-  if (NextBreak := Antiban.NextBreak) <> nil then
-    Writeln('Next break in: ', SRL.MsToTime(Round(NextBreak^.NextAtTime - GetTimeRunning), Time_Short));
-  if (NextSleep := Antiban.NextSleep) <> nil then
-    Writeln('Next sleep in: ', SRL.MsToTime(Round(NextSleep^.NextAtTime - GetTimeRunning), Time_Short));
+  WriteLn('Playtime: ', Antiban.ElixerTimeText(Antiban.ElixerPlaytime()));
+  WriteLn('Total time: ', Antiban.ElixerTimeText(Antiban.ElixerTotalTime()));
+  WriteLn('Break time: ', Antiban.ElixerTimeText(Antiban.BreakTotalMs));
+  WriteLn('Sleep time: ', Antiban.ElixerTimeText(Antiban.SleepTotalMs));
+  WriteLn('Next break: ', Antiban.ElixerNextBreak());
+  WriteLn('Next sleep: ', Antiban.ElixerNextSleep());
 end;
 
 function TMoleFighter.Loot(): Boolean;

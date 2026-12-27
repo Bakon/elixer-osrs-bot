@@ -770,10 +770,12 @@ begin
   WriteLn(padR('| Gems/Hr: ' + '(' + ToStr(GemsPerHour) + '/H)', 36, ' ') + '|');
   WriteLn(padR('| XP Gained: ' + ToStr(Floor(XPGained)), 36, ' ') + '|');
   WriteLn(padR('| XP/Hr: ' + ToStr(XPPerHour), 36, ' ') + '|');
-  if Antiban.Breaks <> [] then
-    WriteLn(padR('| Next break: ' + SRL.MsToTime(Max(0, Round(Antiban.Breaks[0].NextAtTime - GetTimeRunning())), Time_Short), 36, ' ') + '|');
-  if Antiban.Sleeps <> [] then
-    WriteLn(padR('| Next sleep: ' + SRL.MsToTime(Max(0, Round(Antiban.Sleeps[0].NextAtTime - GetTimeRunning())), Time_Short), 36, ' ') + '|');
+  WriteLn(padR('| Playtime: ' + Antiban.ElixerTimeText(Antiban.ElixerPlaytime()), 36, ' ') + '|');
+  WriteLn(padR('| Total time: ' + Antiban.ElixerTimeText(Antiban.ElixerTotalTime()), 36, ' ') + '|');
+  WriteLn(padR('| Break time: ' + Antiban.ElixerTimeText(Antiban.BreakTotalMs), 36, ' ') + '|');
+  WriteLn(padR('| Sleep time: ' + Antiban.ElixerTimeText(Antiban.SleepTotalMs), 36, ' ') + '|');
+  WriteLn(padR('| Next break: ' + Antiban.ElixerNextBreak(), 36, ' ') + '|');
+  WriteLn(padR('| Next sleep: ' + Antiban.ElixerNextSleep(), 36, ' ') + '|');
   if self.DoBHRuns then
     WriteLn(padR('| Next BH run: ' + SRL.MsToTime(BirdHouseRunner.ScriptIntervalTimer.TimeRemaining(), TTimeFormat.Time_Short), 36, ' ') + '|');
   if self.DoFarmRuns then

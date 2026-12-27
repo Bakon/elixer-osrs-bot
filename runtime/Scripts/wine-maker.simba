@@ -210,10 +210,12 @@ begin
   WriteLn(padR('| Wines/Hr: ' + IntToStr(Round(WineCount / (RunTime / 3600000))), 28, ' ') + '|');
   WriteLn(padR('| Max XP: ' + ToString(Round(WineCount * 200)), 28, ' ') + '|');
   WriteLn(padR('| Max XP/Hr: ' + ToString(Round((WineCount * 200) / (RunTime / 3600000))), 28, ' ') + '|');
-  if Antiban.Breaks <> [] then
-    WriteLn(padR('| Next break: ' + SRL.MsToTime(Max(0, Round(Antiban.Breaks[0].NextAtTime - GetTimeRunning())), Time_Short), 28, ' ') + '|');
-  if Antiban.Sleeps <> [] then
-    WriteLn(padR('| Next sleep: ' + SRL.MsToTime(Max(0, Round(Antiban.Sleeps[0].NextAtTime - GetTimeRunning())), Time_Short), 28, ' ') + '|');
+  WriteLn(padR('| Playtime: ' + Antiban.ElixerTimeText(Antiban.ElixerPlaytime()), 28, ' ') + '|');
+  WriteLn(padR('| Total time: ' + Antiban.ElixerTimeText(Antiban.ElixerTotalTime()), 28, ' ') + '|');
+  WriteLn(padR('| Break time: ' + Antiban.ElixerTimeText(Antiban.BreakTotalMs), 28, ' ') + '|');
+  WriteLn(padR('| Sleep time: ' + Antiban.ElixerTimeText(Antiban.SleepTotalMs), 28, ' ') + '|');
+  WriteLn(padR('| Next break: ' + Antiban.ElixerNextBreak(), 28, ' ') + '|');
+  WriteLn(padR('| Next sleep: ' + Antiban.ElixerNextSleep(), 28, ' ') + '|');
   if Self.ShutdownTime > 0 then
     WriteLn(padR('| Shutdown: ' + ToStr(SRL.MsToTime(Self.ShutdownTime - GetTimeRunning, Time_Short)), 28, ' ') + '|');
   WriteLn('|===========================|');

@@ -792,10 +792,12 @@ begin
   WriteLn(padR('| Currently buying: ' + Self.ShopFor, 31, ' ') + '|');
   WriteLn(padR('| Bought: ' + IntToStr(BuyCount), 31, ' ') + '|');
   WriteLn(padR('| Bought/Hr: ' + IntToStr(Round(BuyCount / (GetTimeRunning() / 3600000))), 31, ' ') + '|');
-  if Antiban.Breaks <> [] then
-    WriteLn(padR('| Next break: ' + SRL.MsToTime(Max(0, Round(Antiban.Breaks[0].NextAtTime - GetTimeRunning())), Time_Short), 31, ' ') + '|');
-  if Antiban.Sleeps <> [] then
-    WriteLn(padR('| Next sleep: ' + SRL.MsToTime(Max(0, Round(Antiban.Sleeps[0].NextAtTime - GetTimeRunning())), Time_Short), 31, ' ') + '|');
+  WriteLn(padR('| Playtime: ' + Antiban.ElixerTimeText(Antiban.ElixerPlaytime()), 31, ' ') + '|');
+  WriteLn(padR('| Total time: ' + Antiban.ElixerTimeText(Antiban.ElixerTotalTime()), 31, ' ') + '|');
+  WriteLn(padR('| Break time: ' + Antiban.ElixerTimeText(Antiban.BreakTotalMs), 31, ' ') + '|');
+  WriteLn(padR('| Sleep time: ' + Antiban.ElixerTimeText(Antiban.SleepTotalMs), 31, ' ') + '|');
+  WriteLn(padR('| Next break: ' + Antiban.ElixerNextBreak(), 31, ' ') + '|');
+  WriteLn(padR('| Next sleep: ' + Antiban.ElixerNextSleep(), 31, ' ') + '|');
   if Self.ShutdownTime > 0 then
     WriteLn(padR('| Shutdown: ' + ToStr(SRL.MsToTime(Self.ShutdownTime - GetTimeRunning, Time_Short)), 31, ' ') + '|');
   WriteLn('|==============================|');

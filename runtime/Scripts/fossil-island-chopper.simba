@@ -53,8 +53,6 @@ type
     BankItems           : TBankItemArray;
     MyPos               : TPoint;
     PlankLimit          : Int32;
-    TakeBreaks,
-    TakeSleeps,
     DoFarmRuns,
     DoBHRuns           : Boolean;
   end;
@@ -528,17 +526,18 @@ begin
     if not DEBUG_MODE then ClearDebug();
   end;
 
-  if Self.TakeBreaks then
-  begin
-    SArr += 'Until break';
-    VArr += SRL.MsToTime(Max(0, Round(Antiban.Breaks[0].NextAtTime - Self.Runtime.ElapsedTime())), TIME_BARE);
-  end;
-
-  if Self.TakeSleeps then
-  begin
-    SArr += 'Until sleep';
-    VArr += SRL.MsToTime(Max(0, Round(Antiban.Sleeps[0].NextAtTime - Self.Runtime.ElapsedTime())), TIME_BARE);
-  end;
+  SArr += 'Playtime';
+  VArr += Antiban.ElixerTimeText(Antiban.ElixerPlaytime());
+  SArr += 'Total time';
+  VArr += Antiban.ElixerTimeText(Antiban.ElixerTotalTime());
+  SArr += 'Break time';
+  VArr += Antiban.ElixerTimeText(Antiban.BreakTotalMs);
+  SArr += 'Sleep time';
+  VArr += Antiban.ElixerTimeText(Antiban.SleepTotalMs);
+  SArr += 'Next break';
+  VArr += Antiban.ElixerNextBreak();
+  SArr += 'Next sleep';
+  VArr += Antiban.ElixerNextSleep();
 
   if Self.DoFarmRuns then
   begin
@@ -1852,8 +1851,7 @@ begin
 
   // osrs-bot: breaks, sleeps, tasks, biohash and the attention engine
   // (off-client AFK park / attention profile) now all come from the shared
-  // Antiban Manager tab, like every other Elixer script. TakeBreaks/TakeSleeps
-  // only drive the on-screen "next break/sleep" HUD lines.
+  // Antiban Manager tab, like every other Elixer script.
   Antiban.Setup();
 
   // Script-specific extras on top of the shared tasks/breaks. They must come
@@ -1862,12 +1860,6 @@ begin
   Antiban.AddTask(ONE_MINUTE*15,  @Self.HoverPlayer, Randomness);
   Antiban.AddTask(ONE_MINUTE*13,  @Self.HoverItem, Randomness);
   Antiban.AddBreak(ONE_MINUTE*29,  ONE_SECOND*30, Randomness, 0.0);
-
-  try
-    Self.TakeBreaks := WLSettings.GetObject('antiban').getBoolean('breaks');
-    Self.TakeSleeps := WLSettings.GetObject('antiban').getJSONObject('sleep').getBoolean('enabled');
-  except
-  end;
 
   // osrs-bot: a birdhouse "run now" normally routes through USE_BANK, which
   // always walks to the bank first. If we're already kitted (started standing

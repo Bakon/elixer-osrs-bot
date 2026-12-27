@@ -492,23 +492,20 @@ var
 begin
   ClearDebug();
 
-  if WLSettings.GetObject('antiban').getBoolean('breaks') and (Length(Antiban.Breaks) > 1) then
-    ProgReport(1, 'Kebbit Hunter', '', Self.Version,
-                    ['Runtime', 'Kebbits caught', 'XP gained','Success rate', 'Until break', 'Shutdown'],
-                    [SRL.MsToTime(GetTimeRunning, Time_Short),
-                     ToStr(Self.CatchCount, '(', Round(Self.CatchCount / (RunTime / 1000 / 60 / 60)), ' / hr)'),
-                     ToStr(XP, '(', Round(XP / (RunTime / 1000 / 60 / 60)), ' / hr)'),
-                     ToStr(Round(Rate*100), '%'),
-                     Antiban.TimeUntilBreak(Antiban.Breaks[1]),
-                     SRL.MsToTime(Self.ShutdownTime-GetTimeRunning, Time_Short)])
-  else
-    ProgReport(1, 'Kebbit Hunter', '', Self.Version,
-                    ['Runtime', 'Kebbits caught', 'XP gained','Success rate', 'Shutdown'],
-                    [SRL.MsToTime(GetTimeRunning, Time_Short),
-                     ToStr(Self.CatchCount, '(', Round(Self.CatchCount / (RunTime / 1000 / 60 / 60)), ' / hr)'),
-                     ToStr(XP, '(', Round(XP / (RunTime / 1000 / 60 / 60)), ' / hr)'),
-                     ToStr(Round(Rate*100), '%'),
-                     SRL.MsToTime(Self.ShutdownTime-GetTimeRunning, Time_Short)]);
+  ProgReport(1, 'Kebbit Hunter', '', Self.Version,
+                  ['Runtime', 'Kebbits caught', 'XP gained','Success rate',
+                   'Playtime', 'Total time', 'Break time', 'Sleep time', 'Next break', 'Next sleep', 'Shutdown'],
+                  [SRL.MsToTime(GetTimeRunning, Time_Short),
+                   ToStr(Self.CatchCount, '(', Round(Self.CatchCount / (RunTime / 1000 / 60 / 60)), ' / hr)'),
+                   ToStr(XP, '(', Round(XP / (RunTime / 1000 / 60 / 60)), ' / hr)'),
+                   ToStr(Round(Rate*100), '%'),
+                   Antiban.ElixerTimeText(Antiban.ElixerPlaytime()),
+                   Antiban.ElixerTimeText(Antiban.ElixerTotalTime()),
+                   Antiban.ElixerTimeText(Antiban.BreakTotalMs),
+                   Antiban.ElixerTimeText(Antiban.SleepTotalMs),
+                   Antiban.ElixerNextBreak(),
+                   Antiban.ElixerNextSleep(),
+                   SRL.MsToTime(Self.ShutdownTime-GetTimeRunning, Time_Short)]);
 end;
 
 function TScript.GetKebbits(SortPt: TPoint): TPointArray;

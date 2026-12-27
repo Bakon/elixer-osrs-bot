@@ -2603,6 +2603,12 @@ begin
     WriteLn(SRL.TimeStamp(), ':[Rumours]: ', Total, Hourly);
   end;
 
+  WriteLn(SRL.TimeStamp(), ':[Playtime]: ', Antiban.ElixerTimeText(Antiban.ElixerPlaytime()),
+          ' (total ', Antiban.ElixerTimeText(Antiban.ElixerTotalTime()),
+          ', breaks ', Antiban.ElixerTimeText(Antiban.BreakTotalMs),
+          ', sleeps ', Antiban.ElixerTimeText(Antiban.SleepTotalMs), ')');
+  WriteLn(SRL.TimeStamp(), ':[Next]: break ', Antiban.ElixerNextBreak(), ', sleep ', Antiban.ElixerNextSleep());
+
   ReportTimer.Reset();
 end;
 

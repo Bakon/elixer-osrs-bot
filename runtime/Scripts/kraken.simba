@@ -95,6 +95,10 @@ begin
 
   inherited;
 
+  // Run never checks sleeps (DoAntiban(..., False)), so drop the scheduled one;
+  // the report then shows 'Next sleep: off' instead of a sleep that never comes.
+  Antiban.Sleeps := [];
+
   Map.SetupChunks([Chunk(Box(35,56,36,56), 0), Chunk(Box(35,156,35,156), 0), Chunk(Box(48,54,50,53), 0)]);
   Objects.Setup(Map.Objects(), @Map.Walker);
 
@@ -556,6 +560,8 @@ type
 procedure TKrakenConfig.Run(); override;
 var
   tab: TTabSheet;
+  field: String;
+  panel: TControl;
 begin
   Self.Setup('Kraken');
   Self.Start.SetOnClick(@Self.StartScript);
@@ -588,6 +594,14 @@ begin
   LootHandler.Setup('Kraken', 5000);
   Self.CreateLootManager();
   Self.CreateAntibanManager();
+  // Kraken keeps its own short breaks (TAntiban.SetupBreaks above), so the
+  // Antiban Manager's min/max playtime and break fields don't apply here.
+  for field in ['ab_play_min_panel', 'ab_play_max_panel', 'ab_break_min_panel', 'ab_break_max_panel'] do
+  begin
+    panel := Self.Form.GetChild(field);
+    if panel <> nil then
+      panel.setVisible(False);
+  end;
   Self.CreateGeneralSettings();
 
   inherited;

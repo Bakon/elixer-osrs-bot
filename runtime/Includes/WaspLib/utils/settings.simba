@@ -83,6 +83,70 @@ type
     BankLocation: EWLBankLocation;
   end;
 
+// osrs-bot: the Antiban Manager break schedule, saved per script under
+// antiban.break_times.<script file name>: play_min/play_max = minutes of play
+// before a break, break_min/break_max = minutes per break. Missing, empty or
+// non-numeric values use the defaults; kept within 1..1440.
+function TWLSettings.GetBreakMinutes(key: String): Int32;
+var
+  json: TJSONObject;
+  script: String;
+begin
+  case key of
+    'play_min':  Result := 55;
+    'play_max':  Result := 90;
+    'break_min': Result := 10;
+    'break_max': Result := 20;
+  end;
+
+  script := ExtractFileName(ScriptName);
+  try
+    json := Self.GetObject('antiban');
+    if json <> nil then
+      if json.has('break_times') then
+      begin
+        json := json.getJSONObject('break_times');
+        if json.has(script) then
+        begin
+          json := json.getJSONObject(script);
+          if json.has(key) then
+            Result := StrToIntDef(Trim(json.getString(key)), Result);
+        end;
+      end;
+  except
+  end;
+
+  Result := EnsureRange(Result, 1, 1440);
+end;
+
+procedure TWLSettings.SetBreakMinutes(key, value: String);
+var
+  antiban, times, mine: TJSONObject;
+  script: String;
+begin
+  antiban := Self.GetObject('antiban');
+  if antiban = nil then
+    Exit;
+  script := ExtractFileName(ScriptName);
+
+  if not antiban.has('break_times') then
+  begin
+    times.Init();
+    antiban.Put('break_times', times);
+  end;
+  times := antiban.getJSONObject('break_times');
+
+  if not times.has(script) then
+  begin
+    mine.Init();
+    times.Put(script, mine);
+  end;
+  mine := times.getJSONObject(script);
+
+  mine.Put(key, Trim(value));
+  Self.SaveConfig();
+end;
+
 procedure TWLSettings.Setup(jsonFile: String = ScriptName); override;
 var
   json: TJSONObject;

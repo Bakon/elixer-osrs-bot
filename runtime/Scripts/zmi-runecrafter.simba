@@ -589,15 +589,18 @@ begin
   VarNames += 'Essence used';
   VarValues += ToStr(Self.EssenceUsed) + '(' + ToStr(NumberPerHour(Self.EssenceUsed, Self.Runtime.ElapsedTime)) + '/H)';
 
-  if Length(Antiban.Breaks) > 0 then begin
-    VarNames  += 'Next break';
-    VarValues += SRL.MsToTime(Max(0, Round(Antiban.Breaks[0].NextAtTime - GetTimeRunning())), Time_Short);
-  end;
-
-  if Length(Antiban.Sleeps) > 0 then begin
-    VarNames  += 'Next sleep';
-    VarValues += SRL.MsToTime(Max(0, Round(Antiban.Sleeps[0].NextAtTime - GetTimeRunning())), Time_Short);
-  end;
+  VarNames  += 'Playtime';
+  VarValues += Antiban.ElixerTimeText(Antiban.ElixerPlaytime());
+  VarNames  += 'Total time';
+  VarValues += Antiban.ElixerTimeText(Antiban.ElixerTotalTime());
+  VarNames  += 'Break time';
+  VarValues += Antiban.ElixerTimeText(Antiban.BreakTotalMs);
+  VarNames  += 'Sleep time';
+  VarValues += Antiban.ElixerTimeText(Antiban.SleepTotalMs);
+  VarNames  += 'Next break';
+  VarValues += Antiban.ElixerNextBreak();
+  VarNames  += 'Next sleep';
+  VarValues += Antiban.ElixerNextSleep();
 
   Self.DebugLn('');
   ProgReport(1, 'ZMI Runecrafter', 'Elixer', 'Rev '+{$MACRO SCRIPT_REVISION}, VarNames, VarValues);
@@ -1807,6 +1810,12 @@ begin
         WriteLn('Runtime       : ' + SRL.MsToTime(Runtime.ElapsedTime, Time_Short));
         WriteLn('Essence mined : ' + ToStr(Mined));
         WriteLn('Essence/H     : ' + ToStr(NumberPerHour(Mined, Runtime.ElapsedTime)));
+        WriteLn('Playtime      : ' + Antiban.ElixerTimeText(Antiban.ElixerPlaytime()));
+        WriteLn('Total time    : ' + Antiban.ElixerTimeText(Antiban.ElixerTotalTime()));
+        WriteLn('Break time    : ' + Antiban.ElixerTimeText(Antiban.BreakTotalMs));
+        WriteLn('Sleep time    : ' + Antiban.ElixerTimeText(Antiban.SleepTotalMs));
+        WriteLn('Next break    : ' + Antiban.ElixerNextBreak());
+        WriteLn('Next sleep    : ' + Antiban.ElixerNextSleep());
         Continue(2);
       end;
     end;

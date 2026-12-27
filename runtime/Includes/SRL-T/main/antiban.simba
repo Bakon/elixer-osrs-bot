@@ -28,6 +28,10 @@ type
     LogoutChance: Double;
     StdVar: Double;
     NextAtTime, PrevAtTime: Double;
+    // osrs-bot: uniform ranges (ms) for AddBreakRange tasks; 0 = the stock
+    // Gaussian around Interval/Length. Kept last so positional literals such
+    // as [interval, length, logout, stdvar] still fill the original fields.
+    IntervalMin, IntervalMax, LengthMin, LengthMax: Double;
   end;
 
   PSleepTask = ^TSleepTask;
@@ -49,6 +53,11 @@ type
     Sleeps: array of TSleepTask;
     Breaks: array of TBreakTask;
     Tasks: array of TAntibanTask;
+
+    // osrs-bot: real time spent in TakeBreak/TakeSleep, and the GetTimeRunning()
+    // value at which play started (set once in WaspLib's TAntiban.Setup, so the
+    // settings window isn't counted). Used by the progress reports.
+    BreakTotalMs, SleepTotalMs, PlayStartMs: UInt64;
 
     Skills: array of ESkill;
     MinZoom, MaxZoom: Int32;
@@ -150,6 +159,41 @@ begin
   Self.Breaks += Task;
 end;
 
+// osrs-bot: logout chance for a break of lengthMs. The task's own value here;
+// WaspLib overrides it to scale with the length drawn for range breaks.
+function TAntiban.BreakLogoutChance(task: TBreakTask; {$H-}lengthMs: Double): Double;{$H+}
+begin
+  Result := task.LogoutChance;
+end;
+
+// osrs-bot: a uniform playtime from now until a range break (AddBreakRange)
+// comes next, between its IntervalMin and IntervalMax.
+procedure TAntiban.DrawNextRangeBreak(var task: TBreakTask);
+begin
+  task.NextAtTime := GetTimeRunning() + task.IntervalMin + Random() * (task.IntervalMax - task.IntervalMin);
+end;
+
+// osrs-bot: a repeating break whose playtime until the next occurrence and
+// whose length are drawn uniformly from [minInterval..maxInterval] and
+// [minLength..maxLength] (ms) every time. DoBreak does the drawing; StdVar 0
+// makes TakeBreak (and script copies of it) use the drawn values as-is.
+procedure TAntiban.AddBreakRange(minInterval, maxInterval, minLength, maxLength: Double; logoutChance: Double = 0.50);
+var
+  Task: TBreakTask;
+begin
+  Task.IntervalMin := Min(minInterval, maxInterval);
+  Task.IntervalMax := Max(minInterval, maxInterval);
+  Task.LengthMin := Min(minLength, maxLength);
+  Task.LengthMax := Max(minLength, maxLength);
+  Task.StdVar := 0;
+  Task.Interval := (Task.IntervalMin + Task.IntervalMax) / 2;
+  Task.Length := (Task.LengthMin + Task.LengthMax) / 2;
+  Task.LogoutChance := logoutChance;
+  Self.DrawNextRangeBreak(Task);
+
+  Self.Breaks += Task;
+end;
+
 procedure TAntiban.TakeSleep(var task: TSleepTask);
 var
   countdown: TCountDown;
@@ -194,6 +238,10 @@ begin
   end;
 
   Self.DebugLn('Sleep finished');
+
+  // osrs-bot: the sleep's real length, for the progress reports. Counted before
+  // OnFinishSleep, which some scripts use to end the script.
+  Self.SleepTotalMs += GetTickCount() - (countdown.Timeout - countdown.Length);
 
   if (@Self.OnFinishSleep <> nil) then
     Self.OnFinishSleep(@task);
@@ -267,6 +315,11 @@ begin
 
   Self.DebugLn('Break finished');
 
+  // osrs-bot: the break's real length incl. the idle-logout wait, for the
+  // progress reports. Counted before OnFinishBreak, which some scripts use to
+  // end the script.
+  Self.BreakTotalMs += GetTickCount() - (countdown.Timeout - countdown.Length);
+
   if (@Self.OnFinishBreak <> nil) then
     Self.OnFinishBreak(@task);
 
@@ -318,7 +371,20 @@ begin
   for I := 0 to High(Self.Breaks) do
     if GetTimeRunning() > Self.Breaks[I].NextAtTime then
     begin
+      // osrs-bot: a range break (AddBreakRange) draws this break's length and
+      // logout chance before TakeBreak, which uses them as-is (StdVar 0), and
+      // the playtime until its next occurrence afterwards.
+      if Self.Breaks[I].LengthMax > 0 then
+      begin
+        Self.Breaks[I].Length := Self.Breaks[I].LengthMin + Random() * (Self.Breaks[I].LengthMax - Self.Breaks[I].LengthMin);
+        Self.Breaks[I].LogoutChance := Self.BreakLogoutChance(Self.Breaks[I], Self.Breaks[I].Length);
+      end;
+
       Self.TakeBreak(Self.Breaks[I]);
+
+      if I <= High(Self.Breaks) then
+        if Self.Breaks[I].IntervalMax > 0 then
+          Self.DrawNextRangeBreak(Self.Breaks[I]);
 
       Result := True;
 
@@ -328,12 +394,18 @@ end;
 
 function TAntiban.DoSleep(): Boolean;
 var
-  I: Int32;
+  I, J: Int32;
 begin
   for I := 0 to High(Self.Sleeps) do
     if GetTimeRunning() > Self.Sleeps[I].NextAtTime then
     begin
       Self.TakeSleep(Self.Sleeps[I]);
+
+      // osrs-bot: after a sleep, range breaks start a fresh stretch of play, so
+      // the first break after waking comes no sooner than their minimum.
+      for J := 0 to High(Self.Breaks) do
+        if Self.Breaks[J].IntervalMax > 0 then
+          Self.DrawNextRangeBreak(Self.Breaks[J]);
 
       Result := True;
 

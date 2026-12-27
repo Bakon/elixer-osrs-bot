@@ -956,10 +956,12 @@ begin
   WriteLn(padR('| Total Exp Earned: ' + IntToStr(Myexp), 39, ' ') + '|');
   if self.CachedWorldHopEnabled then
     WriteLn(padR('| Next world hop in: ' + SRL.MsToTime(Self.NextWorldHopTime - GetTickCount(), Time_Short), 39, ' ') + '|');
-  if Antiban.Breaks <> [] then
-    WriteLn(padR('| Next break: ' + SRL.MsToTime(Max(0, Round(Antiban.Breaks[0].NextAtTime - RunTime)), Time_Short), 39, ' ') + '|');
-  if Antiban.Sleeps <> [] then
-    WriteLn(padR('| Next sleep: ' + SRL.MsToTime(Max(0, Round(Antiban.Sleeps[0].NextAtTime - RunTime)), Time_Short), 39, ' ') + '|');
+  WriteLn(padR('| Playtime: ' + Antiban.ElixerTimeText(Antiban.ElixerPlaytime()), 39, ' ') + '|');
+  WriteLn(padR('| Total time: ' + Antiban.ElixerTimeText(Antiban.ElixerTotalTime()), 39, ' ') + '|');
+  WriteLn(padR('| Break time: ' + Antiban.ElixerTimeText(Antiban.BreakTotalMs), 39, ' ') + '|');
+  WriteLn(padR('| Sleep time: ' + Antiban.ElixerTimeText(Antiban.SleepTotalMs), 39, ' ') + '|');
+  WriteLn(padR('| Next break: ' + Antiban.ElixerNextBreak(), 39, ' ') + '|');
+  WriteLn(padR('| Next sleep: ' + Antiban.ElixerNextSleep(), 39, ' ') + '|');
   if Self.ShutdownTime > 0 then
     WriteLn(padR('| Shutdown: ' + ToStr(SRL.MsToTime(Self.ShutdownTime - GetTimeRunning, Time_Short)), 39, ' ') + '|');
   WriteLn('|======================================|');

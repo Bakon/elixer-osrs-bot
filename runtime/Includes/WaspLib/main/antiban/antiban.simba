@@ -685,14 +685,50 @@ begin
   Self.OnStartTask := @OnStartAntibanTask;
 end;
 
+// osrs-bot: logout chance of the Antiban Manager break schedule, from the
+// length drawn for this break: 2 min 1%, 5 min 15%, 10 min 20% + BioHash,
+// 30+ min 50% + BioHash, linear in between, so longer breaks log out more often.
+function TAntiban.BreakLogoutChance(task: TBreakTask; lengthMs: Double): Double; override;
+var
+  m: Double;
+begin
+  if task.LengthMax <= 0 then
+  begin
+    Result := inherited(task, lengthMs);
+    Exit;
+  end;
+
+  m := lengthMs / ONE_MINUTE;
+  if m <= 2 then
+    Result := 0.01
+  else if m <= 5 then
+    Result := 0.01 + (m - 2) / 3 * 0.14
+  else if m <= 10 then
+    Result := 0.15 + (m - 5) / 5 * (0.05 + BioHash)
+  else if m <= 30 then
+    Result := 0.2 + BioHash + (m - 10) / 20 * 0.3
+  else
+    Result := 0.5 + BioHash;
+end;
+
+// osrs-bot: one break schedule from the Antiban Manager (saved per script): the
+// playtime before each break and its length are drawn uniformly from the
+// min/max set there.
 procedure TAntiban.SetupBreaks();
+var
+  playMin, playMax, breakMin, breakMax: Int32;
 begin
   if Self.Breaks <> [] then Exit;
 
-  Self.AddBreak(30  * ONE_MINUTE, 2  * ONE_MINUTE, 0.33, 0.01);
-  Self.AddBreak(45  * ONE_MINUTE, 5  * ONE_MINUTE, 0.33, 0.15);
-  Self.AddBreak(60  * ONE_MINUTE, 10 * ONE_MINUTE, 0.33, 0.2 + BioHash);
-  Self.AddBreak(120 * ONE_MINUTE, 30 * ONE_MINUTE, 0.33, 0.5 + BioHash);
+  playMin  := WLSettings.GetBreakMinutes('play_min');
+  playMax  := WLSettings.GetBreakMinutes('play_max');
+  breakMin := WLSettings.GetBreakMinutes('break_min');
+  breakMax := WLSettings.GetBreakMinutes('break_max');
+
+  Self.AddBreakRange(playMin * ONE_MINUTE, playMax * ONE_MINUTE,
+                     breakMin * ONE_MINUTE, breakMax * ONE_MINUTE);
+  Self.DebugLn('Breaks: after ' + ToStr(Min(playMin, playMax)) + '-' + ToStr(Max(playMin, playMax)) +
+               ' min of play, ' + ToStr(Min(breakMin, breakMax)) + '-' + ToStr(Max(breakMin, breakMax)) + ' min long');
 
   Self.OnBreaking := @OnBreakingTask;
 end;

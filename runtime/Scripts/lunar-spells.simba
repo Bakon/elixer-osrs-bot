@@ -2124,6 +2124,9 @@ begin
   WriteLn('     AIO Lunar Spells      ');
   WriteLn('========================================');
   WriteLn('   Runtime: ' + SRL.MsToTime(GetTimeRunning, Time_Short) + '   Script Speed: ' + ScriptSpeedToString(SCRIPTSPEED));
+  WriteLn('   Playtime: ' + Antiban.ElixerTimeText(Antiban.ElixerPlaytime()) + '   Total time: ' + Antiban.ElixerTimeText(Antiban.ElixerTotalTime()));
+  WriteLn('   Break time: ' + Antiban.ElixerTimeText(Antiban.BreakTotalMs) + '   Sleep time: ' + Antiban.ElixerTimeText(Antiban.SleepTotalMs));
+  WriteLn('   Next break: ' + Antiban.ElixerNextBreak(WLSettings.GetObject('antiban').getBoolean('breaks')) + '   Next sleep: ' + Antiban.ElixerNextSleep());
   if ChosenSpell = PLANK_MAKE then
   begin
     if RemainingFocusTime <= 0 then

@@ -1091,17 +1091,18 @@ begin
            Self.FishingFor
           ];
 
-  if Antiban.Breaks <> [] then
-  begin
-    SArr += 'Until break';
-    VArr += Antiban.TimeUntilBreak(Antiban.Breaks[0]);
-  end;
-
-  if Antiban.Sleeps <> [] then
-  begin
-    SArr += 'Until sleep';
-    VArr += SRL.MsToTime(Max(0, Round(Antiban.Sleeps[0].NextAtTime - GetTimeRunning)), TIME_BARE);
-  end;
+  SArr += 'Playtime';
+  VArr += Antiban.ElixerTimeText(Antiban.ElixerPlaytime());
+  SArr += 'Total time';
+  VArr += Antiban.ElixerTimeText(Antiban.ElixerTotalTime());
+  SArr += 'Break time';
+  VArr += Antiban.ElixerTimeText(Antiban.BreakTotalMs);
+  SArr += 'Sleep time';
+  VArr += Antiban.ElixerTimeText(Antiban.SleepTotalMs);
+  SArr += 'Next break';
+  VArr += Antiban.ElixerNextBreak();
+  SArr += 'Next sleep';
+  VArr += Antiban.ElixerNextSleep();
 
   if Self.ShutdownTime > 0 then
   begin

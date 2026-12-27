@@ -957,6 +957,7 @@ begin
   if Self.Comms.OnSleep then
   begin
     Wait(90*ONE_SECOND);
+    Antiban.SleepTotalMs += 90*ONE_SECOND;
     Inc(Self.ReturnLoopInt, 1);
     Self.WriteMsg('Our loop count is ' + IntToStr(Self.ReturnLoopInt));
     if (Self.ReturnLoopInt >= 960) then
@@ -966,9 +967,12 @@ begin
   if Self.Comms.OnBreak then
   begin
     Wait(90*ONE_SECOND);
+    Antiban.BreakTotalMs += 90*ONE_SECOND;
     Inc(Self.ReturnLoopInt, 1);
     Self.WriteMsg('Our loop count is ' + IntToStr(Self.ReturnLoopInt));
-    if (Self.ReturnLoopInt >= 40) then
+    // 90 s per loop: outlast the longest break the Antiban Manager allows,
+    // plus slack for the idle logout.
+    if (Self.ReturnLoopInt >= Max(40, Ceil(WLSettings.GetBreakMinutes('break_max') / 1.5) + 10)) then
       TerminateScript('Something went wrong while waiting');
   end;
 end;
@@ -1767,10 +1771,13 @@ begin
     WriteLn(padR('| Zeal: ' + FloatToStr(Self.ZealGains), 30, ' ') + '|');
     WriteLn(padR('| Zeal/Hr: ' + FloatToStr(Round(Self.ZealGains / (RunTime / 3600000))), 30, ' ') + '|');
   end;
-  if Antiban.Breaks <> [] then
-    WriteLn(padR('| Next break: ' + SRL.MsToTime(Max(0, Round(Antiban.Breaks[0].NextAtTime - GetTimeRunning())), Time_Short), 30, ' ') + '|');
-  if Antiban.Sleeps <> [] then
-    WriteLn(padR('| Next sleep: ' + SRL.MsToTime(Max(0, Round(Antiban.Sleeps[0].NextAtTime - GetTimeRunning())), Time_Short), 30, ' ') + '|');
+  WriteLn(padR('| Playtime: ' + Antiban.ElixerTimeText(Antiban.ElixerPlaytime()), 30, ' ') + '|');
+  WriteLn(padR('| Total time: ' + Antiban.ElixerTimeText(Antiban.ElixerTotalTime()), 30, ' ') + '|');
+  WriteLn(padR('| Break time: ' + Antiban.ElixerTimeText(Antiban.BreakTotalMs), 30, ' ') + '|');
+  WriteLn(padR('| Sleep time: ' + Antiban.ElixerTimeText(Antiban.SleepTotalMs), 30, ' ') + '|');
+  // The Alt doesn't run its own breaks/sleeps; it waits out the main's.
+  WriteLn(padR('| Next break: ' + Antiban.ElixerNextBreak(not Role.Contains('Alt')), 30, ' ') + '|');
+  WriteLn(padR('| Next sleep: ' + Antiban.ElixerNextSleep(not Role.Contains('Alt')), 30, ' ') + '|');
   if Self.DoBHRuns then
     WriteLn(padR('| Next BH run: ' + SRL.MsToTime(BirdHouseRunner.ScriptIntervalTimer.TimeRemaining(), TTimeFormat.Time_Short), 30, ' ') + '|');
   if Self.DoFarmRuns then

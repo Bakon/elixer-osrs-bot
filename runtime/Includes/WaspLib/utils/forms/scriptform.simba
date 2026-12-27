@@ -856,12 +856,37 @@ function TScriptForm.CreateAntibanManager(): TTabSheet;
   var
     breaks: TCheckBox;
     checked: Boolean;
+    edit: TEdit;
+    editNames: TStringArray;
+    i: Int32;
   begin
     breaks := sender;
     checked := breaks.IsChecked();
 
+    editNames := ['ab_play_min_edit', 'ab_play_max_edit', 'ab_break_min_edit', 'ab_break_max_edit'];
+    for i := 0 to High(editNames) do
+    begin
+      edit := Self.Form.GetChild(editNames[i]);
+      if edit <> nil then
+        edit.setEnabled(checked);
+    end;
+
     WLSettings.GetObject('antiban').Put('breaks', checked);
     WLSettings.SaveConfig();
+  end;
+
+  // osrs-bot: min/max playtime before a break and min/max break length in whole
+  // minutes, saved per script; TWLSettings.GetBreakMinutes checks them when the
+  // script starts.
+  procedure TScriptForm._BreakRangeOnChange(sender: TObject);
+  var
+    edit: TEdit;
+    key: String;
+  begin
+    edit := sender;
+    key := edit.getName().Before('_edit').After('ab_');
+    if key <> '' then
+      WLSettings.SetBreakMinutes(key, edit.GetText());
   end;
 
   procedure TScriptForm._SleepsOnChange(sender: TObject);
@@ -1063,6 +1088,7 @@ var
   bar: TTrackBar;
   antibanGroup: TCheckCheckGroup;
   breaks, sleeps, useBio: TLabeledCheckBox;
+  playMin, playMax, breakMin, breakMax: TLabeledEdit;
   arr: TStringArray;
   str: String;
   combobox: TComboBox;
@@ -1172,8 +1198,71 @@ begin
     SetChecked(WLSettings.GetObject('antiban').getBoolean('breaks'));
 
     CheckBox.setOnChange(@Self._BreaksOnChange);
-    Self._BreaksOnChange(CheckBox);
   end;
+
+  // osrs-bot: the break schedule for this script. SetText comes before the
+  // OnChange hook, so opening the form saves nothing until a value is typed.
+  with playMin do
+  begin
+    Create(Result);
+    SetLeft(breaks.GetLeft() + TControl.AdjustToDPI(5));
+    SetWidth(Round(w * 1.3));
+    SetTop(breaks.GetBottom() + TControl.AdjustToDPI(5));
+    SetCaption('Min playtime (minutes):');
+    SetName('ab_play_min');
+    SetToolTip('Shortest stretch of play before a break, in minutes. Each stretch is a random length between Min and Max playtime. Saved per script.');
+    SetMaxLength(4);
+    Edit.setOnKeyPress(@Edit.NumberField);
+    SetText(ToStr(WLSettings.GetBreakMinutes('play_min')));
+    Edit.setOnChange(@Self._BreakRangeOnChange);
+  end;
+
+  with playMax do
+  begin
+    Create(Result);
+    SetLeft(playMin.GetLeft());
+    SetWidth(Round(w * 1.3));
+    SetTop(playMin.GetBottom() + TControl.AdjustToDPI(5));
+    SetCaption('Max playtime (minutes):');
+    SetName('ab_play_max');
+    SetToolTip('Longest stretch of play before a break, in minutes. Saved per script.');
+    SetMaxLength(4);
+    Edit.setOnKeyPress(@Edit.NumberField);
+    SetText(ToStr(WLSettings.GetBreakMinutes('play_max')));
+    Edit.setOnChange(@Self._BreakRangeOnChange);
+  end;
+
+  with breakMin do
+  begin
+    Create(Result);
+    SetLeft(playMax.GetLeft());
+    SetWidth(Round(w * 1.3));
+    SetTop(playMax.GetBottom() + TControl.AdjustToDPI(12));
+    SetCaption('Min break (minutes):');
+    SetName('ab_break_min');
+    SetToolTip('Shortest break, in minutes. Each break is a random length between Min and Max break; longer breaks log out more often. Saved per script.');
+    SetMaxLength(4);
+    Edit.setOnKeyPress(@Edit.NumberField);
+    SetText(ToStr(WLSettings.GetBreakMinutes('break_min')));
+    Edit.setOnChange(@Self._BreakRangeOnChange);
+  end;
+
+  with breakMax do
+  begin
+    Create(Result);
+    SetLeft(breakMin.GetLeft());
+    SetWidth(Round(w * 1.3));
+    SetTop(breakMin.GetBottom() + TControl.AdjustToDPI(5));
+    SetCaption('Max break (minutes):');
+    SetName('ab_break_max');
+    SetToolTip('Longest break, in minutes. Saved per script.');
+    SetMaxLength(4);
+    Edit.setOnKeyPress(@Edit.NumberField);
+    SetText(ToStr(WLSettings.GetBreakMinutes('break_max')));
+    Edit.setOnChange(@Self._BreakRangeOnChange);
+  end;
+
+  Self._BreaksOnChange(breaks.CheckBox);
 
   with sleeps do
   begin

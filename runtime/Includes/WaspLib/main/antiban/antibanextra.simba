@@ -562,6 +562,114 @@ begin
     Result := StrToFloatDef(StringReplace(Trim(s), '.', ',', [rfReplaceAll]), 0);
 end;
 
+// osrs-bot: session totals and the next break/sleep for the progress reports.
+// Break and sleep time are the real time spent in TakeBreak/TakeSleep. Total
+// time runs from the first Setup (after the settings window; from script start
+// if Setup never ran), and playtime is the total minus breaks and sleeps.
+function TAntiban.ElixerTotalTime(): UInt64;
+begin
+  Result := GetTimeRunning() - Self.PlayStartMs;
+end;
+
+function TAntiban.ElixerPlaytime(): UInt64;
+var
+  ms: Int64;
+begin
+  ms := Int64(Self.ElixerTotalTime()) - Int64(Self.BreakTotalMs) - Int64(Self.SleepTotalMs);
+  if ms < 0 then
+    ms := 0;
+  Result := ms;
+end;
+
+// '02h 41m 10s' / '24m 13s' / '00s', like the reports' Runtime line.
+function TAntiban.ElixerTimeText(ms: UInt64): String;
+begin
+  Result := SRL.MsToTime(ms, Time_Short).Strip();
+end;
+
+// '45m' / '1h 05m' (whole minutes).
+function TAntiban.ElixerShortTime(ms: Int64): String;
+var
+  mins: Int64;
+begin
+  if ms < 0 then
+    ms := 0;
+  mins := ms div ONE_MINUTE;
+  if mins < 60 then
+    Result := ToStr(mins) + 'm'
+  else
+    Result := ToStr(mins div 60) + 'h ' + PadZ(ToStr(mins mod 60), 2) + 'm';
+end;
+
+// Playtime left until the soonest scheduled break (powernap included): '14m',
+// '<1m', 'due' once overdue, 'off' when breaks are off or none are scheduled.
+// Sub-minute look-away pauses some scripts add are left out. Pass the script's
+// own breaks toggle when it gates DoAntiban with it.
+function TAntiban.ElixerNextBreak(enabled: Boolean = True): String;
+var
+  i: Int32;
+  soonest: Double;
+  found: Boolean;
+  left: Int64;
+begin
+  if not enabled then
+    Exit('off');
+
+  for i := 0 to High(Self.Breaks) do
+    if Self.Breaks[i].Length >= ONE_MINUTE then
+      if (not found) or (Self.Breaks[i].NextAtTime < soonest) then
+      begin
+        soonest := Self.Breaks[i].NextAtTime;
+        found := True;
+      end;
+
+  if not found then
+    Exit('off');
+
+  left := Round(soonest - GetTimeRunning());
+  if left <= 0 then
+    Exit('due');
+  if left < ONE_MINUTE then
+    Exit('<1m');
+  Result := Self.ElixerShortTime(left);
+end;
+
+// Clock time of the next sleep: '23:12', 'due' once overdue, 'off' when
+// sleeping is off (SetupSleep only adds a sleep when it is on).
+function TAntiban.ElixerNextSleep(enabled: Boolean = True): String;
+var
+  i: Int32;
+  soonest: Double;
+  left: Int64;
+begin
+  if not enabled then
+    Exit('off');
+  if Length(Self.Sleeps) = 0 then
+    Exit('off');
+
+  soonest := Self.Sleeps[0].NextAtTime;
+  for i := 1 to High(Self.Sleeps) do
+    if Self.Sleeps[i].NextAtTime < soonest then
+      soonest := Self.Sleeps[i].NextAtTime;
+
+  left := Round(soonest - GetTimeRunning());
+  if left <= 0 then
+    Exit('due');
+  Result := FormatDateTime('hh:nn', Now() + left / 86400000.0);
+end;
+
+// The six lines in the reports' ' Label         : value' style, ordered for the
+// two-column log print: playtime/total, break/sleep, next break/next sleep.
+function TAntiban.ElixerTimeReport(breaksEnabled: Boolean = True): TStringArray;
+begin
+  Result += ' Playtime      : ' + Self.ElixerTimeText(Self.ElixerPlaytime());
+  Result += ' Total time    : ' + Self.ElixerTimeText(Self.ElixerTotalTime());
+  Result += ' Break time    : ' + Self.ElixerTimeText(Self.BreakTotalMs);
+  Result += ' Sleep time    : ' + Self.ElixerTimeText(Self.SleepTotalMs);
+  Result += ' Next break    : ' + Self.ElixerNextBreak(breaksEnabled);
+  Result += ' Next sleep    : ' + Self.ElixerNextSleep();
+end;
+
 // 0.0 (fresh) .. 1.0 (worn out), from this session's runtime. Returns 0 while
 // the Fatigue toggle is off in the Antiban Manager.
 function TAntiban.ElixerFatigue(): Double;
@@ -668,6 +776,11 @@ var
   napOn: Boolean;
   napAfter, napLen: Double;
 begin
+  // osrs-bot: total time and playtime count from the first Setup, which every
+  // script reaches after its settings window closed.
+  if Self.PlayStartMs = 0 then
+    Self.PlayStartMs := GetTimeRunning();
+
   inherited;
 
   // osrs-bot: show the actual (jittered) bedtime so it's clear WHEN it sleeps -

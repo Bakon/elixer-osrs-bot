@@ -584,6 +584,9 @@ begin
 end;
 
 procedure TScript.WaitForNext();
+var
+  afkStart, afk: UInt64;
+  i: Int32;
 begin
   Bot.WriteMsg('Wait for next');
 
@@ -597,6 +600,7 @@ begin
   Antiban.DoAntiban();
 
   Bot.WriteMsg('Going AFK until our next run is ready');
+  afkStart := GetTickCount();
 
   if GameClient.IsLoggedIn() then
       Logout.ClickLogout();
@@ -610,6 +614,14 @@ begin
 
     Antiban.LoseFocus(300000);
   until Self.farmtimerisReady or Self.bhtimerisReady;
+
+  // The logged-out wait between runs counts as a break: as break time in the
+  // report, and like a real break it pushes the scheduled breaks back, so they
+  // come after the set playtime of actual runs.
+  afk := GetTickCount() - afkStart;
+  Antiban.BreakTotalMs += afk;
+  for i := 0 to High(Antiban.Breaks) do
+    Antiban.Breaks[i].NextAtTime += afk;
 
   if not GameClient.IsLoggedIn() then
       Login.LoginPlayer(False);
@@ -627,10 +639,12 @@ begin
   WriteLn('|--------- ~ Farm Runner ~ ---------|');
   WriteLn('|===================================|');
   WriteLn(padR('| Runtime: ' + SRL.MsToTime(GetTimeRunning, Time_Short), 36, ' ') + '|');
-  if Antiban.Breaks <> [] then
-    WriteLn(padR('| Next break: ' + SRL.MsToTime(Max(0, Round(Antiban.Breaks[0].NextAtTime - GetTimeRunning)), Time_Short), 36, ' ') + '|');
-  if Antiban.Sleeps <> [] then
-    WriteLn(padR('| Next sleep: ' + SRL.MsToTime(Max(0, Round(Antiban.Sleeps[0].NextAtTime - GetTimeRunning)), Time_Short), 36, ' ') + '|');
+  WriteLn(padR('| Playtime: ' + Antiban.ElixerTimeText(Antiban.ElixerPlaytime()), 36, ' ') + '|');
+  WriteLn(padR('| Total time: ' + Antiban.ElixerTimeText(Antiban.ElixerTotalTime()), 36, ' ') + '|');
+  WriteLn(padR('| Break time: ' + Antiban.ElixerTimeText(Antiban.BreakTotalMs), 36, ' ') + '|');
+  WriteLn(padR('| Sleep time: ' + Antiban.ElixerTimeText(Antiban.SleepTotalMs), 36, ' ') + '|');
+  WriteLn(padR('| Next break: ' + Antiban.ElixerNextBreak(), 36, ' ') + '|');
+  WriteLn(padR('| Next sleep: ' + Antiban.ElixerNextSleep(), 36, ' ') + '|');
   if self.DoBHRuns then
     WriteLn(padR('| Next BH run: ' + SRL.MsToTime(BirdHouseRunner.ScriptIntervalTimer.TimeRemaining(), TTimeFormat.Time_Short), 36, ' ') + '|');
   if self.DoFarmRuns then
