@@ -1,5 +1,5 @@
 {$DEFINE SCRIPT_ID := 'run-manager'}
-{$DEFINE SCRIPT_REVISION := '1'}
+{$DEFINE SCRIPT_REVISION := '2'}
 {$IFDEF WINDOWS}{$DEFINE SCRIPT_GUI}{$ENDIF}
 {$I SRL-T/main.simba}
 {$I WaspLib/main.simba}
@@ -16,17 +16,28 @@ session, waits for the growth timers, and repeats.
 - Herb runs use the library's farm run handler: pick patches, seeds, compost and
   teleports in the "Farm Run Settings" tab (it remembers its own settings).
 - Birdhouse runs use the library's birdhouse handler: it travels to Fossil Island
-  via the transport handler, rebuilds and refills all four birdhouses, and
-  withdraws the next run's supplies from the island bank afterwards.
-- Both activities are toggled in the GUI and your choices are remembered
+  via the transport handler and rebuilds and refills all four birdhouses. The
+  supplies for a run are withdrawn from a bank right before it starts.
+- Home bank: with "Nearest bank" every run restocks at whichever bank is closest
+  and the account waits where the last run ended. With a home bank and home
+  teleport picked, the script teleports home after every run, banks the loot,
+  waits there and restocks there before the next run; the home teleport
+  (tablets, runes, ring, cape or necklace) is withdrawn again before every run.
+  "Seaweed island chest" is for giant seaweed only: after the seaweed run it
+  climbs the anchor chain and banks at the island chest.
+- While waiting it runs the shared antiban (breaks, sleeps, attention) or, if
+  enabled, logs out until the next run is due.
+- Both activities, the home bank and the selected account are remembered
   between sessions.
 
 Setup notes:
 - Start near a bank when possible. The bank needs birdhouse supplies:
   chisel, hammer, 4+ logs of the chosen type, 40+ cheap seeds and a way to
   reach Fossil Island (digsite pendants).
+- With a home bank, keep the home teleport in the bank.
 - If restocking fails (no reachable bank or missing supplies) birdhouse runs
-  disable themselves for the session; herb runs keep going.
+  disable themselves for the session; herb runs keep going. The script stops
+  when nothing is left to do.
 *)
 
 const
@@ -43,21 +54,506 @@ const
     'Cabbage seed', 'Tomato seed', 'Sweetcorn seed'
   ];
 
+  // Home bank choices, in GUI order.
+  HOME_NEAREST        = 0;
+  HOME_VARROCK_WEST   = 1;
+  HOME_VARROCK_EAST   = 2;
+  HOME_ARDOUGNE       = 3;
+  HOME_FALADOR        = 4;
+  HOME_CASTLE_WARS    = 5;
+  HOME_FEROX          = 6;
+  HOME_CATHERBY       = 7;
+  HOME_CRAFTING_GUILD = 8;
+  HOME_FARMING_GUILD  = 9;
+  HOME_SEAWEED        = 10;
+
+  HOME_LABELS: TStringArray = [
+    'Nearest bank', 'Varrock west', 'Varrock east', 'Ardougne', 'Falador',
+    'Castle Wars', 'Ferox Enclave', 'Catherby', 'Crafting Guild',
+    'Farming Guild', 'Seaweed island chest (giant seaweed only)'
+  ];
+
+  // How the home teleport is carried.
+  HOME_KIND_NONE     = 0;
+  HOME_KIND_SPELL    = 1;
+  HOME_KIND_TABLET   = 2;
+  HOME_KIND_RING     = 3;
+  HOME_KIND_CAPE     = 4;
+  HOME_KIND_NECKLACE = 5;
+
+  // Giant seaweed: the underwater area, where to stand for the anchor chain,
+  // and the small island (with a bank chest) the chain leads back up to.
+  SEAWEED_UNDERWATER_BOX: TBox = [1129, 5407, 1769, 5824];
+  SEAWEED_ISLAND_BOX: TBox     = [9361, 610, 9596, 820];
+  SEAWEED_ANCHOR_TILE: TPoint  = [1264, 5576];
+  SEAWEED_BANK_TILE: TPoint    = [9478, 704];
+
 type
   TRunManager = record(TBaseScript)
     DoHerbs, DoBirdhouses: Boolean;
     RepeatRuns, LogoutWhileWaiting, BirdFirstRunNow: Boolean;
+
+    // World walker used outside the birdhouse run; the farm handler adds its
+    // patch regions to it.
+    RSW: TWalker;
+
+    HomeBank, HomeTransport, HomeKind: Int32;
+    HomeTeleport: TTeleportLocation;
+    HomeUseMagic: Boolean;
+    HomeTile: TPoint;
+    HomeArea: TBox;
+    HomeItems, HomeRunes: TItemArray;
+    ChainUp: TGameObject;
   end;
 
 var
   RunManager: TRunManager;
+
+// Home teleport options for a home bank, in GUI order.
+function HomeTransportLabels(home: Int32): TStringArray;
+begin
+  case home of
+    HOME_VARROCK_WEST, HOME_VARROCK_EAST:
+      Result := ['Varrock teleport (standard spellbook)', 'Varrock teleport tablet'];
+    HOME_ARDOUGNE:
+      Result := ['Ardougne teleport (standard spellbook)', 'Ardougne teleport tablet'];
+    HOME_FALADOR:
+      Result := ['Falador teleport (standard spellbook)', 'Falador teleport tablet'];
+    HOME_CASTLE_WARS, HOME_FEROX:
+      Result := ['Ring of dueling'];
+    HOME_CATHERBY:
+      Result := ['Camelot teleport (standard spellbook)', 'Catherby teleport (Lunar spellbook)',
+                 'Camelot teleport tablet', 'Catherby teleport tablet'];
+    HOME_CRAFTING_GUILD:
+      Result := ['Crafting cape'];
+    HOME_FARMING_GUILD:
+      Result := ['Farming cape', 'Skills necklace'];
+    HOME_SEAWEED:
+      Result := ['Anchor chain (after the seaweed run)'];
+    else
+      Result := ['None (banks wherever the run ends)'];
+  end;
+end;
+
+procedure TAntiban.Setup(); override;
+begin
+  Self.Skills := [ESkill.FARMING, ESkill.HUNTER, ESkill.TOTAL];
+  inherited;
+end;
+
+procedure TRunManager.SetupSpellHome(teleport: TTeleportLocation; spell: Boolean; tablet: TItem; runes: TItemArray);
+begin
+  Self.HomeTeleport := teleport;
+  Self.HomeUseMagic := spell;
+
+  if spell then
+  begin
+    Self.HomeKind  := HOME_KIND_SPELL;
+    Self.HomeRunes := runes;
+    Self.HomeItems := ['Law rune', 'Rune pouch', 'Divine rune pouch'];
+  end
+  else
+  begin
+    Self.HomeKind  := HOME_KIND_TABLET;
+    Self.HomeItems := [tablet];
+  end;
+end;
+
+procedure TRunManager.SetupItemHome(teleport: TTeleportLocation; kind: Int32; items: TItemArray);
+begin
+  Self.HomeTeleport := teleport;
+  Self.HomeKind     := kind;
+  Self.HomeItems    := items;
+end;
+
+// Maps the GUI home bank / home teleport choice to a teleport, the bank tile
+// to walk to and the area the teleport lands in.
+procedure TRunManager.SetupHome();
+var
+  labels: TStringArray;
+  t: Int32;
+begin
+  if not InRange(Self.HomeBank, HOME_NEAREST, HOME_SEAWEED) then
+    Self.HomeBank := HOME_NEAREST;
+
+  labels := HomeTransportLabels(Self.HomeBank);
+  if not InRange(Self.HomeTransport, 0, High(labels)) then
+    Self.HomeTransport := 0;
+
+  t := Self.HomeTransport;
+  Self.HomeKind     := HOME_KIND_NONE;
+  Self.HomeUseMagic := False;
+  Self.HomeItems    := [];
+  Self.HomeRunes    := [];
+
+  case Self.HomeBank of
+    HOME_VARROCK_WEST, HOME_VARROCK_EAST:
+      begin
+        if Self.HomeBank = HOME_VARROCK_WEST then
+          Self.HomeTile := [8124, 2708]
+        else
+          Self.HomeTile := [8400, 2764];
+        Self.HomeArea := [7527, 2261, 8710, 3200];
+        Self.SetupSpellHome(RSTeleports.VARROCK, t = 0, 'Varrock teleport', ['Law rune', 'Air rune', 'Fire rune']);
+      end;
+
+    HOME_ARDOUGNE:
+      begin
+        Self.HomeTile := [6004, 3312];
+        Self.HomeArea := [5608, 3032, 6184, 3476];
+        Self.SetupSpellHome(RSTeleports.ARDOUGNE, t = 0, 'Ardougne teleport', ['Law rune', 'Water rune']);
+      end;
+
+    HOME_FALADOR:
+      begin
+        Self.HomeTile := [7172, 2968];
+        Self.HomeArea := [7051, 2796, 7750, 3300];
+        Self.SetupSpellHome(RSTeleports.FALADOR, t = 0, 'Falador teleport', ['Law rune', 'Air rune', 'Water rune']);
+      end;
+
+    HOME_CASTLE_WARS:
+      begin
+        Self.HomeTile := [5164, 4116];
+        Self.HomeArea := [4628, 3838, 5312, 4420];
+        Self.SetupItemHome(RSTeleports.CASTLE_WARS, HOME_KIND_RING, getChargedJewelleryNames('Ring of dueling'));
+      end;
+
+    HOME_FEROX:
+      begin
+        Self.HomeTile := [7920, 1928];
+        Self.HomeArea := [7803, 1782, 8097, 2062];
+        Self.SetupItemHome(RSTeleports.FEROX_ENCLAVE, HOME_KIND_RING, getChargedJewelleryNames('Ring of dueling'));
+      end;
+
+    HOME_CATHERBY:
+      begin
+        Self.HomeTile := [6628, 2688];
+        Self.HomeArea := [6286, 2351, 6910, 2850];
+        case t of
+          0: Self.SetupSpellHome(RSTeleports.CAMELOT, True, 'Camelot teleport', ['Law rune', 'Air rune']);
+          1: Self.SetupSpellHome(RSTeleports.CATHERBY, True, 'Catherby teleport', ['Law rune', 'Astral rune', 'Water rune']);
+          2: Self.SetupSpellHome(RSTeleports.CAMELOT, False, 'Camelot teleport', []);
+          3: Self.SetupSpellHome(RSTeleports.CATHERBY, False, 'Catherby teleport', []);
+        end;
+      end;
+
+    HOME_CRAFTING_GUILD:
+      begin
+        Self.HomeTile := [7138, 3316];
+        Self.HomeArea := [6990, 3206, 7261, 3465];
+        Self.SetupItemHome(RSTeleports.CRAFTING_GUILD_CAPE, HOME_KIND_CAPE, ['Crafting cape', 'Crafting cape(t)']);
+      end;
+
+    HOME_FARMING_GUILD:
+      begin
+        Self.HomeTile := [389, 1501];
+        Self.HomeArea := [45, 1263, 648, 1721];
+        if t = 0 then
+          Self.SetupItemHome(RSTeleports.FARMING_GUILD_CAPE, HOME_KIND_CAPE, ['Farming cape', 'Farming cape(t)'])
+        else
+          Self.SetupItemHome(RSTeleports.FARMING_GUILD, HOME_KIND_NECKLACE, getChargedJewelleryNames('Skills necklace'));
+      end;
+
+    HOME_SEAWEED:
+      begin
+        Self.HomeTile := SEAWEED_BANK_TILE;
+        Self.HomeArea := SEAWEED_ISLAND_BOX;
+        Self.ChainUp.Setup(4, [[1271, 5580]]);
+        Self.ChainUp.SetupUpText(['Climb', 'Anchor']);
+        Self.ChainUp.Finder.Colors += CTS2(7566955, 6, 0.83, 0.26);
+      end;
+  end;
+
+  if Self.HomeBank <> HOME_NEAREST then
+    Self.DebugLn('Home bank: ' + HOME_LABELS[Self.HomeBank] + ' (' + labels[Self.HomeTransport] + ')');
+end;
+
+function TRunManager.UsesHomeTeleport(): Boolean;
+begin
+  Result := Self.HomeKind <> HOME_KIND_NONE;
+end;
+
+function TRunManager.AtHome(): Boolean;
+begin
+  Result := Self.RSW.GetMyPos().InBox(Self.HomeArea);
+end;
+
+// Ring, cape or necklace already worn. Checked before the bank opens, as the
+// equipment tab can't be read while it is open.
+function TRunManager.HomeTransportWorn(): Boolean;
+begin
+  if (Self.HomeKind = HOME_KIND_RING) or (Self.HomeKind = HOME_KIND_CAPE) or
+     (Self.HomeKind = HOME_KIND_NECKLACE) then
+    Result := Equipment.ContainsAny(Self.HomeItems);
+end;
+
+function TRunManager.HomeTransportCarried(): Boolean;
+begin
+  if not Self.UsesHomeTeleport() then
+    Exit(True);
+
+  Result := Inventory.ContainsAny(Self.HomeItems) or Self.HomeTransportWorn();
+end;
+
+// Walks to and opens the closest bank. Walking can raise when no web path
+// connects, which is reported instead of stopping the script.
+function TRunManager.WalkOpenBank(): Boolean;
+begin
+  if Bank.IsOpen() then
+    Exit(True);
+
+  try
+    Bank.WalkOpen();
+  except
+    Self.DebugLn('Could not walk to a bank: ' + GetExceptionMessage());
+  end;
+
+  Result := Bank.IsOpen();
+end;
+
+// Teleports to the home area if needed and walks to the home bank tile.
+// Returns False (and leaves the account where it is) when that fails.
+function TRunManager.TravelHome(): Boolean;
+var
+  transporter: TUniversalTransport;
+  attempt: Int32;
+begin
+  if not Self.UsesHomeTeleport() then
+    Exit(False);
+
+  if not Self.AtHome() then
+  begin
+    if not Self.HomeTransportCarried() then
+    begin
+      Self.DebugLn('No home teleport in the inventory or equipment - using the nearest bank instead.');
+      Exit(False);
+    end;
+
+    for attempt := 1 to 3 do
+    begin
+      if Self.AtHome() then
+        Break;
+
+      try
+        transporter.Run(Self.HomeTeleport, Self.HomeUseMagic);
+      except
+        Self.DebugLn('Home teleport failed: ' + GetExceptionMessage());
+      end;
+
+      WaitUntil(Self.AtHome(), 300, 10000);
+    end;
+
+    if not Self.AtHome() then
+    begin
+      Self.DebugLn('Could not teleport home - using the nearest bank instead.');
+      Exit(False);
+    end;
+  end;
+
+  if not Self.RSW.AtTile(Self.HomeTile, 12) then
+  begin
+    try
+      Self.RSW.WebWalk(Self.HomeTile, 8);
+    except
+      Self.DebugLn('Could not walk to the home bank: ' + GetExceptionMessage());
+    end;
+  end;
+
+  Result := Self.RSW.AtTile(Self.HomeTile, 20);
+end;
+
+// Opens the home bank (or the closest bank without a home teleport). If no
+// bank is reachable (e.g. the last herb patch was Weiss or the Troll
+// Stronghold), hops to Castle Wars first. `worn` reports whether the home
+// teleport item is worn, read before the bank opened.
+function TRunManager.OpenBank(out worn: Boolean): Boolean;
+var
+  transporter: TUniversalTransport;
+begin
+  worn := False;
+  if Bank.IsOpen() then
+    Exit(True);
+
+  if Self.UsesHomeTeleport() then
+    Self.TravelHome();
+
+  worn := Self.HomeTransportWorn();
+
+  if not Self.WalkOpenBank() then
+  begin
+    try
+      transporter.Run(RSTeleports.CASTLE_WARS);
+    except
+      Self.DebugLn('Castle Wars teleport failed: ' + GetExceptionMessage());
+    end;
+    Self.WalkOpenBank();
+  end;
+
+  Result := Bank.IsOpen();
+end;
+
+function TRunManager.WithdrawToInventory(item: TItem; quantity: Int32): Boolean;
+begin
+  if Inventory.ContainsItem(item) then
+    Exit(True);
+
+  Result := Bank.WithdrawItem(TBankItem.Setup(item, quantity, False), False) and
+            WaitUntil(Inventory.ContainsItem(item), 200, 2500);
+end;
+
+// Elemental runes a staff provides (as detected by the farm handler).
+function TRunManager.RuneFromStaff(rune: TItem): Boolean;
+begin
+  case ToStr(rune) of
+    'Air rune':   Result := FarmRunner.InfiniteAir;
+    'Water rune': Result := FarmRunner.InfiniteWater;
+    'Fire rune':  Result := FarmRunner.InfiniteFire;
+  end;
+end;
+
+// Withdraws the home teleport after the inventory was deposited, so the
+// account can always get back home after the run. Missing items are reported;
+// the script then uses the nearest bank until the home teleport is restocked.
+procedure TRunManager.WithdrawHomeTransport(worn: Boolean);
+var
+  transporter: TUniversalTransport;
+  item: TItem;
+  ok: Boolean;
+begin
+  if (not Self.UsesHomeTeleport()) or worn or (not Bank.IsOpen()) then
+    Exit;
+
+  case Self.HomeKind of
+    HOME_KIND_SPELL:
+      begin
+        if FarmRunner.RPouchMethod.Contains('pouch') then
+          Self.WithdrawToInventory(FarmRunner.RPouchMethod, 1);
+
+        for item in Self.HomeRunes do
+        begin
+          if Self.RuneFromStaff(item) then
+            Continue;
+
+          if not Self.WithdrawToInventory(item, -1) then
+            Self.DebugLn('No ' + ToStr(item) + ' in the bank for the home teleport - it has to come from a rune pouch or staff.');
+        end;
+        Exit;
+      end;
+
+    HOME_KIND_TABLET:
+      ok := Self.WithdrawToInventory(Self.HomeItems[0], -1);
+
+    HOME_KIND_CAPE:
+      begin
+        for item in Self.HomeItems do
+          if Self.WithdrawToInventory(item, 1) then
+          begin
+            ok := True;
+            Break;
+          end;
+      end;
+
+    HOME_KIND_RING, HOME_KIND_NECKLACE:
+      ok := transporter.withdrawTeleportItem(Self.HomeTeleport);
+  end;
+
+  if not ok then
+    Self.DebugLn('Could not find the home teleport in the bank - using the nearest bank until it is restocked.');
+end;
+
+// After a giant seaweed run: climb the anchor chain back up to the island.
+procedure TRunManager.ClimbAnchorChain();
+var
+  attempt: Int32;
+begin
+  for attempt := 1 to 10 do
+  begin
+    if not Self.RSW.GetMyPos().InBox(SEAWEED_UNDERWATER_BOX) then
+      Exit;
+
+    if not Self.RSW.AtTile(SEAWEED_ANCHOR_TILE, 12) then
+    begin
+      try
+        Self.RSW.WalkBlind(SEAWEED_ANCHOR_TILE);
+      except
+        Self.DebugLn('Could not walk to the anchor chain: ' + GetExceptionMessage());
+      end;
+    end;
+
+    if Self.ChainUp.Click(True, 10) then
+      WaitUntil(Self.RSW.GetMyPos().InBox(SEAWEED_ISLAND_BOX), 300, 30000)
+    else
+      Wait(600, 1200);
+  end;
+end;
+
+// After a run: go back to the home bank and bank the loot. Does nothing with
+// "Nearest bank".
+procedure TRunManager.ReturnHome();
+begin
+  case Self.HomeBank of
+    HOME_NEAREST:
+      Exit;
+
+    HOME_SEAWEED:
+      begin
+        Self.ClimbAnchorChain();
+        if not Self.AtHome() then
+          Exit;
+
+        try
+          Bank.WalkOpen(GameObjects.BankChestFossilIsland);
+        except
+          Self.DebugLn('Could not open the island bank chest: ' + GetExceptionMessage());
+        end;
+      end;
+
+    else
+      begin
+        if not Self.TravelHome() then
+          Exit;
+        Self.WalkOpenBank();
+      end;
+  end;
+
+  if Bank.IsOpen() then
+  begin
+    Bank.DepositAll();
+    WaitUntil(Inventory.CountEmptySlots() = 28, 150, 2000);
+    Bank.Close();
+  end;
+end;
+
+// Antiban task timers only run while waiting, so tasks don't pile up during
+// a run and fire all at once afterwards.
+procedure TRunManager.PauseAntibanTasks();
+var
+  i: Int32;
+begin
+  for i := 0 to High(Antiban.Tasks) do
+    Antiban.Tasks[i].Countdown.Pause();
+end;
+
+procedure TRunManager.ResumeAntibanTasks();
+var
+  i: Int32;
+begin
+  for i := 0 to High(Antiban.Tasks) do
+    Antiban.Tasks[i].Countdown.Resume();
+end;
+
+// True while at least one activity can still run.
+function TRunManager.HasActiveActivity(): Boolean;
+begin
+  Result := Self.DoHerbs or (Self.DoBirdhouses and not BirdHouseRunner.IsDisabled);
+end;
 
 // Restock birdhouse supplies before each run. The default OnStart assumes the
 // items are already in the inventory; here we refill from a bank so runs keep
 // working after a herb run emptied the inventory.
 function TBirdHouseInclude.OnStart(): Boolean; override;
 var
-  transporter: TUniversalTransport;
+  worn: Boolean;
 begin
   if Self.AlwaysUseBestLog then
   begin
@@ -66,21 +562,10 @@ begin
       Self.LogType := Self.SuggestedLogType;
   end;
 
-  if Self.HasAllItemsForRun() then
+  if Self.HasAllItemsForRun() and RunManager.HomeTransportCarried() then
     Exit(True);
 
-  // Try a bank from where we are; if none is reachable (e.g. the last herb
-  // patch was Weiss or the Troll Stronghold), hop to Castle Wars first.
-  if not Bank.IsOpen() then
-    Bank.WalkOpen();
-
-  if not Bank.IsOpen() then
-  begin
-    transporter.Run(RSTeleports.CASTLE_WARS);
-    Bank.WalkOpen();
-  end;
-
-  if not Bank.IsOpen() then
+  if not RunManager.OpenBank(worn) then
   begin
     Self.DebugLn('Could not reach a bank to restock - disabling birdhouse runs.');
     Self.IsDisabled := True;
@@ -89,6 +574,8 @@ begin
 
   Bank.DepositAll();
   WaitUntil(Inventory.CountEmptySlots() = 28, 150, 2000);
+
+  RunManager.WithdrawHomeTransport(worn);
 
   if not Self.WithdrawNextRun() then
   begin
@@ -102,31 +589,36 @@ begin
   Result := True;
 end;
 
+// The birdhouse run walks with its own Fossil Island walker; switch back to
+// the world walker before travelling home.
+procedure TBirdHouseInclude.OnComplete(); override;
+begin
+  ScriptWalker := @RunManager.RSW;
+  RunManager.ReturnHome();
+end;
+
 // The farm handler's OnStart withdraws the run supplies (tools, teleports,
 // runes and seeds) but assumes a bank is already open; open one here so the
 // withdrawals work, and deposit leftovers so there is room for them.
 procedure TFarmRun.OnStart(); override;
 var
-  transporter: TUniversalTransport;
+  worn: Boolean;
 begin
-  if not Bank.IsOpen() then
-    Bank.WalkOpen();
-
-  if not Bank.IsOpen() then
-  begin
-    transporter.Run(RSTeleports.CASTLE_WARS);
-    Bank.WalkOpen();
-  end;
-
-  if Bank.IsOpen() then
+  if RunManager.OpenBank(worn) then
   begin
     Bank.DepositAll();
     WaitUntil(Inventory.CountEmptySlots() = 28, 150, 2000);
+    RunManager.WithdrawHomeTransport(worn);
   end
   else
     Self.WriteMsg('Could not reach a bank - relying on inventory for supplies.');
 
   inherited;
+end;
+
+procedure TFarmRun.OnComplete(); override;
+begin
+  RunManager.ReturnHome();
 end;
 
 procedure TRunManager.Init(maxActions: UInt32; maxTime: UInt64); override;
@@ -135,6 +627,23 @@ begin
 
   if not GameClient.IsLoggedIn() then
     Login.LoginPlayer();
+
+  // The birdhouse handler sets up its own Fossil Island walker and points
+  // ScriptWalker at it, so it goes first. The world walker set up after it
+  // becomes ScriptWalker, and the farm handler adds its patch regions to it.
+  if Self.DoBirdhouses then
+  begin
+    if BirdHouseRunner.TaskInterval < (50 * ONE_MINUTE) then
+      BirdHouseRunner.TaskInterval := 50 * ONE_MINUTE;
+
+    BirdHouseRunner.Init();
+
+    if Self.BirdFirstRunNow then
+      BirdHouseRunner.ScriptIntervalTimer.Init(0);
+  end;
+
+  Self.RSW.Setup('world');
+  Self.RSW.AdaptiveWalk := True;
 
   if Self.DoHerbs then
   begin
@@ -149,16 +658,7 @@ begin
     end;
   end;
 
-  if Self.DoBirdhouses then
-  begin
-    if BirdHouseRunner.TaskInterval < (50 * ONE_MINUTE) then
-      BirdHouseRunner.TaskInterval := 50 * ONE_MINUTE;
-
-    BirdHouseRunner.Init();
-
-    if Self.BirdFirstRunNow then
-      BirdHouseRunner.ScriptIntervalTimer.Init(0);
-  end;
+  Self.SetupHome();
 
   if not (Self.DoHerbs or Self.DoBirdhouses) then
     TerminateScript('Nothing to do: enable herb runs and/or birdhouse runs in the GUI.');
@@ -201,6 +701,8 @@ procedure TRunManager.WaitBetweenRuns();
 var
   remaining: Int64;
   rotateTimer: TCountDown;
+  afkStart, afk: UInt64;
+  i: Int32;
 begin
   remaining := Self.NextEventIn();
   if remaining <= 0 then
@@ -214,8 +716,16 @@ begin
       Logout.ClickLogout();
 
     // Log back in shortly before the next run is due.
+    afkStart := GetTickCount();
     while (Self.NextEventIn() > 30000) and not Self.ShouldStop() do
       Wait(5000);
+
+    // The logged-out wait counts as a break: it shows as break time and pushes
+    // the scheduled breaks back, so they come after actual playtime.
+    afk := GetTickCount() - afkStart;
+    Antiban.BreakTotalMs += afk;
+    for i := 0 to High(Antiban.Breaks) do
+      Antiban.Breaks[i].NextAtTime += afk;
 
     Login.LoginPlayer();
     Exit;
@@ -232,6 +742,9 @@ begin
       Antiban.RandomRotate();
       rotateTimer.Init(Random(2, 5) * ONE_MINUTE);
     end;
+
+    // Antiban tasks, breaks and sleeps; logs back in if a break logged out.
+    Self.DoAntiban();
   end;
 end;
 
@@ -243,22 +756,40 @@ begin
     if not GameClient.IsLoggedIn() then
       Login.LoginPlayer();
 
-    if Self.DoHerbs then
+    if Self.DoHerbs and FarmRunner.ReadyTimer.IsFinished() then
     begin
       Self.Action := 'Herb run';
-      FarmRunner.DoFarmRun(); // no-op until its ready timer finishes
+      Self.PauseAntibanTasks();
+      FarmRunner.DoFarmRun();
+      Self.ResumeAntibanTasks();
     end;
 
     if Self.DoBirdhouses and BirdHouseRunner.CanDoBirdHouseRun() then
     begin
       Self.Action := 'Birdhouse run';
+      Self.PauseAntibanTasks();
       BirdHouseRunner.DoBirdHouseRun();
+      ScriptWalker := @Self.RSW;
+      Self.ResumeAntibanTasks();
     end;
 
     if (not Self.RepeatRuns) and Self.PassComplete() then
     begin
       Self.DebugLn('Single pass complete - stopping.');
       Break;
+    end;
+
+    if not Self.HasActiveActivity() then
+    begin
+      Self.DebugLn('Nothing left to do: every activity is disabled - stopping.');
+      Break;
+    end;
+
+    if (Self.NextEventIn() > 0) and Self.UsesHomeTeleport() and
+       (not Self.RSW.AtTile(Self.HomeTile, 20)) then
+    begin
+      Self.Action := 'Going home';
+      Self.TravelHome();
     end;
 
     Self.Action := 'Waiting for next run';
@@ -271,7 +802,7 @@ type
   TRunManagerForm = record(TScriptForm)
     HerbToggle, BirdToggle, RepeatToggle, LogoutToggle, BirdNowToggle,
     BestLogToggle, ClockworkToggle: TLabeledCheckBox;
-    LogSelector, SeedSelector: TLabeledCombobox;
+    LogSelector, SeedSelector, HomeSelector, TransportSelector: TLabeledCombobox;
   end;
 
 procedure TRunManagerForm.StartScript(sender: TObject); override;
@@ -283,6 +814,8 @@ begin
   RunManager.RepeatRuns         := Self.RepeatToggle.IsChecked();
   RunManager.LogoutWhileWaiting := Self.LogoutToggle.IsChecked();
   RunManager.BirdFirstRunNow    := Self.BirdNowToggle.IsChecked();
+  RunManager.HomeBank           := Self.HomeSelector.GetItemIndex();
+  RunManager.HomeTransport      := Self.TransportSelector.GetItemIndex();
 
   logIdx  := Self.LogSelector.GetItemIndex();
   seedIdx := Self.SeedSelector.GetItemIndex();
@@ -302,6 +835,9 @@ begin
   WriteINI('RunManager', 'Seed', ToStr(seedIdx), AppPath + CONFIG_FILE);
   WriteINI('RunManager', 'UseBestLog', ToStr(BirdHouseRunner.AlwaysUseBestLog), AppPath + CONFIG_FILE);
   WriteINI('RunManager', 'Clockworks', ToStr(BirdHouseRunner.NeedClockworks), AppPath + CONFIG_FILE);
+  WriteINI('RunManager', 'HomeBank', ToStr(RunManager.HomeBank), AppPath + CONFIG_FILE);
+  WriteINI('RunManager', 'HomeTransport', ToStr(RunManager.HomeTransport), AppPath + CONFIG_FILE);
+  WriteINI('RunManager', 'Account', ToStr(Login.PlayerIndex), AppPath + CONFIG_FILE);
 
   inherited;
 end;
@@ -317,13 +853,43 @@ begin
   Result := LowerCase(value) = 'true';
 end;
 
+procedure TRunManagerForm.FillTransportList(home, selected: Int32);
+var
+  labels: TStringArray;
+  i: Int32;
+begin
+  labels := HomeTransportLabels(home);
+
+  Self.TransportSelector.Combobox.Clear();
+  for i := 0 to High(labels) do
+    Self.TransportSelector.Combobox.getItems.Add(labels[i]);
+
+  if InRange(selected, 0, High(labels)) then
+    Self.TransportSelector.Combobox.setItemIndex(selected)
+  else
+    Self.TransportSelector.Combobox.setItemIndex(0);
+end;
+
+procedure TRunManagerForm.HomeChanged({$H-}sender: TObject);{$H+}
+begin
+  Self.FillTransportList(Self.HomeSelector.GetItemIndex(), 0);
+end;
+
 procedure TRunManagerForm.Run(); override;
 var
   settingsTab, runTab: TTabSheet;
-  i, savedLog, savedSeed: Int32;
+  i, savedLog, savedSeed, savedHome, savedTransport, savedAccount: Int32;
 begin
-  savedLog  := StrToIntDef(ReadINI('RunManager', 'LogType', AppPath + CONFIG_FILE), Ord(ELogType.MAPLE_LOGS));
-  savedSeed := StrToIntDef(ReadINI('RunManager', 'Seed', AppPath + CONFIG_FILE), 0);
+  savedLog       := StrToIntDef(ReadINI('RunManager', 'LogType', AppPath + CONFIG_FILE), Ord(ELogType.MAPLE_LOGS));
+  savedSeed      := StrToIntDef(ReadINI('RunManager', 'Seed', AppPath + CONFIG_FILE), 0);
+  savedHome      := StrToIntDef(ReadINI('RunManager', 'HomeBank', AppPath + CONFIG_FILE), HOME_NEAREST);
+  savedTransport := StrToIntDef(ReadINI('RunManager', 'HomeTransport', AppPath + CONFIG_FILE), 0);
+  savedAccount   := StrToIntDef(ReadINI('RunManager', 'Account', AppPath + CONFIG_FILE), -1);
+
+  // Select the last used account before the account manager and the farm
+  // settings tab (whose settings are stored per account) are built.
+  if InRange(savedAccount, 0, High(Login.Players)) then
+    Login.PlayerIndex := savedAccount;
 
   Self.Setup('Run Manager');
   Self.Start.setOnClick(@Self.StartScript);
@@ -379,6 +945,36 @@ begin
     SetTop(TControl.AdjustToDPI(190));
     SetChecked(ReadINIBool('BirdFirstRun', True));
   end;
+
+  with Self.HomeSelector do
+  begin
+    Create(runTab);
+    SetCaption('Home bank (wait here between runs):');
+    SetTooltip('Bank to return to after every run, wait at and restock at. "Nearest bank" restocks at the closest bank and waits where the last run ended.');
+    SetLeft(TControl.AdjustToDPI(20));
+    SetTop(TControl.AdjustToDPI(240));
+    SetWidth(TControl.AdjustToDPI(320));
+    Combobox.setStyle(csDropDownList);
+    for i := 0 to High(HOME_LABELS) do
+      Combobox.getItems.Add(HOME_LABELS[i]);
+    if InRange(savedHome, 0, High(HOME_LABELS)) then
+      Combobox.setItemIndex(savedHome)
+    else
+      Combobox.setItemIndex(HOME_NEAREST);
+  end;
+  Self.HomeSelector.Combobox.setOnChange(@Self.HomeChanged);
+
+  with Self.TransportSelector do
+  begin
+    Create(runTab);
+    SetCaption('Home teleport:');
+    SetTooltip('How to get back to the home bank. The tablets, runes or teleport item are withdrawn from the bank before every run.');
+    SetLeft(TControl.AdjustToDPI(20));
+    SetTop(TControl.AdjustToDPI(300));
+    SetWidth(TControl.AdjustToDPI(320));
+    Combobox.setStyle(csDropDownList);
+  end;
+  Self.FillTransportList(Self.HomeSelector.GetItemIndex(), savedTransport);
 
   with Self.LogSelector do
   begin
