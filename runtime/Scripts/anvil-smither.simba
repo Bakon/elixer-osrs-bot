@@ -1,5 +1,5 @@
 {$DEFINE SCRIPT_ID := '7a0de596-7eab-4405-b836-2f0af108491b'}
-{$DEFINE SCRIPT_REVISION := '53'}
+{$DEFINE SCRIPT_REVISION := '54'}
 {$IFNDEF SCRIPT_CHAIN}
   {$DEFINE SCRIPT_GUI}
   {$I SRL-T/main.simba}
@@ -380,7 +380,7 @@ begin
     Exit(ESmitherState.OPEN_BANK);
   end;
 
-  if not Self.ToolEquipped and Inventory.ContainsItem(Self.Tool.Item) then
+  if not Self.ToolEquipped and Inventory.ContainsItem(Self.WieldableTool.Item) then
     Exit(ESmitherState.EQUIP_TOOL);
 
   if not Self.CheckedTool then
@@ -406,7 +406,7 @@ begin
     Result := Banks.WalkOpen();
 
     if Result then
-      Exit;
+      Break;
   end;
 
   Self.Product := Self.Product.GetNoted();
@@ -431,7 +431,7 @@ begin
       ESmitherState.WITHDRAW_TOOL: Self.Withdraw(Self.Tool);
       ESmitherState.WITHDRAW_MATERIALS: Self.Withdraw(Self.Material);
       ESmitherState.DEPOSIT_PRODUCT: Self.Deposit();
-      ESmitherState.DEPOSIT_RANDOM_ITEM: Bank.DepositRandomItems([Self.Tool.Item, Self.Material.Item]);
+      ESmitherState.DEPOSIT_RANDOM_ITEM: Bank.DepositRandomItems([Self.Tool.Item, Self.WieldableTool.Item, Self.Material.Item]);
       ESmitherState.ENABLE_RUN: Minimap.EnableRun();
 
       ESmitherState.OPEN_COLLECT: CollectBoxes.WalkOpen();
@@ -536,7 +536,7 @@ begin
     SetLeft(Self.MetalTypeSelector.GetLeft());
     SetTop(Self.MetalTypeSelector.GetBottom() + TControl.AdjustToDPI(20));
     SetStyle(csDropDownList);
-    AddItemArray(['Varrock', 'Prifddinnas']);
+    AddItemArray(['Varrock', 'Prifddinas']);
     if Self.Config.Has('location') then
       SetItemIndex(Self.Config.GetInt('location'))
     else

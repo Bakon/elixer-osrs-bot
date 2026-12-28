@@ -1,5 +1,5 @@
 {$DEFINE SCRIPT_ID := 'a17eeda7-b3e7-4aba-9d9a-cc2d338e41ba'}
-{$DEFINE SCRIPT_REVISION := '35'}
+{$DEFINE SCRIPT_REVISION := '36'}
 {$DEFINE SCRIPT_GUI}
 {$I SRL-T/main.simba}
 {$I WaspLib/main.simba}
@@ -13,10 +13,15 @@ var
   UseCoalBag: Boolean = False;
   UseEnergyBoosts: Boolean = False;
 
+const
+  FOREMAN_FEE  = 2500;
+  FOREMAN_TIME = 10 * ONE_MINUTE;
+
 type
   EBFState = (
     OPEN_POT, HANDLE_POT, READ_POT, OPEN_BANK, OPEN_BANK_TAB,
     WITHDRAW_ORE, WITHDRAW_COAL, WITHDRAW_GLOVES, WITHDRAW_COAL_BAG, WITHDRAW_ENERGY,
+    WITHDRAW_COINS,
 
     DEPOSIT_BARS, DEPOSIT_RANDOM_ITEMS, DEPOSIT_ORE, DEPOSIT_COAL,
     OUT_OF_ORE, OUT_OF_COAL,
@@ -25,7 +30,7 @@ type
     CLOSE_BANK, CLOSE_INTERFACE, CLOSE_GAUGE, CLOSE_CONTEXT_MENU,
 
     ENABLE_RUN, DRINK_ENERGY,
-    CLICK_COFFER, HANDLE_COFFER_CHAT, ADD_MONEY, REMOVE_MONEY,
+    CLICK_COFFER, HANDLE_COFFER_CHAT, ADD_MONEY, REMOVE_MONEY, PAY_FOREMAN,
 
     FILL_COAL_BAG, REFILL_COAL_BAG, EMPTY_COAL_BAG,
 
@@ -42,7 +47,7 @@ type
 
   TBlastFurnace = record(TBaseBankScript)
     State: EBFState;
-    HasGloves, PotFull, DispenserFull, OutOfSync: Boolean;
+    HasGloves, PotFull, DispenserFull, OutOfSync, NeedsForeman: Boolean;
 
     Bar, Ore, Coal, GoldGloves, IceGloves, CoalBag: TItem;
     BarB, OreB, CoalB, GoldGlovesB, CoalBagB: TBankItem;
@@ -56,11 +61,13 @@ type
 
     Fee: Double;
     ItemList: TItemArray;
+    ForemanTimer: TCountDown;
 
     DispenserWaitTiles: TPointArray;
     MoneyBounds: TBox;
 
     BarDispenser, MeltingPot, ConveyorBelt, Coffer, BankChest: TGameObjectV2;
+    Foreman: TNPCV2;
   end;
 
 procedure TBlastFurnace.SetupVariables();
@@ -138,7 +145,7 @@ begin
       end;
   end;
 
-  Self.ItemList := [Self.IceGloves, Self.Coal, Self.Ore, Self.Bar ];
+  Self.ItemList := [Self.IceGloves, Self.Coal, Self.Ore, Self.Bar, 'Coins'];
 
   if CurrentBar = EBarType.GOLD then
     Self.ItemList += Self.GoldGloves;
@@ -165,7 +172,8 @@ begin
   Self.GoldGlovesB := TBankItem.Setup(Self.GoldGloves);
   Self.CoalBagB := TBankItem.Setup(Self.CoalBag);
 
-  if Stats.GetLevel(ESkill.SMITHING) < 60 then
+  Self.NeedsForeman := Stats.GetLevel(ESkill.SMITHING) < 60;
+  if Self.NeedsForeman then
     Self.Fee := 0.02667
   else
     Self.Fee := 0.02;
@@ -202,6 +210,7 @@ begin
 
   Map.SetupChunk(EChunk.BLAST_FURNACE);
   Objects.Setup(Map.Objects(), @Map.Walker);
+  NPCs.Setup(Map.NPCs(), @Map.Walker);
 
   with Map.Loader do
   begin
@@ -233,6 +242,7 @@ begin
   Self.Coffer.Walker := @Map.Walker;
 
   Self.BankChest := Objects.Get('Bank chest');
+  Self.Foreman := NPCs.Get('Blast Furnace Foreman');
 
   Self.SetupVariables();
   Self.SetMoneyBounds();
@@ -255,6 +265,7 @@ begin
   if UseEnergyBoosts then
     EnergyHandler.MinInvPoints := 1;
 
+  Self.ForemanTimer.Init(0);
   Self.ReSyncPot();
 end;
 
@@ -738,6 +749,60 @@ begin
     Result := WaitUntil(currentMoney < Self.CountMoney(), 300, 5000);
 end;
 
+function TBlastFurnace.ForemanCoinsNeeded(): Boolean;
+begin
+  Result := Self.NeedsForeman and
+            (Self.ForemanTimer.TimeRemaining() <= 2 * ONE_MINUTE) and
+            (Inventory.CountItemStack('Coins') < FOREMAN_FEE);
+end;
+
+function TBlastFurnace.WithdrawCoins(): Boolean;
+var
+  coins: TBankItem;
+  count: Int32;
+begin
+  count := Max(0, Inventory.CountItemStack('Coins'));
+  coins := TBankItem.Setup('Coins', FOREMAN_FEE - count);
+
+  if Bank.WithdrawItem(coins, True) then
+    Result := WaitUntil(Inventory.CountItemStack('Coins') > count, 300, 3000);
+end;
+
+function TBlastFurnace.PayForeman(): Boolean;
+var
+  coins: Int32;
+  timeout: TCountDown;
+begin
+  if Stats.GetLevel(ESkill.SMITHING, False) >= 60 then
+  begin
+    Self.NeedsForeman := False;
+    Exit(True);
+  end;
+
+  coins := Inventory.CountItemStack('Coins');
+  if not Self.Foreman.WalkSelectOption(['Pay']) then
+    Exit;
+  Minimap.WaitMoving();
+
+  timeout.Init(8000);
+  repeat
+    if Inventory.CountItemStack('Coins') < coins then
+    begin
+      Self.ForemanTimer.Init(FOREMAN_TIME);
+      Exit(True);
+    end;
+
+    if 'Select an' in Chat.GetChatTitle() then
+      Chat.ClickOption('Yes')
+    else if Chat.HasContinue() then
+      Chat.ClickContinue();
+
+    Wait(300, 600);
+  until timeout.IsFinished();
+
+  Self.ForemanTimer.Init(Round(SRL.TruncatedGauss(30000, 60000)));
+end;
+
 
 function TBlastFurnace.HoveringBarDispenser(): Boolean;
 var
@@ -767,6 +832,9 @@ begin
     begin
       if Inventory.ContainsItem(Self.Bar) then Exit(EBFState.DEPOSIT_BARS);
 
+      if Inventory.ContainsAny([Self.Ore, Self.Coal]) and Self.ForemanCoinsNeeded() then
+        Exit(EBFState.DEPOSIT_ORE);
+
       if not Inventory.IsFull() and not Self.OutOfSync then
       begin
         if Inventory.ContainsItem(Self.Ore) then
@@ -777,7 +845,7 @@ begin
 
         if Inventory.ContainsItem(Self.Coal) then
         begin
-          if Self.RanOut(Self.OreB) then Exit(EBFState.OUT_OF_COAL);
+          if Self.RanOut(Self.CoalB) then Exit(EBFState.OUT_OF_COAL);
           Exit(EBFState.DEPOSIT_COAL);
         end;
 
@@ -793,6 +861,9 @@ begin
 
         if Inventory.ContainsRandomItems(Self.ItemList) then
           Exit(EBFState.DEPOSIT_RANDOM_ITEMS);
+
+        if Self.ForemanCoinsNeeded() then
+          Exit(EBFState.WITHDRAW_COINS);
 
         if (CurrentBar = GOLD) and not Self.HasGloves and not Inventory.ContainsAny([Self.GoldGloves, Self.IceGloves]) then
           Exit(EBFState.WITHDRAW_GLOVES);
@@ -878,7 +949,16 @@ begin
       Exit(EBFState.DRINK_ENERGY);
   end;
 
-  if Inventory.ContainsItem('Coins') then
+  if Self.NeedsForeman and Self.ForemanTimer.IsFinished() then
+  begin
+    if Inventory.CountItemStack('Coins') >= FOREMAN_FEE then
+      Exit(EBFState.PAY_FOREMAN);
+    if Inventory.ContainsAny([Self.Ore, Self.Coal]) then
+      Exit(EBFState.OPEN_BANK);
+  end;
+
+  if Inventory.ContainsItem('Coins') and
+     not (Self.NeedsForeman and (Inventory.CountItemStack('Coins') <= FOREMAN_FEE)) then
     Exit(EBFState.CLICK_COFFER);
 
   if Inventory.ContainsItem(Self.Ore) then
@@ -968,6 +1048,12 @@ begin
       EBFState.WITHDRAW_GLOVES:   Self.WithdrawTool(Self.GoldGlovesB);
       EBFState.WITHDRAW_COAL_BAG: Self.WithdrawTool(Self.CoalBagB);
       EBFState.WITHDRAW_ENERGY:   Bank.WithdrawConsumable(EConsumable.ENERGY);
+      EBFState.WITHDRAW_COINS:
+        if not Self.WithdrawCoins() and (Bank.CountItemStack('Coins') < 1) then
+        begin
+          Self.DebugLn('Stopping: no coins in the bank to pay the foreman.');
+          Break;
+        end;
 
       EBFState.DEPOSIT_BARS: Self.DepositBars();
       EBFState.DEPOSIT_ORE, DEPOSIT_COAL: Bank.DepositItems([Self.Ore, Self.Coal], True);
@@ -990,6 +1076,7 @@ begin
       EBFState.HANDLE_COFFER_CHAT: Self.HandleCofferChat();
       EBFState.ADD_MONEY: Self.AddMoney();
       EBFState.REMOVE_MONEY: ;
+      EBFState.PAY_FOREMAN: Self.PayForeman();
 
       EBFState.EQUIP_GOLD_GLOVES: Inventory.ClickItem(Self.GoldGloves);
       EBFState.EQUIP_ICE_GLOVES: Self.EquipIceGloves();
