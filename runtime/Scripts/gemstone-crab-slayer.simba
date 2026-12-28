@@ -1,5 +1,5 @@
 {$DEFINE SCRIPT_ID := 'f8daec32-1d6f-4465-9634-ff12604b60ad'}
-{$DEFINE SCRIPT_REVISION := '70'}
+{$DEFINE SCRIPT_REVISION := '71'}
 {$IFDEF WINDOWS}{$DEFINE SCRIPT_GUI}{$ENDIF}
 {$I SRL-T/main.simba}
 {$I WaspLib/main.simba}
@@ -2152,6 +2152,7 @@ begin
   SavedRangedMode := StrToBoolDef(ReadINI(Username + ' Gemstone Crab Settings', 'RangedMode', 'Configs/BASettings.ini'), False);
   SavedUseSpecialAttacks := StrToBoolDef(ReadINI(Username + ' Gemstone Crab Settings', 'UseSpecialAttacks', 'Configs/BASettings.ini'), False);
   SavedUseQuickPrayers := StrToBoolDef(ReadINI(Username + ' Gemstone Crab Settings', 'UseQuickPrayers', 'Configs/BASettings.ini'), False);
+  SavedEnableBoltEnchanting := StrToBoolDef(ReadINI(Username + ' Gemstone Crab Settings', 'EnableBoltEnchanting', 'Configs/BASettings.ini'), False);
   SavedDharoksTargetHP := StrToIntDef(ReadINI(Username + ' Gemstone Crab Settings', 'DharoksTargetHP', 'Configs/BASettings.ini'), 1);
   SavedEnablePrayerFlick := StrToBoolDef(ReadINI(Username + ' Gemstone Crab Settings', 'EnablePrayerFlick', 'Configs/BASettings.ini'), False);
   SavedStopOnDegrade := StrToBoolDef(ReadINI(Username + ' Gemstone Crab Settings', 'StopOnDegrade', 'Configs/BASettings.ini'), False);
