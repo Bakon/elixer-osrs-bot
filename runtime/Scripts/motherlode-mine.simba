@@ -1,5 +1,5 @@
 {$UNDEF SCRIPT_ID}{$DEFINE SCRIPT_ID := '7bc987a4-3f39-4dd1-840a-6c298132db22'}
-{$UNDEF SCRIPT_REVISION}{$DEFINE SCRIPT_REVISION := '31'}
+{$UNDEF SCRIPT_REVISION}{$DEFINE SCRIPT_REVISION := '32'}
 program MotherlodeMine;
 {$DEFINE SCRIPT_GUI}
 {$I WaspLib/main.simba}
@@ -72,6 +72,7 @@ Type
 Var
   Bot             : TScript;
   GUI             : TScriptForm;
+  Config          : TConfigJSON; // the script settings, remembered for the next start
 
 procedure TScript.WriteMsg(Message: String);
 begin
@@ -105,6 +106,11 @@ begin
   Bot.DropHammer := (DHammer.GetState = cbChecked);
   Bot.UseSpec    := (Spec.GetState = cbChecked);
 
+  Config.Put('upper', Bot.MineUpper);
+  Config.Put('upper-hopper', Bot.UpperHopper);
+  Config.Put('drop-hammer', Bot.DropHammer);
+  Config.Put('spec', Bot.UseSpec);
+
   S := Sender;
 end;
 
@@ -135,6 +141,8 @@ begin
     SetName('cb_upper');
     SetCaption('Upper level');
     SetToolTip('Mine the upper level of the Motherlode Mine.');
+    if Config.Has('upper') then
+      SetChecked(Config.GetBoolean('upper'));
   end;
 
   with cb_Upperhop do
@@ -145,6 +153,8 @@ begin
     SetName('cb_upperhop');
     SetCaption('Upper hopper');
     SetToolTip('Use the upper-level hopper.');
+    if Config.Has('upper-hopper') then
+      SetChecked(Config.GetBoolean('upper-hopper'));
   end;
 
   with cb_DHammer do
@@ -156,6 +166,8 @@ begin
     SetCaption('Drop hammer');
     SetChecked(False);
     SetToolTip('Drop the hammer instead of banking it.');
+    if Config.Has('drop-hammer') then
+      SetChecked(Config.GetBoolean('drop-hammer'));
   end;
 
   with cb_Spec do
@@ -167,6 +179,8 @@ begin
     SetCaption('Dragon pickaxe boost');
     SetChecked(False);
     SetToolTip('Use the dragon/crystal pickaxe special attack for a mining boost.');
+    if Config.Has('spec') then
+      SetChecked(Config.GetBoolean('spec'));
   end;
 end;
 
@@ -176,6 +190,7 @@ begin
 
   Self.Start.SetOnClick(@Self.StartScript);
 
+  Config.Setup('elixer-motherlode-mine');
   Self.AddTab(CreateSettingsTab());
   Self.CreateAccountManager();
   Self.CreateAntibanManager();
