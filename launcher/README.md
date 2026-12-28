@@ -1,4 +1,4 @@
-# Elixer launcher
+# Elixer Launcher
 
 The desktop launcher — a Tauri 2 app with a React 19 (Vite, CSS Modules)
 frontend and a Rust backend that runs the Simba scripts. See the

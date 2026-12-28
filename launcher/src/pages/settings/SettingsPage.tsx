@@ -543,7 +543,7 @@ export function SettingsPage() {
 							<>
 								<h2 className={styles.panelTitle}>About</h2>
 								<Panel>
-									<span className={styles.panelHead}>Elixer</span>
+									<span className={styles.panelHead}>Elixer Launcher</span>
 									<span className={styles.panelNote}>
 										Launcher v{version} — the version increases with every build.
 									</span>

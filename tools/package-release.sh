@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
 # Builds the all-in-one release zip from HEAD:
 #   Elixer/
-#     Elixer.exe        (launcher/src-tauri/target/release/elixer-launcher.exe)
+#     Elixer Launcher.exe        (launcher/src-tauri/target/release/elixer-launcher.exe)
 #     Bare profile.properties   (docs/bare-profile.properties)
 #     runtime/                 (every tracked runtime file at HEAD + 7za.exe)
 #     runtime/.elixer-manifest.json  (blob hashes the self-updater diffs against)
@@ -35,7 +35,7 @@ rm -rf "$stage" "$zip"
 mkdir -p "$stage"
 git -C "$repo" archive "$commit" runtime | tar -x -C "$stage"
 cp "$repo/runtime/Includes/WaspQuests/resources/7za.exe" "$stage/runtime/Includes/WaspQuests/resources/"
-cp "$exe" "$stage/Elixer.exe"
+cp "$exe" "$stage/Elixer Launcher.exe"
 cp "$repo/docs/bare-profile.properties" "$stage/Bare profile.properties"
 
 git -C "$repo" ls-tree -r -z "$commit" runtime | python -I -c '

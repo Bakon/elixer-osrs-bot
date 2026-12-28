@@ -36,7 +36,7 @@ has the same zip, plus two files you can ignore:
 ### 1. Unzip
 
 Extract the whole zip to a fixed place, for example your Desktop. Keep
-`Elixer.exe` next to the `runtime` folder; never move it out.
+`Elixer Launcher.exe` next to the `runtime` folder; never move it out.
 
 ### 2. Load the Bare profile in RuneLite
 
@@ -64,7 +64,7 @@ Log in, then in the game: Settings tab (wrench) → Display (monitor icon) →
 
 ## Running a script
 
-1. Double-click `Elixer.exe`. If Windows says "Windows protected your
+1. Double-click `Elixer Launcher.exe`. If Windows says "Windows protected your
    PC": click **More info** → **Run anyway**.
 2. Bottom right: choose your RuneLite client (press refresh if the list is
    empty).
