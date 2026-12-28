@@ -63,14 +63,6 @@ begin
   if XPBar.Tracker.Current = 0 then
     XPBar.Read();
 
-  // osrs-bot: recording needs a Simba window, which the launcher's headless
-  // Simba doesn't have (see Recorder.Start). This runs on every IsLoggedIn, so
-  // stop here instead of skipping the recorder over and over. Keep the
-  // recorder block last.
-  {$IFDEF SIMBAHEADLESS}
-  Exit;
-  {$ENDIF}
-
   if WLSettings.GetObject('video').getBoolean('enabled') and not WL.IsRecording then
   begin
     userB := Chat.GetDisplayNameBox();

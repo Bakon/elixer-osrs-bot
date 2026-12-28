@@ -58,10 +58,12 @@ procedure TRecorder.Start(window: PtrUInt; seconds: Int32; directory: String; us
 var
   params: TStringArray;
 begin
-  // osrs-bot: window 0 means there is nothing to record (Simba runs headless).
+  // osrs-bot: window 0 means the client window wasn't found. Skipping sets
+  // IsRecording too, so it isn't tried again on every login check.
   if window = 0 then
   begin
-    WriteLn('Recorder: Simba runs without a window here, so recording is skipped.');
+    WriteLn('Recorder: no client window found, so recording is skipped.');
+    WL.IsRecording := True;
     Exit;
   end;
 
@@ -92,14 +94,32 @@ begin
   WL.IsRecording := True;
 end;
 
+// osrs-bot: the game canvas of the client the launcher paired (TARGET_PID).
+function TRecorder.ClientWindow(): PtrUInt;
+var
+  pid: PtrUInt;
+  win, canvas: TOSWindow;
+begin
+  pid := StrToIntDef(GetEnvironmentVariable('TARGET_PID'), 0);
+  if pid = 0 then Exit;
+
+  for win in GetWindows().GetByClass('SunAwtCanvas') do
+  begin
+    if win.GetPID() <> pid then Continue;
+    for canvas in win.GetRootWindow().GetChildren(True).GetByClass('SunAwtCanvas') do
+      if Length(canvas.GetChildren(True)) = 0 then
+        Exit(PtrUInt(canvas));
+  end;
+end;
+
 procedure TRecorder.Start(seconds: Integer; directory: String; userBox, expBox: TBox = []); overload;
 var
   window: PtrUInt;
 begin
   // osrs-bot: the launcher runs Simba headless, where GetSimbaTargetWindow
-  // raises and crashed the script on its first login.
+  // raises, so record the client it paired instead.
   {$IFDEF SIMBAHEADLESS}
-  window := 0;
+  window := Self.ClientWindow();
   {$ELSE}
   window := GetSimbaTargetWindow();
   {$ENDIF}
