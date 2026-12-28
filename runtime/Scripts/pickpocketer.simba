@@ -1,20 +1,21 @@
 {$DEFINE SCRIPT_ID := '003b8e09-e988-42ca-b261-b2b76d131800'}
-{$DEFINE SCRIPT_REVISION := '52'}
+{$DEFINE SCRIPT_REVISION := '54'}
 {$DEFINE SCRIPT_GUI}
 {$I SRL-T/main.simba}
 {$I WaspLib/main.simba}
 
 type
-  ENPC = (MAN, MASTER_FARMER, GUARD, ELF, TZHAAR_CITY);
+  ENPC = (MAN, MASTER_FARMER, GUARD, ELF, TZHAAR_CITY, KNIGHT_OF_ARDOUGNE);
 
 var
   PickedNPC: ENPC = ENPC.ELF;       //Use one of the above NPCs.
   SuicideMode: Boolean = True;      //Pickpocket until death. Useful if you respawn nearby.
-  DiaryLevel: Int32 = 4;
+  DiaryLevel: Int32 = 0;            //0 = auto-detect, 1-4 = None/Easy, Medium, Hard, Elite.
   FoodAmount: Int32 := Random(8, 12);
   NeckAmount: Int32 := Random(3, 5);
   MinHealth: Int32 := Random(20, 40);
   HealToFullAtBank: Boolean = True;
+  FoodType: Int32 := -1; //Index in FOOD_ARRAY, -1 = auto.
 
 type
   EThieverState = (
@@ -45,6 +46,12 @@ type
     ENABLE_REDEMPTION,
     LOOT_GRAVE,
 
+    CHANGE_CHAT_OFF,
+    DEPOSIT_NECKLACES,
+    FIX_INVENTORY,
+    IS_UPSTAIRS,
+    OUT_OF_SUPPLIES,
+
     END_SCRIPT
   );
 
@@ -63,12 +70,14 @@ type
     GearAmount, ValuableItemValue: Int32;
     NeckTimer, ShadowVeilTimer: TCountDown;
     LasPickPosition: TPoint;
+    BankBounds: TPointArray;
 
     //run variables (to be used while the script is running)
     RenderDisabled, HasNeck, FreshNeck, RedemptionEnabled, RestockFoodAfterHeal,
     BankHealFinished: Boolean;
 
-    CoinPouchLimit, MaxHit, NextHeal, VeilAttempts, FoodPointsAfterWithdraw: Int32;
+    CoinPouchLimit, MaxHit, NextHeal, VeilAttempts, FoodPointsAfterWithdraw,
+    Pattern, BankFails: Int32;
   end;
 
 
@@ -77,6 +86,8 @@ begin
   Self.Skills := [ESkill.THIEVING, ESkill.TOTAL];
   Self.MinZoom := 30;
   Self.MaxZoom := 50;
+  if PickedNPC = KNIGHT_OF_ARDOUGNE then
+    Self.MinZoom := 5;
 
   inherited;
 end;
@@ -84,6 +95,10 @@ end;
 procedure TThiever.SetupNPC();
 begin
   FoodHandler.Amount := FoodAmount;
+
+  //A chosen food type is the only food the food handler looks for.
+  if FoodType > -1 then
+    CONSUMABLE_ARRAYS[EConsumable.FOOD] := [FOOD_ARRAY[FoodType]];
 
   case PickedNPC of
     MAN:
@@ -205,6 +220,28 @@ begin
         if SuicideMode then
           SuicideMode := False;
       end;
+
+    KNIGHT_OF_ARDOUGNE:
+      begin
+        Self.RSW.SetupRegions([RSRegions.ARDOUGNE]);
+        Self.CurrentNPC := RSNPCs.KnightOfArdougne;
+
+        //The south (market) bank: only knights inside it are pickpocketed.
+        Self.BankBounds := Box(5988, 3300, 6012, 3328).ToRectangle().ToTPA();
+        Self.CurrentNPC.DotFilter := [];
+        Self.CurrentNPC.DotFilter.SetupBounds(Self.BankBounds, True);
+
+        Self.LootArray += Self.CoinPouch;
+        Self.LootArray += 'Coins';
+
+        Self.StackableArray := Self.LootArray;
+
+        Self.MaxHit := 3;
+        Self.ActionProfit := 50;
+
+        if SuicideMode then
+          SuicideMode := False;
+      end;
   end;
 
   Self.DropArray += 'Jug';
@@ -213,7 +250,9 @@ begin
   Self.StackableArray += Self.Necklace; //not stackable but this array is used to not bank items
   Self.StackableArray += 'Cosmic rune';
 
-  Self.CurrentNPC.Filter.Walker := False;
+  //The knight keeps its walker so its dot filter (the bank) is used.
+  if PickedNPC <> KNIGHT_OF_ARDOUGNE then
+    Self.CurrentNPC.Filter.Walker := False;
 end;
 
 procedure TThiever.CheckRogueEquipment();
@@ -344,6 +383,12 @@ procedure TThiever.Init(maxActions: UInt32; maxTime: UInt64); override;
 begin
   inherited;
 
+  if DiaryLevel < 1 then
+  begin
+    DiaryLevel := Max(Achievements.GetDiaryLevel(EAchievementDiary.ARDOUGNE), 1);
+    Self.DebugLn('Auto-detected Ardougne diary: ' + ToStr(DiaryLevel) + ' (1 = none/easy, 2 = medium, 3 = hard, 4 = elite).');
+  end;
+
   if DiaryLevel = 4 then
     DiaryLevel += 1;
 
@@ -370,6 +415,8 @@ begin
     Self.UseShadowVeil := True;
     Magic.CastSpell(ESpell.SHADOW_VEIL);
     Self.ShadowVeilTimer.Init(1000 * Round(0.6 * Stats.GetLevel(ESkill.MAGIC)));
+    if PickedNPC = KNIGHT_OF_ARDOUGNE then
+      Antiban.Skills += ESkill.MAGIC;
   end;
 
   if not SuicideMode and ((FoodHandler.Amount + NeckAmount + 2) >= 26) then
@@ -381,6 +428,14 @@ begin
   end
   else if ((FoodHandler.Amount + NeckAmount + 2 + Length(Self.StackableArray)) >= (28 - Length(Self.StackableArray))) then
     FoodHandler.Amount := 28 - NeckAmount - 2 - Length(Self.StackableArray);
+
+  //The knight banks right next to its target and fixes a full inventory at
+  //the bank, so it withdraws the food amount exactly as set.
+  if PickedNPC = KNIGHT_OF_ARDOUGNE then
+  begin
+    FoodHandler.Amount := FoodAmount;
+    XPBar.EarnedXP();
+  end;
 
   if WLSettings.RemoteInput.HUDDebug then
     DebugMMDotArray += CurrentNPC;
@@ -455,6 +510,20 @@ var
   hasHitSplat: Boolean;
   currentHP: Int32 := Minimap.GetHPLevel();
 begin
+  //Knight: open the pouches while stunned after every failed pickpocket.
+  if PickedNPC = KNIGHT_OF_ARDOUGNE then
+  begin
+    Result := (currentHP < startingHP) or
+              (MainScreen.FindHitsplats(MainScreen.GetPlayerBox()) <> []);
+
+    if Result then
+    begin
+      XPBar.EarnedXP();
+      Self.OpenCoinPouch();
+    end;
+    Exit;
+  end;
+
   hasHitSplat := not Self.RenderDisabled and
                 (MainScreen.FindHitsplats(MainScreen.GetPlayerBox()) <> []);
 
@@ -604,6 +673,10 @@ end;
 
 function TThiever.WithdrawNecks(): Boolean;
 begin
+  //Knight: a necklace the bank does not have sets BankEmpty, which stops the script.
+  if PickedNPC = KNIGHT_OF_ARDOUGNE then
+    Exit(Self.Withdraw(TBankItem.Setup(Self.Necklace, NeckAmount - Inventory.CountItem(Self.Necklace))));
+
   if Result := Bank.WithdrawItem([Necklace, NeckAmount - Inventory.CountItem(Necklace), False], False) then Wait(1000, 1400);
 end;
 
@@ -662,15 +735,164 @@ begin
   end;
 end;
 
+function TThiever.HoverKnight(): Boolean;
+var
+  t: TCountDown;
+  TPA: TPointArray;
+  ATPA: T2DPointArray;
+  P: TPoint;
+  B: TBox;
+begin
+  t.Init(1800);
+
+  repeat
+    SRL.FindColors(TPA, $00FFFF, MainScreen.Bounds);
+    ATPA := TPA.Cluster(3, 1);
+    ATPA.FilterDimensions(32, 10, 32, 10);
+  until (ATPA <> []) or t.IsFinished();
+
+  if ATPA <> [] then
+  begin
+    ATPA.SortByMiddle(MainScreen.GetPlayerBox().Middle());
+    TPA := ATPA[0];
+    P := TPA.Mean();
+    P.X += MainScreen.NormalizeDistance(7);
+    P.Y += MainScreen.NormalizeDistance(22);
+    B := Box(P, MainScreen.NormalizeDistance(10), MainScreen.NormalizeDistance(14));
+
+    if WLSettings.RemoteInput.HUDDebug then
+    begin
+      GameClient.Image().Clear();
+      GameClient.Image().DrawBox(B, $FFFFFF);
+    end;
+
+    Mouse.Move(B);
+    Result := MainScreen.IsUpText('Knight of Ardougne');
+  end
+  else if Length(Minimap.GetDots(EMinimapDot.PLAYER)) < 10 then
+    Result := Self.CurrentNPC.Hover(0);
+
+  if not Result and MainScreen.IsUpText('Climb') then
+    Antiban.RandomRotate();
+end;
+
+function TThiever.StealKnight(): Boolean;
+var
+  slot: Int32 := Inventory.GetSelectedSlot();
+  currentHP: Int32 := Minimap.GetHPLevel();
+  circle: TCircle;
+  i: Int32;
+begin
+  if slot > -1 then Inventory.ClickSlot(slot);
+
+  if Result := Self.HoverKnight() then
+  begin
+    case Self.Pattern of
+      2, 3, 4: Wait(200, 300);
+      5, 6: Wait(600, 800);
+    end;
+
+    Self.Pattern := SRL.TruncatedGauss(0, 6);
+
+    Mouse.Click(MOUSE_LEFT);
+
+    if MainScreen.DidYellowClick() then
+      Exit(False);
+
+    Wait(50, 100);
+
+    case Self.Pattern of
+      4:
+      for i := 1 to SRL.TruncatedGauss(0, 2) do
+      begin
+        circle.X := Mouse.Position().X;
+        circle.Y := Mouse.Position().Y;
+        circle.Radius := 5;
+
+        Mouse.Click(circle, MOUSE_LEFT, True);
+        Wait(200, 350);
+      end;
+      6:
+      for i := 1 to SRL.TruncatedGauss(0, 3) do
+      begin
+        circle.X := Mouse.Position().X;
+        circle.Y := Mouse.Position().Y;
+        circle.Radius := 5;
+
+        Mouse.Click(circle, MOUSE_LEFT, True);
+        Wait(10, 50);
+      end;
+    end;
+
+    if not Self.NecklaceExpired() then
+      Self.FreshNeck := False;
+
+    Self.CheckFailed(currentHP);
+    WL.Activity.Restart();
+  end;
+end;
+
+function TThiever.HandleUpstairs(): Boolean;
+const
+  Finder: TObjectFinder = [[[5395288, 3, 0.95, 0.22]], [], 0, 0, 0, 0, 0, 0, 0];
+  MAX_ATTEMPTS = 5;
+var
+  TPA: TPointArray;
+  attempt: Int32;
+begin
+  for attempt := 1 to MAX_ATTEMPTS do
+  begin
+    for TPA in MainScreen.FindObject(Finder, MainScreen.GetPlayerBox.Expand(10)) do
+    begin
+      Mouse.Move(TPA);
+      if MainScreen.IsUpText('down') then
+      begin
+        Mouse.Click(MOUSE_LEFT);
+        if MainScreen.DidRedClick() then
+        begin
+          WaitUntil(Minimap.OnGroundLevel(), 100, 5000);
+          Wait(2000);
+        end;
+      end;
+    end;
+
+    if Minimap.OnGroundLevel() then
+      Exit(True);
+
+    Self.DebugLn('Ladder down not found (' + ToStr(attempt) + '/' + ToStr(MAX_ATTEMPTS) + ').');
+    if attempt < MAX_ATTEMPTS then
+    begin
+      Antiban.RandomRotate();
+      Wait(600, 1200);
+    end;
+  end;
+end;
+
 function TThiever.Deposit(): Boolean;
 var
   ItemCount: Int32;
 begin
+  //Knight: the bank is next to the knights, so jugs and pie dishes are banked.
+  if PickedNPC = KNIGHT_OF_ARDOUGNE then
+    Exit(Bank.DepositItems(Self.DropArray, False));
+
   if ToStr(ValuableItem) <> '' then
     ItemCount := Inventory.CountItem(Self.ValuableItem);
   Result := Bank.DepositRandomItems(Self.StackableArray);
   if ItemCount > 0 then
 	TotalProfit += (ItemCount * ValuableItemValue);
+end;
+
+function TThiever.FixInventory(): Boolean;
+begin
+  if (Inventory.CountItem(Self.Necklace) < (NeckAmount - 2)) or
+     not Inventory.HasEnoughConsumable(EConsumable.FOOD) then
+  begin
+    Bank.CachedQuantity := 0;
+    Bank.DepositAll();
+  end;
+
+  Result := Bank.DepositItem(TBankItem.Setup(Self.Necklace, 1), False);
 end;
 
 function TThiever.WithdrawAny(items: TItemArray; quantity: Int32): Boolean;
@@ -745,8 +967,132 @@ begin
 end;
 
 
+function TThiever.GetKnightState(): EThieverState;
+var
+  neckCount: Int32;
+begin
+  if WL.Activity.IsFinished() then
+    Exit(EThieverState.END_SCRIPT);
+
+  if ChooseOption.IsOpen() then
+    Exit(EThieverState.CLOSE_CONTEXT);
+
+  if GameInterface.IsOpen() then
+  begin
+    if Bank.IsOpen() then
+    begin
+      if Self.BankEmpty then
+        Exit(EThieverState.OUT_OF_SUPPLIES);
+
+      if Inventory.ContainsAny(Self.DropArray) then
+        Exit(EThieverState.DEPOSIT_LOOT);
+
+      if Inventory.IsFull() then
+        Exit(EThieverState.FIX_INVENTORY);
+
+      //Restock only once 2 or more short (or out), deposit only when more than 2 over.
+      neckCount := Inventory.CountItem(Self.Necklace);
+      if (NeckAmount > 0) and (neckCount <= Max(NeckAmount - 2, 0)) then
+        Exit(EThieverState.WITHDRAW_NECKLACES);
+      if neckCount > NeckAmount + 2 then
+        Exit(EThieverState.DEPOSIT_NECKLACES);
+
+      if Self.RestockFoodAfterHeal and
+         (Inventory.CountPoints(EConsumable.FOOD) < Self.FoodPointsAfterWithdraw) then
+        Exit(EThieverState.WITHDRAW_FOOD);
+      if not Inventory.HasEnoughConsumable(EConsumable.FOOD) then
+        Exit(EThieverState.WITHDRAW_FOOD);
+    end;
+
+    Exit(EThieverState.CLOSE_INTERFACE);
+  end;
+
+  if Self.RestockFoodAfterHeal then
+  begin
+    if not HealToFullAtBank then
+    begin
+      Self.RestockFoodAfterHeal := False;
+      Self.BankHealFinished := False;
+      Self.FoodPointsAfterWithdraw := 0;
+    end
+    else if not Self.BankHealFinished and
+       (Minimap.GetHPLevel() < Stats.GetLevel(ESkill.HITPOINTS)) then
+    begin
+      if Inventory.ContainsConsumable(EConsumable.FOOD) then
+        Exit(EThieverState.HEAL_TO_FULL);
+
+      Exit(EThieverState.OPEN_BANK);
+    end;
+
+    if Inventory.CountPoints(EConsumable.FOOD) < Self.FoodPointsAfterWithdraw then
+      Exit(EThieverState.OPEN_BANK);
+
+    Self.RestockFoodAfterHeal := False;
+    Self.BankHealFinished := False;
+    Self.FoodPointsAfterWithdraw := 0;
+  end;
+
+  if Self.IsPouchFull() then
+    Exit(EThieverState.OPEN_POUCH);
+
+  if ChatButtons.GetState(EChatButton.PUBLIC_CHAT) <> EChatButtonState.DISABLED then
+    Exit(EThieverState.CHANGE_CHAT_OFF);
+
+  if ChatButtons.GetState(EChatButton.GAME_CHAT) <> EChatButtonState.ENABLED then
+    Exit(EThieverState.CHANGE_CHAT_FILTER);
+
+  if not ChatButtons.IsActive(EChatButton.GAME_CHAT) then
+    Exit(EThieverState.OPEN_CHAT);
+
+  if Self.NeckTimer.IsFinished() then
+    Exit(EThieverState.CHECK_NECKLACE);
+
+  if Inventory.ContainsAny(Self.RogueEquipment) then
+    Exit(EThieverState.EQUIP_ROGUE);
+
+  if not Self.HasSpace() then
+  begin
+    if Inventory.ContainsAny(Self.DropArray) then
+      Exit(EThieverState.OPEN_BANK);
+    if Inventory.FindConsumable(EConsumable.FOOD) then
+      Exit(EThieverState.EAT_FOOD);
+
+    Exit(EThieverState.OPEN_BANK);
+  end;
+
+  if (NeckAmount > 0) and not Self.FreshNeck and (not Self.HasNeck or Self.NecklaceExpired()) then
+  begin
+    if Inventory.ContainsItem(Self.Necklace) then
+      Exit(EThieverState.EQUIP_NECKLACE);
+
+    Exit(EThieverState.OPEN_BANK);
+  end;
+
+  if Self.IsLowHP() then
+  begin
+    if Inventory.FindConsumable(EConsumable.FOOD) then
+      Exit(EThieverState.EAT_FOOD);
+
+    Exit(EThieverState.OPEN_BANK);
+  end;
+
+  if Self.UseShadowVeil and Self.ShadowVeilTimer.IsFinished() then
+    Exit(EThieverState.CAST_SHADOW_VEIL);
+
+  if not Minimap.OnGroundLevel() then
+    Exit(EThieverState.IS_UPSTAIRS);
+
+  if not Self.RSW.InPoly(Self.BankBounds) then
+    Exit(EThieverState.WALK_TO_NPC);
+
+  Exit(EThieverState.PICKPOCKET);
+end;
+
 function TThiever.GetState(): EThieverState;
 begin
+  if PickedNPC = KNIGHT_OF_ARDOUGNE then
+    Exit(Self.GetKnightState());
+
   if WL.Activity.IsFinished() then
     Exit(EThieverState.END_SCRIPT);
 
@@ -862,18 +1208,45 @@ begin
     Self.SetAction(ToStr(Self.State));
 
     case Self.State of
-      OPEN_BANK: Bank.WalkOpen();
+      OPEN_BANK:
+        if PickedNPC <> KNIGHT_OF_ARDOUGNE then
+          Bank.WalkOpen()
+        else if Bank.WalkOpen() then
+          Self.BankFails := 0
+        else
+        begin
+          //Opening the bank can fail (stun mid-walk, misclick): wait out the
+          //stun and retry, but stop after 3 failures in a row.
+          Inc(Self.BankFails);
+          if Self.BankFails >= 3 then
+          begin
+            Self.DebugLn('Stopping: could not open the bank after 3 attempts.');
+            SaveScreenshot('ScriptEnding/pickpocket_knight_bank_unreachable', True);
+            Break;
+          end;
+          Self.DebugLn('Bank open failed (' + ToStr(Self.BankFails) + '/3) - retrying in ~5s.');
+          Wait(4500, 6000);
+        end;
       DEPOSIT_LOOT: Self.Deposit();
-      WITHDRAW_FOOD: Self.WithdrawFood();
+      WITHDRAW_FOOD:
+        if not Self.WithdrawFood() and (PickedNPC = KNIGHT_OF_ARDOUGNE) then
+          Self.BankEmpty := True;
       WITHDRAW_NECKLACES: Self.WithdrawNecks();
+      DEPOSIT_NECKLACES: Bank.DepositItem(TBankItem.Setup(Self.Necklace, Inventory.CountItem(Self.Necklace) - NeckAmount), False);
+      FIX_INVENTORY: Self.FixInventory();
       CLOSE_INTERFACE: GameInterface.Close();
       HEAL_TO_FULL: Self.HealToFull();
 
       OPEN_CHAT: ChatButtons.Open(EChatButton.GAME_CHAT);
+      CHANGE_CHAT_OFF: ChatButtons.ChangeState(EChatButton.PUBLIC_CHAT, EChatButtonState.DISABLED);
       CHANGE_CHAT_FILTER: ChatButtons.ChangeState(EChatButton.GAME_CHAT, EChatButtonState.ENABLED);
 
       CAST_SHADOW_VEIL: Self.CastShadowVeil();
-      PICKPOCKET: Self.PickNPC();
+      PICKPOCKET:
+        if PickedNPC = KNIGHT_OF_ARDOUGNE then
+          Self.StealKnight()
+        else
+          Self.PickNPC();
       OPEN_POUCH: Self.OpenCoinPouch();
 
       EAT_FOOD: Self.Heal();
@@ -885,8 +1258,30 @@ begin
       EQUIP_ROGUE: Self.EquipRogue();
       LOOT_GRAVE: Self.LootGrave();
       ENABLE_REDEMPTION: Self.EnableRedemption();
+      IS_UPSTAIRS:
+        if not Self.HandleUpstairs() then
+        begin
+          Self.DebugLn('Stopping: still upstairs - could not find or use the ladder down after 5 attempts.');
+          SaveScreenshot('ScriptEnding/pickpocket_knight_stuck_upstairs', True);
+          Break;
+        end;
 
-      END_SCRIPT: Break;
+      OUT_OF_SUPPLIES:
+        begin
+          Self.DebugLn('Stopping: the bank has no food or dodgy necklaces left to withdraw.');
+          SaveScreenshot('ScriptEnding/pickpocket_knight_out_of_supplies', True);
+          Break;
+        end;
+
+      END_SCRIPT:
+        begin
+          if PickedNPC = KNIGHT_OF_ARDOUGNE then
+          begin
+            Self.DebugLn('Stopping: no XP gained for over 4 minutes (activity watchdog) - likely stuck, stun-locked without food, logged out, or out of position.');
+            SaveScreenshot('ScriptEnding/pickpocket_knight_no_activity', True);
+          end;
+          Break;
+        end;
     end;
 
     Self.ShadowVeilTimer.Pause();
@@ -987,31 +1382,73 @@ type
     DiaryLevelSelector: TLabeledComboBox;
     NeckAmountEdit: TLabeledEdit;
     SuicideState, HealToFullAtBankState: TLabeledCheckbox;
+    Config: TConfigJSON;
+    KnightFoodAmount: Int32;
   end;
 
 procedure TThieverConfig.StartScript(sender: TObject); override;
 var
   foodAmountEdit, minHealthEdit: TEdit;
+  foodSelector: TComboBox;
 begin
   foodAmountEdit := Self.Form.GetChild('cm_food_amount_edit');
   minHealthEdit  := Self.Form.GetChild('cm_food_minimum_edit');
+  foodSelector   := Self.Form.GetChild('cm_food_selector_combobox');
 
   PickedNPC := ENPC(Self.NPCSelector.GetItemIndex());
+  FoodType := foodSelector.GetItemIndex();
   SuicideMode := Self.SuicideState.IsChecked();
   HealToFullAtBank := Self.HealToFullAtBankState.IsChecked();
 
-  DiaryLevel := Self.DiaryLevelSelector.GetItemIndex() + 1;
+  DiaryLevel := Self.DiaryLevelSelector.GetItemIndex(); //0 = auto-detect.
   FoodAmount := StrToInt(foodAmountEdit.GetText());
   NeckAmount := StrToInt(Self.NeckAmountEdit.GetText());
   MinHealth  := StrToint(minHealthEdit.GetText());
 
+  Self.Config.Put('npc', Ord(PickedNPC));
+  Self.Config.Put('diary', DiaryLevel);
+  //Suicide mode is only remembered while the chosen NPC allows it, so the
+  //choice made for the other NPCs survives a run with one that doesn't.
+  if Self.SuicideState.CheckBox.IsEnabled() then
+    Self.Config.Put('suicide', SuicideMode);
+  Self.Config.Put('heal_to_full', HealToFullAtBank);
+  Self.Config.Put('food_type', foodSelector.GetText());
+  Self.Config.Put('food_amount', FoodAmount);
+  Self.Config.Put('necks', NeckAmount);
+  Self.Config.Put('min_health', MinHealth);
+
   inherited;
+end;
+
+procedure TThieverConfig.ApplyNPCDefaults();
+var
+  foodAmountEdit: TEdit;
+  isKnight: Boolean;
+begin
+  foodAmountEdit := Self.Form.GetChild('cm_food_amount_edit');
+  if foodAmountEdit = nil then
+    Exit;
+
+  isKnight := ENPC(Self.NPCSelector.GetItemIndex()) = ENPC.KNIGHT_OF_ARDOUGNE;
+
+  //Until settings are saved, knights start with more food and without healing
+  //to full at the bank. A food amount typed in by hand is left alone.
+  if not Self.Config.Has('food_amount') then
+  begin
+    if isKnight and (foodAmountEdit.GetText() = ToStr(FoodAmount)) then
+      foodAmountEdit.SetText(ToStr(Self.KnightFoodAmount))
+    else if not isKnight and (foodAmountEdit.GetText() = ToStr(Self.KnightFoodAmount)) then
+      foodAmountEdit.SetText(ToStr(FoodAmount));
+  end;
+
+  if not Self.Config.Has('heal_to_full') then
+    Self.HealToFullAtBankState.SetChecked(HealToFullAtBank and not isKnight);
 end;
 
 procedure TThieverConfig.NPCSelectorOnChange({$H-}sender: TObject);{$H+}
 begin
   case ENPC(Self.NPCSelector.GetItemIndex()) of
-    ENPC.MAN, ENPC.MASTER_FARMER, ENPC.TZHAAR_CITY:
+    ENPC.MAN, ENPC.MASTER_FARMER, ENPC.TZHAAR_CITY, ENPC.KNIGHT_OF_ARDOUGNE:
       begin
         Self.SuicideState.SetChecked(False);
         Self.SuicideState.setEnabled(False);
@@ -1023,6 +1460,8 @@ begin
       Self.SuicideState.setEnabled(True);
     end;
   end;
+
+  Self.ApplyNPCDefaults();
 end;
 
 function TScriptForm.CreateConsumableSettings(owner: TControl; consumableType: EConsumable; addInfo: Boolean = True): TPanel; override;
@@ -1067,9 +1506,29 @@ var
   tab: TTabSheet;
   panel: TPanel;
   foodAmountEdit, minHealthEdit: TEdit;
+  foodSelector: TComboBox;
+  foodName: String;
+  i: Int32;
 begin
   Self.Setup('Pickpocketer');
+  Self.Config.Setup('elixer-pickpocketer');
   Self.Start.setOnClick(@Self.StartScript);
+  Self.KnightFoodAmount := Random(16, 20);
+
+  if Self.Config.Has('npc') and InRange(Self.Config.GetInt('npc'), 0, Ord(High(ENPC))) then
+    PickedNPC := ENPC(Self.Config.GetInt('npc'));
+  if Self.Config.Has('diary') and InRange(Self.Config.GetInt('diary'), 0, 4) then
+    DiaryLevel := Self.Config.GetInt('diary');
+  if Self.Config.Has('suicide') then
+    SuicideMode := Self.Config.GetBoolean('suicide');
+  if Self.Config.Has('heal_to_full') then
+    HealToFullAtBank := Self.Config.GetBoolean('heal_to_full');
+  if Self.Config.Has('food_amount') then
+    FoodAmount := Self.Config.GetInt('food_amount');
+  if Self.Config.Has('necks') then
+    NeckAmount := Self.Config.GetInt('necks');
+  if Self.Config.Has('min_health') then
+    MinHealth := Self.Config.GetInt('min_health');
 
   Self.AddTab('Script Settings');
   tab := Self.Tabs[High(Self.Tabs)];
@@ -1083,8 +1542,8 @@ begin
     SetLeft(TControl.AdjustToDPI(30));
     SetTop(TControl.AdjustToDPI(180));
     SetStyle(csDropDownList);
-    AddItemArray(['None/Easy diary', 'Medium diary', 'Hard diary', 'Elite diary']);
-    SetItemIndex(DiaryLevel - 1);
+    AddItemArray(['Auto-detect', 'None/Easy diary', 'Medium diary', 'Hard diary', 'Elite diary']);
+    SetItemIndex(DiaryLevel);
   end;
 
   with Self.NeckAmountEdit do
@@ -1108,7 +1567,7 @@ begin
     AddItemArray(['Men and women (Lumbridge only)',
                   'Master farmers (Draynor only)',
                   'Guards (Falador only)', 'Elves (Prifddinas only)',
-                  'Tzhaars']);
+                  'Tzhaars', 'Knights of Ardougne (Ardougne market)']);
     SetItemIndex(Ord(PickedNPC));
     Combobox.setOnChange(@Self.NPCSelectorOnChange);
   end;
@@ -1143,6 +1602,15 @@ begin
   foodAmountEdit.SetText(ToStr(FoodAmount));
   foodAmountEdit.SetVisible(True);
   minHealthEdit.SetText(ToStr(MinHealth));
+
+  //The food type is saved by name so a reordered food list can't pick another food.
+  foodSelector := panel.GetChild('cm_food_selector_combobox');
+  for i := 0 to High(FOOD_ARRAY) do
+  begin
+    foodName := FOOD_ARRAY[i];
+    if foodName = Self.Config.GetString('food_type') then
+      foodSelector.SetItemIndex(i);
+  end;
 
   Self.CreateAntibanManager();
   Self.CreateGeneralSettings();
