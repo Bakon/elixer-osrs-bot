@@ -517,3 +517,45 @@ button.cell:hover {
 .swatch .pause {
 	inset: 0;
 }
+
+/* Overview / History switch */
+.views {
+	display: flex;
+	gap: 4px;
+}
+
+.view {
+	height: 28px;
+	padding: 0 12px;
+	border: 0;
+	border-radius: var(--r-sm);
+	background: none;
+	color: var(--text-2);
+	font-family: inherit;
+	font-size: var(--fs-sm);
+	font-weight: 500;
+	cursor: pointer;
+}
+
+.view:hover {
+	background: var(--fill-2);
+	color: var(--text-1);
+}
+
+.view[data-active] {
+	background: var(--fill-3);
+	color: var(--text-1);
+	box-shadow: inset 0 0 0 1px var(--line-1);
+}
+
+/* History: each day's line above its runs */
+.dayHead {
+	margin-top: 8px;
+	background: var(--fill-1);
+	color: var(--text-1);
+	font-weight: 600;
+}
+
+.dayHead:first-of-type {
+	margin-top: 0;
+}

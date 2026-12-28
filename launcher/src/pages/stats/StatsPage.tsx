@@ -1,4 +1,4 @@
-import { useMemo, useState } from "react"
+import { Fragment, useMemo, useState } from "react"
 import { ChevronLeft, User, X } from "lucide-react"
 import { CATEGORIES } from "../../lib/categories"
 import { Select } from "../../components/Field"
@@ -17,6 +17,8 @@ const MONTHS = ["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "
 const WEEKDAYS = ["Mon", "", "Wed", "", "Fri", "", ""]
 // Runs listed over the whole year before "Show all"
 const RUN_LIMIT = 20
+// Days History shows at a time
+const HISTORY_DAYS = 14
 
 interface Totals {
 	total: number
@@ -91,6 +93,7 @@ export function StatsPage() {
 	const [day, setDay] = useState<number | null>(null)
 	const [activity, setActivity] = useState<string | null>(null)
 	const [allRuns, setAllRuns] = useState(false)
+	const [view, setView] = useState<"overview" | "history">("overview")
 	const [showNames, setShowNamesState] = useState(namesShown)
 	const setShowNames = (on: boolean) => {
 		namesShown = on
@@ -235,6 +238,10 @@ export function StatsPage() {
 	}
 
 	const activeDays = [...days.entries()].filter(([d, t]) => d >= from && d < to && t.total > 0).length
+	// History goes back all the way, with the skill and account picked.
+	const history = resolved.filter((r) => (!skill || r.skill === skill) && (!account || r.account === account))
+	const historyScope = (skill ? (CATEGORIES[skill]?.name ?? "Other") : "All skills") + (account ? ` · ${label(account)}` : "")
+
 	const what = act ? activities.get(act)!.title : skill ? (CATEGORIES[skill]?.name ?? "Other") : "All skills"
 	const scope = what + (account ? ` · ${label(account)}` : "")
 	const others = [...accounts.values()].filter((a) => a.key !== account).sort((a, b) => a.name.localeCompare(b.name))
@@ -305,6 +312,31 @@ export function StatsPage() {
 			<main className={frame.panel}>
 				<div className={styles.scroll}>
 					<div className={styles.page}>
+						<div className={styles.views}>
+							{(["overview", "history"] as const).map((v) => (
+								<button key={v} className={styles.view} data-active={view === v ? "" : undefined} onClick={() => setView(v)}>
+									{v === "overview" ? "Overview" : "History"}
+								</button>
+							))}
+						</div>
+
+						{view === "history" ? (
+							<>
+								<header className={styles.head}>
+									<h2 className={styles.title}>{historyScope}</h2>
+									<p className={styles.note}>Every run, latest first. Click a day to see it in the overview.</p>
+								</header>
+								<History
+									rows={history}
+									label={label}
+									onDay={(d) => {
+										setDay(d)
+										setView("overview")
+									}}
+								/>
+							</>
+						) : (
+						<>
 						<header className={styles.head}>
 							{day !== null && (
 								<button className={styles.back} onClick={() => setDay(null)}>
@@ -503,6 +535,8 @@ export function StatsPage() {
 								)}
 							</section>
 						)}
+						</>
+						)}
 					</div>
 				</div>
 			</main>
@@ -535,6 +569,84 @@ function clock(t: number, day: number | null) {
 function runSpan(s: Session, day: number | null) {
 	const end = stats.isLive(s) ? "now" : clock(s.end, day ?? startOfDay(s.start))
 	return `${clock(s.start, day)}–${end}`
+}
+
+// Every run there is, latest first, under the day it started.
+function History({ rows, label, onDay }: { rows: Row[]; label: (key: string) => string; onDay: (day: number) => void }) {
+	const [shownDays, setShownDays] = useState(HISTORY_DAYS)
+	const days = new Map<number, Row[]>()
+	for (const r of [...rows].sort((a, b) => b.session.start - a.session.start)) {
+		const d = startOfDay(r.session.start)
+		days.set(d, [...(days.get(d) ?? []), r])
+	}
+	const list = [...days.entries()]
+
+	if (list.length === 0)
+		return (
+			<section className={styles.card}>
+				<p className={styles.empty}>Nothing yet. Every script you run from now on is counted here.</p>
+			</section>
+		)
+
+	return (
+		<section className={styles.card}>
+			<div className={styles.tableHead}>
+				<span>Run</span>
+				<span>Total</span>
+				<span>Active</span>
+				<span>Breaks</span>
+				<span>Sleeps</span>
+			</div>
+			{list.slice(0, shownDays).map(([d, runs]) => {
+				const sum = emptyTotals()
+				const lines = runs.map((r) => {
+					const t = emptyTotals()
+					addSpan(t, r.session, r.session.start, r.session.end)
+					addSpan(sum, r.session, r.session.start, r.session.end)
+					return { r, t }
+				})
+				return (
+					<Fragment key={d}>
+						<button
+							className={`${styles.tableRow} ${styles.pick} ${styles.dayHead}`}
+							title="Show this day"
+							onClick={() => onDay(d)}
+						>
+							<span className={styles.activity}>{longDate(d)}</span>
+							<span>{formatHours(sum.total)}</span>
+							<span className={styles.strong}>{formatHours(active(sum))}</span>
+							<span>{formatHours(sum.breaks)}</span>
+							<span>{formatHours(sum.sleeps)}</span>
+						</button>
+						{lines.map(({ r, t }) => {
+							const cat = CATEGORIES[r.skill]
+							return (
+								<div key={`${r.session.start}-${r.session.script}`} className={styles.tableRow}>
+									<span className={styles.activity}>
+										<span className={styles.rowIcon}>{cat && <img src={cat.icon} alt="" />}</span>
+										<span className={frame.truncate}>{r.title}</span>
+										<span className={styles.runs}>
+											{runSpan(r.session, d)}
+											{r.account ? ` · ${label(r.account)}` : ""}
+										</span>
+									</span>
+									<span>{formatHours(t.total)}</span>
+									<span className={styles.strong}>{formatHours(active(t))}</span>
+									<span>{formatHours(t.breaks)}</span>
+									<span>{formatHours(t.sleeps)}</span>
+								</div>
+							)
+						})}
+					</Fragment>
+				)
+			})}
+			{shownDays < list.length && (
+				<button className={styles.more} onClick={() => setShownDays((n) => n + HISTORY_DAYS)}>
+					Show older days
+				</button>
+			)}
+		</section>
+	)
 }
 
 // A row per activity (and account, when more than one ran), each run a bar
