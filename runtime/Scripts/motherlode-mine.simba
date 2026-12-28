@@ -1,5 +1,5 @@
 {$UNDEF SCRIPT_ID}{$DEFINE SCRIPT_ID := '7bc987a4-3f39-4dd1-840a-6c298132db22'}
-{$UNDEF SCRIPT_REVISION}{$DEFINE SCRIPT_REVISION := '32'}
+{$UNDEF SCRIPT_REVISION}{$DEFINE SCRIPT_REVISION := '33'}
 program MotherlodeMine;
 {$DEFINE SCRIPT_GUI}
 {$I WaspLib/main.simba}
@@ -1552,7 +1552,7 @@ var
   pick,bag: TItem;
   bItem: TBankItem;
   timeout: TCountDown;
-  HadGemBag: Boolean;
+  HadGemBag, HadPick: Boolean;
 begin
   if (not GameClient.IsLoggedIn) then Exit;
 
@@ -1595,13 +1595,14 @@ begin
     end;
 
   HadGemBag := Inventory.ContainsAny(GemBags);
+  HadPick := Inventory.ContainsAny(Picks);
 
   Bank.DepositAll();
   WaitUntil(not Self.HasLoot(), 100, 4000);
 
-  // DepositAll deposits an inventory pickaxe too - grab one back if we're not
-  // carrying one (equipped pickaxes are kept automatically).
-  if not (Equipment.ContainsAny(Picks) or Inventory.ContainsAny(Picks)) then
+  // DepositAll banks a pickaxe from the inventory too - take one back out. An
+  // equipped pickaxe stays on, so there's no need to look at worn items.
+  if HadPick and (not Inventory.ContainsAny(Picks)) then
     for pick in Picks do
     begin
       bItem := TBankItem.Setup(pick, 1, False);
