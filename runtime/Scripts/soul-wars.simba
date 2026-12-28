@@ -1,5 +1,5 @@
 {$DEFINE SCRIPT_ID := '0d371a99-3c36-4890-a8b3-53a8fcaa76dc'}
-{$DEFINE SCRIPT_REVISION := '29'}
+{$DEFINE SCRIPT_REVISION := '30'}
 program SoulWars;
 {$DEFINE SCRIPT_GUI}
 {$I SRL-T/main.simba}
@@ -233,13 +233,14 @@ begin
 
    SWConfig.gamecountint := StrToIntDef(ReadINI('Soul Wars General', 'Games to play', AppPath+'Configs/StudentsSettings'), 100);
 
-   SWConfig.bhlogint := StrToIntDef(ReadINI('Soul Wars BH Tab', 'BH logs', AppPath+'Configs/StudentsSettings'), 0);
+   SWConfig.bhlogint := StrToIntDef(ReadINI('Soul Wars BH Tab', 'BH logs', AppPath+'Configs/StudentsSettings'), Ord(BHIncludeGUILogType));
    BHIncludeGUILogType := ELogType(SWConfig.bhlogint);
 
    SWConfig.bhseed := ReadINI('Soul Wars BH Tab', 'BH seed', AppPath+'Configs/StudentsSettings');
-   BHIncludeGUISeed := SWConfig.bhseed;
+   if SWConfig.bhseed <> '' then
+     BHIncludeGUISeed := SWConfig.bhseed;
 
-   SWConfig.bhrunint := StrToIntDef(ReadINI('Soul Wars BH Tab', 'BH runtime', AppPath+'Configs/StudentsSettings'), 0);
+   SWConfig.bhrunint := StrToIntDef(ReadINI('Soul Wars BH Tab', 'BH runtime', AppPath+'Configs/StudentsSettings'), BHIncludeGUIRunIntervalMinutes * 60000);
    BHIncludeGUIRunIntervalMinutes := Round(SWConfig.bhrunint / 60000);
 
    bhbestlog := ReadINI('Soul Wars BH Tab', 'BH best log', AppPath+'Configs/StudentsSettings');

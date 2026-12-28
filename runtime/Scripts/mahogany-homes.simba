@@ -1,5 +1,5 @@
 {$DEFINE SCRIPT_ID := '5cf371bb-866c-4981-a7eb-9432fb1cdb1a'}
-{$DEFINE SCRIPT_REVISION := '219'}
+{$DEFINE SCRIPT_REVISION := '220'}
 program MahoganyHomes;
 {$DEFINE SCRIPT_GUI}
 {$I SRL-T/main.simba}
@@ -436,13 +436,14 @@ begin
    MHConfig.hosidiustpint := StrToIntDef(ReadINI('General', 'Hosidus TP', AppPath+'Configs/StudentsSettings'), 0);
    MHConfig.arfavatpint := StrToIntDef(ReadINI('General', 'ArFaVa TP', AppPath+'Configs/StudentsSettings'), 0);
 
-   MHConfig.bhlogint := StrToIntDef(ReadINI('BH Tab', 'BH logs', AppPath+'Configs/StudentsSettings'), 0);
+   MHConfig.bhlogint := StrToIntDef(ReadINI('BH Tab', 'BH logs', AppPath+'Configs/StudentsSettings'), Ord(BHIncludeGUILogType));
    BHIncludeGUILogType := ELogType(MHConfig.bhlogint);
 
    MHConfig.bhseed := ReadINI('BH Tab', 'BH seed', AppPath+'Configs/StudentsSettings');
-   BHIncludeGUISeed := MHConfig.bhseed;
+   if MHConfig.bhseed <> '' then
+     BHIncludeGUISeed := MHConfig.bhseed;
 
-   MHConfig.bhrunint := StrToIntDef(ReadINI('BH Tab', 'BH runtime', AppPath+'Configs/StudentsSettings'), 0);
+   MHConfig.bhrunint := StrToIntDef(ReadINI('BH Tab', 'BH runtime', AppPath+'Configs/StudentsSettings'), BHIncludeGUIRunIntervalMinutes * 60000);
    BHIncludeGUIRunIntervalMinutes := Round(MHConfig.bhrunint / 60000);
 
    bhbestlog := ReadINI('BH Tab', 'BH best log', AppPath+'Configs/StudentsSettings');

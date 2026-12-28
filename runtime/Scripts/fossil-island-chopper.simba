@@ -1,5 +1,5 @@
 {$DEFINE SCRIPT_ID := 'f4e5d8e1-468c-496c-ac9c-504331e0ea4e'}
-{$DEFINE SCRIPT_REVISION := '55'}
+{$DEFINE SCRIPT_REVISION := '56'}
 {$DEFINE SCRIPT_GUI}
 {$I SRL-T/main.simba}
 {$I WaspLib/main.simba}
@@ -223,13 +223,14 @@ begin
    SXJFIL.sleepintervalstr := ReadINI('SXJFIL General', 'Sleep interval', AppPath+'Configs/StudentsSettings');
    SXJFIL.sleeplengthint := StrToIntDef(ReadINI('SXJFIL General', 'Sleep length', AppPath+'Configs/StudentsSettings'), 8);
 
-   SXJFIL.bhlogint := StrToIntDef(ReadINI('SXJFIL BH Tab', 'BH logs', AppPath+'Configs/StudentsSettings'), 0);
+   SXJFIL.bhlogint := StrToIntDef(ReadINI('SXJFIL BH Tab', 'BH logs', AppPath+'Configs/StudentsSettings'), Ord(BHIncludeGUILogType));
    BHIncludeGUILogType := ELogType(SXJFIL.bhlogint);
 
    SXJFIL.bhseed := ReadINI('SXJFIL BH Tab', 'BH seed', AppPath+'Configs/StudentsSettings');
-   BHIncludeGUISeed := SXJFIL.bhseed;
+   if SXJFIL.bhseed <> '' then
+     BHIncludeGUISeed := SXJFIL.bhseed;
 
-   SXJFIL.bhrunint := StrToIntDef(ReadINI('SXJFIL BH Tab', 'BH runtime', AppPath+'Configs/StudentsSettings'), 0);
+   SXJFIL.bhrunint := StrToIntDef(ReadINI('SXJFIL BH Tab', 'BH runtime', AppPath+'Configs/StudentsSettings'), BHIncludeGUIRunIntervalMinutes * 60000);
    BHIncludeGUIRunIntervalMinutes := Round(SXJFIL.bhrunint / 60000);
 
    bhbestlog := ReadINI('SXJFIL BH Tab', 'BH best log', AppPath+'Configs/StudentsSettings');

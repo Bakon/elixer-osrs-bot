@@ -1,5 +1,5 @@
 {$DEFINE SCRIPT_ID := 'b38bc44b-b24e-465c-9200-84259e223052'}
-{$DEFINE SCRIPT_REVISION := '173'}
+{$DEFINE SCRIPT_REVISION := '174'}
 program Collector;
 {$DEFINE SCRIPT_GUI}
 {$I SRL-T/main.simba}
@@ -273,13 +273,14 @@ begin
    SCConfig.bloomtoolint := StrToIntDef(ReadINI('Collector General', 'Bloom tool', AppPath+'Configs/StudentsSettings'), 0);
    SCConfig.collectcountint := StrToIntDef(ReadINI('Collector General', 'Collect how many', AppPath+'Configs/StudentsSettings'), 2000);
 
-   SCConfig.bhlogint := StrToIntDef(ReadINI('Collector BH Tab', 'BH logs', AppPath+'Configs/StudentsSettings'), 0);
+   SCConfig.bhlogint := StrToIntDef(ReadINI('Collector BH Tab', 'BH logs', AppPath+'Configs/StudentsSettings'), Ord(BHIncludeGUILogType));
    BHIncludeGUILogType := ELogType(SCConfig.bhlogint);
 
    SCConfig.bhseed := ReadINI('Collector BH Tab', 'BH seed', AppPath+'Configs/StudentsSettings');
-   BHIncludeGUISeed := SCConfig.bhseed;
+   if SCConfig.bhseed <> '' then
+     BHIncludeGUISeed := SCConfig.bhseed;
 
-   SCConfig.bhrunint := StrToIntDef(ReadINI('Collector BH Tab', 'BH runtime', AppPath+'Configs/StudentsSettings'), 0);
+   SCConfig.bhrunint := StrToIntDef(ReadINI('Collector BH Tab', 'BH runtime', AppPath+'Configs/StudentsSettings'), BHIncludeGUIRunIntervalMinutes * 60000);
    BHIncludeGUIRunIntervalMinutes := Round(SCConfig.bhrunint / 60000);
 
    bhbestlog := ReadINI('Collector BH Tab', 'BH best log', AppPath+'Configs/StudentsSettings');

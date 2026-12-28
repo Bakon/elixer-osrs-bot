@@ -1,5 +1,5 @@
 {$DEFINE SCRIPT_ID := '4fe28030-d2b2-4f24-b805-d613acd57985'}
-{$DEFINE SCRIPT_REVISION := '141'}
+{$DEFINE SCRIPT_REVISION := '142'}
 program Redwoods;
 {$DEFINE SCRIPT_GUI}
 {$I SRL-T/main.simba}
@@ -225,15 +225,17 @@ begin
 
    SRConfig.itemfletchint := StrToIntDef(ReadINI('Redwoods General', 'Fletching', AppPath+'Configs/StudentsSettings'), 0);
    SRConfig.returnint := StrToIntDef(ReadINI('Redwoods General', 'Return via', AppPath+'Configs/StudentsSettings'), 0);
-   SRConfig.chopamountint := StrToIntDef(ReadINI('Redwoods General', 'Chop amount', AppPath+'Configs/StudentsSettings'), 600);
+   SRConfig.chopamountint := StrToIntDef(ReadINI('Redwoods General', 'Chop amount', AppPath+'Configs/StudentsSettings'), 500);
 
-   SRConfig.bhlogint := StrToIntDef(ReadINI('Redwoods BH Tab', 'BH logs', AppPath+'Configs/StudentsSettings'), 0);
+   // Missing keys keep the birdhouse tab's own defaults.
+   SRConfig.bhlogint := StrToIntDef(ReadINI('Redwoods BH Tab', 'BH logs', AppPath+'Configs/StudentsSettings'), Ord(BHIncludeGUILogType));
    BHIncludeGUILogType := ELogType(SRConfig.bhlogint);
 
    SRConfig.bhseed := ReadINI('Redwoods BH Tab', 'BH seed', AppPath+'Configs/StudentsSettings');
-   BHIncludeGUISeed := SRConfig.bhseed;
+   if SRConfig.bhseed <> '' then
+     BHIncludeGUISeed := SRConfig.bhseed;
 
-   SRConfig.bhrunint := StrToIntDef(ReadINI('Redwoods BH Tab', 'BH runtime', AppPath+'Configs/StudentsSettings'), 0);
+   SRConfig.bhrunint := StrToIntDef(ReadINI('Redwoods BH Tab', 'BH runtime', AppPath+'Configs/StudentsSettings'), BHIncludeGUIRunIntervalMinutes * 60000);
    BHIncludeGUIRunIntervalMinutes := Round(SRConfig.bhrunint / 60000);
 
    bhbestlog := ReadINI('Redwoods BH Tab', 'BH best log', AppPath+'Configs/StudentsSettings');
