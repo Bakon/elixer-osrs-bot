@@ -1,5 +1,5 @@
 {$DEFINE SCRIPT_ID := 'f8daec32-1d6f-4465-9634-ff12604b60ad'}
-{$DEFINE SCRIPT_REVISION := '72'}
+{$DEFINE SCRIPT_REVISION := '73'}
 {$IFDEF WINDOWS}{$DEFINE SCRIPT_GUI}{$ENDIF}
 {$I SRL-T/main.simba}
 {$I WaspLib/main.simba}
@@ -2067,6 +2067,8 @@ begin
   worlds.SetText(worldsStr);
 
   Self.LoadUserSettings();
+  Self.LoadAccountRunSettings();
+  Self.LoadUISettings();
 end;
 {$H+}
 
@@ -2743,7 +2745,7 @@ begin
     end;
   end;
 
-  if isChecked then
+  if isChecked and (sender <> nil) then
   begin
     ShowMessage('Customise farm run settings in the "Farm Run Settings" tab at the top.');
   end;
@@ -2813,6 +2815,77 @@ begin
       Break;
     end;
   end;
+end;
+
+// The per-account options LoadUserSettings leaves out: farm runs and the
+// birdhouse tab.
+procedure TConfig.LoadAccountRunSettings();
+var
+  Username, Seed: String;
+  FarmRuns, Birdhouses: Boolean;
+  Combo: TComboBox;
+  Edit: TEdit;
+  Box: TCheckBox;
+begin
+  if (Login.PlayerIndex < 0) or (Login.PlayerIndex > High(Login.Players)) then Exit;
+  Username := Login.Players[Login.PlayerIndex].User;
+  if Username = '' then Exit;
+
+  FarmRuns := StrToBoolDef(ReadINI(Username + ' Gemstone Crab Settings', 'EnableFarmRuns', 'Configs/BASettings.ini'), False);
+  Birdhouses := StrToBoolDef(ReadINI(Username + ' Birdhouse Settings', 'Enabled', 'Configs/BASettings.ini'), False);
+  BHRETURNMETHOD := ReadINI(Username + ' Birdhouse Settings', 'ReturnMethod', 'Configs/BASettings.ini');
+  if BHRETURNMETHOD = '' then
+    BHRETURNMETHOD := 'Runes';
+  BHOPENNESTS := StrToBoolDef(ReadINI(Username + ' Birdhouse Settings', 'OpenNests', 'Configs/BASettings.ini'), False);
+  ENABLEFARMRUNS := FarmRuns;
+  BIRDHOUSEENABLED := Birdhouses;
+
+  // Without their change handlers, so switching accounts shows no pop-ups.
+  if Assigned(Self.EnableFarmRunsCheckBox) then
+  begin
+    Self.EnableFarmRunsCheckBox.CheckBox.SetOnChange(nil);
+    Self.EnableFarmRunsCheckBox.SetChecked(FarmRuns);
+    Self.EnableFarmRunsCheckBox.CheckBox.SetOnChange(@Self.FarmRunsCheckboxChanged);
+    Self.FarmRunsCheckboxChanged(nil);
+  end;
+
+  if Assigned(Self.EnableBirdhouseRunsCheckBox) then
+  begin
+    Self.EnableBirdhouseRunsCheckBox.CheckBox.SetOnChange(nil);
+    Self.EnableBirdhouseRunsCheckBox.SetChecked(Birdhouses);
+    Self.EnableBirdhouseRunsCheckBox.CheckBox.SetOnChange(@Self.BirdhouseRunsCheckboxChanged);
+    Self.BirdhouseRunsCheckboxChanged(nil);
+  end;
+
+  if Assigned(Self.ReturnMethodDropdown) then
+  begin
+    Self.ReturnMethodDropdown.SetItemIndex(0);
+    Self.ReturnMethodDropdown.SetText(BHRETURNMETHOD);
+  end;
+
+  if Assigned(Self.OpenNestsCheckBox) then
+    Self.OpenNestsCheckBox.SetChecked(BHOPENNESTS);
+
+  // The birdhouse tab's own controls pass their value on when they change.
+  BirdHouseRunner.LogType := ELogType(StrToIntDef(ReadINI(Username + ' Birdhouse Settings', 'LogType', 'Configs/BASettings.ini'), Ord(ELogType.MAPLE_LOGS)));
+  Combo := TComboBox(Self.Form.GetChild('bh_logtype_combobox'));
+  if Combo <> nil then
+    Combo.SetItemIndex(Ord(BirdHouseRunner.LogType));
+
+  Seed := ReadINI(Username + ' Birdhouse Settings', 'Seed', 'Configs/BASettings.ini');
+  if Seed = '' then
+    Seed := 'Potato';
+  Edit := TEdit(Self.Form.GetChild('bh_seed_edit'));
+  if Edit <> nil then
+    Edit.SetText(Seed);
+
+  Box := TCheckBox(Self.Form.GetChild('bh_bestlogcb_checkbox'));
+  if Box <> nil then
+    Box.SetChecked(StrToBoolDef(ReadINI(Username + ' Birdhouse Settings', 'UseBestLog', 'Configs/BASettings.ini'), False));
+
+  Box := TCheckBox(Self.Form.GetChild('bh_extraclockworkcb_checkbox'));
+  if Box <> nil then
+    Box.SetChecked(StrToBoolDef(ReadINI(Username + ' Birdhouse Settings', 'CraftWhileNav', 'Configs/BASettings.ini'), False));
 end;
 
 function TConfig.CreateLabeledPanel(owner: TControl; title: String; top, height: Int32; FontSize: Int32 = 10; Color: TColor = clBlack; FontStyles: TFontStyles = [fsBold]; centerCaption: Boolean = True): TLabeledPanel;

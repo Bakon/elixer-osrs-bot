@@ -1384,6 +1384,7 @@ begin
   begin
     Create(Result);
     SetCaption('Log type to use:');
+    SetName('bh_logtype'); // osrs-bot: so a script can reload it per account
     SetStyle(csDropDownList);
     AddItemArray(['Regular', 'Oak', 'Willow', 'Teak',
                   'Maple', 'Mahogany', 'Yew', 'Magic tree', 'Redwood']);
