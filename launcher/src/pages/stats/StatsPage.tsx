@@ -1,5 +1,5 @@
 import { useMemo, useState } from "react"
-import { User, X } from "lucide-react"
+import { ChevronLeft, User, X } from "lucide-react"
 import { CATEGORIES } from "../../lib/categories"
 import { Select } from "../../components/Field"
 import { Switch } from "../../components/Switch"
@@ -87,6 +87,7 @@ export function StatsPage() {
 	const { scripts } = useAppData()
 	const [skill, setSkill] = useState<string | null>(null)
 	const [account, setAccount] = useState<string | null>(null)
+	const [day, setDay] = useState<number | null>(null)
 	const [showNames, setShowNamesState] = useState(namesShown)
 	const setShowNames = (on: boolean) => {
 		namesShown = on
@@ -161,27 +162,45 @@ export function StatsPage() {
 	}
 	const accountList = [...accountMap.entries()].sort((a, b) => b[1].total - a[1].total)
 
-	const shown = inRange.filter((r) => (!skill || r.skill === skill) && (!account || r.account === account))
+	const filtered = inRange.filter((r) => (!skill || r.skill === skill) && (!account || r.account === account))
 
-	const totals = emptyTotals()
-	const activities = new Map<string, { title: string; skill: string; t: Totals }>()
 	const days = new Map<number, Totals>()
-	for (const r of shown) {
-		addSpan(totals, r.session, firstDay, rangeEnd)
-		if (countsAsRun(r.session)) totals.runs++
-
-		const a = activities.get(r.session.script) ?? { title: r.title, skill: r.skill, t: emptyTotals() }
-		addSpan(a.t, r.session, firstDay, rangeEnd)
-		if (countsAsRun(r.session)) a.t.runs++
-		activities.set(r.session.script, a)
-
+	for (const r of filtered) {
 		for (let d = startOfDay(Math.max(r.session.start, firstDay)); d < r.session.end; d = nextDay(d)) {
 			const t = days.get(d) ?? emptyTotals()
 			addSpan(t, r.session, d, nextDay(d))
 			days.set(d, t)
 		}
 	}
+
+	// A clicked day narrows the tiles and tables down to that day.
+	const from = day ?? firstDay
+	const to = day === null ? rangeEnd : nextDay(day)
+	const shown = filtered.filter((r) => r.session.end > from && r.session.start < to)
+
+	const totals = emptyTotals()
+	const activities = new Map<string, { title: string; skill: string; t: Totals }>()
+	for (const r of shown) {
+		addSpan(totals, r.session, from, to)
+		if (countsAsRun(r.session)) totals.runs++
+
+		const a = activities.get(r.session.script) ?? { title: r.title, skill: r.skill, t: emptyTotals() }
+		addSpan(a.t, r.session, from, to)
+		if (countsAsRun(r.session)) a.t.runs++
+		activities.set(r.session.script, a)
+	}
 	const activityList = [...activities.values()].sort((a, b) => b.t.total - a.t.total)
+
+	const dayRuns =
+		day === null
+			? []
+			: [...shown]
+					.sort((a, b) => a.session.start - b.session.start)
+					.map((r) => {
+						const t = emptyTotals()
+						addSpan(t, r.session, from, to)
+						return { r, t }
+					})
 
 	const columns: { day: number; t?: Totals }[][] = []
 	for (let w = 0, d = firstDay; w < WEEKS; w++) {
@@ -200,7 +219,7 @@ export function StatsPage() {
 		if (monthLabels[i] && monthLabels.slice(i + 1, i + 3).some(Boolean)) monthLabels[i] = ""
 	}
 
-	const activeDays = [...days.entries()].filter(([d, t]) => d >= firstDay && t.total > 0).length
+	const activeDays = [...days.entries()].filter(([d, t]) => d >= from && d < to && t.total > 0).length
 	const scope = (skill ? (CATEGORIES[skill]?.name ?? "Other") : "All skills") + (account ? ` · ${label(account)}` : "")
 	const others = [...accounts.values()].filter((a) => a.key !== account).sort((a, b) => a.name.localeCompare(b.name))
 
@@ -271,9 +290,17 @@ export function StatsPage() {
 				<div className={styles.scroll}>
 					<div className={styles.page}>
 						<header className={styles.head}>
-							<h2 className={styles.title}>{scope}</h2>
+							{day !== null && (
+								<button className={styles.back} onClick={() => setDay(null)}>
+									<ChevronLeft size={14} />
+									Last 12 months
+								</button>
+							)}
+							<h2 className={styles.title}>{day === null ? scope : longDate(day)}</h2>
 							<p className={styles.note}>
-								Time scripts ran on this PC over the last 12 months. Several clients at once add up.
+								{day === null
+									? "Time scripts ran on this PC over the last 12 months. Several clients at once add up."
+									: `${scope}. Several clients at once add up.`}
 							</p>
 							{selected && showNames && (selected.names.length > 1 || others.length > 0) && (
 								<div className={styles.accountBar}>
@@ -321,7 +348,11 @@ export function StatsPage() {
 							<Tile
 								label="Active"
 								value={formatHours(active(totals))}
-								sub={`${activeDays} day${activeDays === 1 ? "" : "s"}`}
+								sub={
+									day === null
+										? `${activeDays} day${activeDays === 1 ? "" : "s"}`
+										: percent(active(totals), totals.total)
+								}
 								accent
 							/>
 							<Tile label="Breaks" value={formatHours(totals.breaks)} sub={percent(totals.breaks, totals.total)} />
@@ -344,14 +375,20 @@ export function StatsPage() {
 									<div className={styles.grid}>
 										{columns.map((col, i) => (
 											<div key={i} className={styles.column}>
-												{col.map(({ day, t }) => (
-													<span
-														key={day}
-														className={styles.cell}
-														data-level={day > today ? "future" : level(t)}
-														title={day > today ? undefined : dayTitle(day, t)}
-													/>
-												))}
+												{col.map(({ day: d, t }) =>
+													d > today ? (
+														<span key={d} className={styles.cell} data-level="future" />
+													) : (
+														<button
+															key={d}
+															className={styles.cell}
+															data-level={level(t)}
+															data-selected={day === d ? "" : undefined}
+															title={dayTitle(d, t)}
+															onClick={() => setDay(day === d ? null : d)}
+														/>
+													)
+												)}
 											</div>
 										))}
 									</div>
@@ -376,7 +413,9 @@ export function StatsPage() {
 							</div>
 							{activityList.length === 0 ? (
 								<p className={styles.empty}>
-									Nothing yet. Every script you run from now on is counted here.
+									{day === null
+										? "Nothing yet. Every script you run from now on is counted here."
+										: "Nothing ran on this day."}
 								</p>
 							) : (
 								activityList.map((a) => {
@@ -399,6 +438,38 @@ export function StatsPage() {
 								})
 							)}
 						</section>
+
+						{dayRuns.length > 0 && (
+							<section className={styles.card}>
+								<div className={styles.tableHead}>
+									<span>Runs</span>
+									<span>Total</span>
+									<span>Active</span>
+									<span>Breaks</span>
+									<span>Sleeps</span>
+								</div>
+								{dayRuns.map(({ r, t }) => {
+									const cat = CATEGORIES[r.skill]
+									return (
+										<div key={`${r.session.start}-${r.session.script}`} className={styles.tableRow}>
+											<span className={styles.activity}>
+												<span className={styles.rowIcon}>{cat && <img src={cat.icon} alt="" />}</span>
+												<span className={frame.truncate}>{r.title}</span>
+												<span className={styles.runs}>
+													{clock(r.session.start, from)}–
+													{stats.isLive(r.session) ? "now" : clock(r.session.end, from)}
+													{r.account ? ` · ${label(r.account)}` : ""}
+												</span>
+											</span>
+											<span>{formatHours(t.total)}</span>
+											<span className={styles.strong}>{formatHours(active(t))}</span>
+											<span>{formatHours(t.breaks)}</span>
+											<span>{formatHours(t.sleeps)}</span>
+										</div>
+									)
+								})}
+							</section>
+						)}
 					</div>
 				</div>
 			</main>
@@ -414,6 +485,17 @@ function Tile({ label, value, sub, accent }: { label: string; value: string; sub
 			<span className={styles.tileSub}>{sub}</span>
 		</div>
 	)
+}
+
+function longDate(day: number) {
+	return new Date(day).toLocaleDateString("en-GB", { weekday: "long", day: "numeric", month: "long", year: "numeric" })
+}
+
+// Time of day; with the date when it falls on another day than the one shown.
+function clock(t: number, day: number) {
+	const d = new Date(t)
+	const time = d.toLocaleTimeString("en-GB", { hour: "2-digit", minute: "2-digit" })
+	return startOfDay(t) === day ? time : `${d.getDate()} ${MONTHS[d.getMonth()]} ${time}`
 }
 
 function percent(part: number, whole: number) {
