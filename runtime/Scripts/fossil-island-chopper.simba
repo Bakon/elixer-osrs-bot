@@ -1,5 +1,5 @@
 {$DEFINE SCRIPT_ID := 'f4e5d8e1-468c-496c-ac9c-504331e0ea4e'}
-{$DEFINE SCRIPT_REVISION := '54'}
+{$DEFINE SCRIPT_REVISION := '55'}
 {$DEFINE SCRIPT_GUI}
 {$I SRL-T/main.simba}
 {$I WaspLib/main.simba}
@@ -1938,7 +1938,9 @@ begin
     DeleteFile(AppPath+'\Includes\Farm');
 
   if FileExists(AppPath+'\Configs/StudentsSettings') then
-    SXJFIL.Init();
+    SXJFIL.Init()
+  else
+    SXJFIL.methodint := 2; // no settings file yet: still Bank by default
 
   GUI.Setup('Fossil Island Chopper', [750,466]);
   GUI.PageControl.SetAllChildsFontColor($000000);

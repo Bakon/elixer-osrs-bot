@@ -1,5 +1,5 @@
 {$DEFINE SCRIPT_ID := '4fe28030-d2b2-4f24-b805-d613acd57985'}
-{$DEFINE SCRIPT_REVISION := '140'}
+{$DEFINE SCRIPT_REVISION := '141'}
 program Redwoods;
 {$DEFINE SCRIPT_GUI}
 {$I SRL-T/main.simba}
@@ -1676,7 +1676,9 @@ begin
   SettingsHandler.CheckGPUPlugin();
 
   if FileExists(AppPath+'\Configs/StudentsSettings') then
-  SRConfig.Init();
+    SRConfig.Init()
+  else
+    SRConfig.bankmodeEnabled := True; // no settings file yet: still bank by default
 
   GUI.Setup('Redwoods', [750,466]);
   GUI.Run;

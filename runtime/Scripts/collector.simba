@@ -1,5 +1,5 @@
 {$DEFINE SCRIPT_ID := 'b38bc44b-b24e-465c-9200-84259e223052'}
-{$DEFINE SCRIPT_REVISION := '172'}
+{$DEFINE SCRIPT_REVISION := '173'}
 program Collector;
 {$DEFINE SCRIPT_GUI}
 {$I SRL-T/main.simba}
@@ -3161,7 +3161,9 @@ begin
     DeleteFile(AppPath+'\Includes\Farm');
 
   if FileExists(AppPath+'\Configs/StudentsSettings') then
-  SCConfig.Init();
+    SCConfig.Init()
+  else
+    SCConfig.hcEnabled := True; // no settings file yet: still Hardcore mode by default
 
   GUI.Setup('Collector', [746,466]);
   GUI.PageControl.SetAllChildsFontColor($000000);
