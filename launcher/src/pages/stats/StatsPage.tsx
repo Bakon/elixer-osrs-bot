@@ -25,9 +25,23 @@ interface Totals {
 	breaks: number
 	sleeps: number
 	runs: number
+	xp: number
+	hasXp: boolean // whether any run in it counted XP (older runs didn't)
 }
 
-const emptyTotals = (): Totals => ({ total: 0, breaks: 0, sleeps: 0, runs: 0 })
+const emptyTotals = (): Totals => ({ total: 0, breaks: 0, sleeps: 0, runs: 0, xp: 0, hasXp: false })
+
+const compact = new Intl.NumberFormat("en", { notation: "compact", maximumFractionDigits: 1 })
+
+function formatXp(t: Totals) {
+	return t.hasXp ? compact.format(Math.round(t.xp)) : "—"
+}
+
+// XP per hour of active time.
+function xpRate(t: Totals) {
+	const hours = active(t) / 3_600_000
+	return t.hasXp && hours > 0 ? `${compact.format(Math.round(t.xp / hours))} / active hour` : "—"
+}
 
 function active(t: Totals) {
 	return Math.max(0, t.total - t.breaks - t.sleeps)
@@ -53,8 +67,8 @@ function nextDay(t: number) {
 	return d.getTime() // handles DST days of 23 or 25 hours
 }
 
-// Adds the part of a session that falls inside [from, to), splitting breaks
-// and sleeps in proportion.
+// Adds the part of a session that falls inside [from, to), splitting breaks,
+// sleeps and XP in proportion.
 function addSpan(t: Totals, s: Session, from: number, to: number) {
 	const start = Math.max(s.start, from)
 	const end = Math.min(s.end, to)
@@ -63,6 +77,10 @@ function addSpan(t: Totals, s: Session, from: number, to: number) {
 	t.total += end - start
 	t.breaks += s.breakMs * share
 	t.sleeps += s.sleepMs * share
+	if (s.xp !== undefined) {
+		t.xp += s.xp * share
+		t.hasXp = true
+	}
 }
 
 // Character names stay hidden until asked for, so a screenshot doesn't show
@@ -405,6 +423,7 @@ export function StatsPage() {
 							/>
 							<Tile label="Breaks" value={formatHours(totals.breaks)} sub={percent(totals.breaks, totals.total)} />
 							<Tile label="Sleeps" value={formatHours(totals.sleeps)} sub={percent(totals.sleeps, totals.total)} />
+							<Tile label="XP gained" value={formatXp(totals)} sub={xpRate(totals)} />
 						</div>
 
 						<section className={styles.card}>
@@ -458,6 +477,7 @@ export function StatsPage() {
 								<span>Active</span>
 								<span>Breaks</span>
 								<span>Sleeps</span>
+								<span>XP</span>
 							</div>
 							{activityList.length === 0 ? (
 								<p className={styles.empty}>
@@ -490,6 +510,7 @@ export function StatsPage() {
 											<span className={styles.strong}>{formatHours(active(a.t))}</span>
 											<span>{formatHours(a.t.breaks)}</span>
 											<span>{formatHours(a.t.sleeps)}</span>
+											<span>{formatXp(a.t)}</span>
 										</button>
 									)
 								})
@@ -508,6 +529,7 @@ export function StatsPage() {
 									<span>Active</span>
 									<span>Breaks</span>
 									<span>Sleeps</span>
+									<span>XP</span>
 								</div>
 								{listedRuns.map(({ r, t }) => {
 									const cat = CATEGORIES[r.skill]
@@ -525,6 +547,7 @@ export function StatsPage() {
 											<span className={styles.strong}>{formatHours(active(t))}</span>
 											<span>{formatHours(t.breaks)}</span>
 											<span>{formatHours(t.sleeps)}</span>
+											<span>{formatXp(t)}</span>
 										</div>
 									)
 								})}
@@ -596,6 +619,7 @@ function History({ rows, label, onDay }: { rows: Row[]; label: (key: string) => 
 				<span>Active</span>
 				<span>Breaks</span>
 				<span>Sleeps</span>
+				<span>XP</span>
 			</div>
 			{list.slice(0, shownDays).map(([d, runs]) => {
 				const sum = emptyTotals()
@@ -617,6 +641,7 @@ function History({ rows, label, onDay }: { rows: Row[]; label: (key: string) => 
 							<span className={styles.strong}>{formatHours(active(sum))}</span>
 							<span>{formatHours(sum.breaks)}</span>
 							<span>{formatHours(sum.sleeps)}</span>
+							<span>{formatXp(sum)}</span>
 						</button>
 						{lines.map(({ r, t }) => {
 							const cat = CATEGORIES[r.skill]
@@ -634,6 +659,7 @@ function History({ rows, label, onDay }: { rows: Row[]; label: (key: string) => 
 									<span className={styles.strong}>{formatHours(active(t))}</span>
 									<span>{formatHours(t.breaks)}</span>
 									<span>{formatHours(t.sleeps)}</span>
+									<span>{formatXp(t)}</span>
 								</div>
 							)
 						})}
@@ -704,7 +730,7 @@ function Timeline({ rows, from, to, label }: { rows: Row[]; from: number; to: nu
 										key={s.start}
 										className={styles.bar}
 										style={{ left: `${x(start)}%`, width: `${x(end) - x(start)}%` }}
-										title={`${r.title} · ${runSpan(s, from)} · ${formatHours(t.total)} (${formatHours(active(t))} active, ${formatHours(t.breaks)} breaks, ${formatHours(t.sleeps)} sleeps)`}
+										title={`${r.title} · ${runSpan(s, from)} · ${formatHours(t.total)} (${formatHours(active(t))} active, ${formatHours(t.breaks)} breaks, ${formatHours(t.sleeps)} sleeps)${t.hasXp ? ` · ${formatXp(t)} XP` : ""}`}
 									>
 										{s.pauses?.map((p) => {
 											const ps = Math.max(p.start, start)
@@ -772,5 +798,5 @@ function dayTitle(day: number, t?: Totals) {
 		year: "numeric"
 	})
 	if (!t || t.total <= 0) return `${date} · nothing ran`
-	return `${date} · ${formatHours(t.total)} (${formatHours(active(t))} active, ${formatHours(t.breaks)} breaks, ${formatHours(t.sleeps)} sleeps)`
+	return `${date} · ${formatHours(t.total)} (${formatHours(active(t))} active, ${formatHours(t.breaks)} breaks, ${formatHours(t.sleeps)} sleeps)${t.hasXp ? ` · ${formatXp(t)} XP` : ""}`
 }

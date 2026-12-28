@@ -252,6 +252,8 @@ static OUTPUT_COUNT: AtomicU32 = AtomicU32::new(0);
 
 // osrs-bot: the antiban's line with the character name (hex) for the stats page.
 const ACCOUNT_MARKER: &str = "##elixer-stat account ";
+// The XP bar's count, each time it goes up: too frequent for the log file.
+const XP_MARKER: &str = "##elixer-stat xp ";
 
 fn output_file(kind: &str) -> PathBuf {
     let n = OUTPUT_COUNT.fetch_add(1, Ordering::SeqCst);
@@ -504,9 +506,9 @@ pub async fn run_simba_script(
     let stdout_log = log_file.clone();
     let stdout_reader = follow_output(out_path.clone(), done.clone(), move |line| {
         use std::io::Write;
-        // osrs-bot: the character name is for the stats page only, so its
-        // line stays out of the log file and the debug echo.
-        if !line.contains(ACCOUNT_MARKER) {
+        // osrs-bot: the character name and XP count are for the stats page
+        // only, so their lines stay out of the log file and the debug echo.
+        if !line.contains(ACCOUNT_MARKER) && !line.contains(XP_MARKER) {
             println!("[SIMBA] {}", line); // osrs-bot: echo to launcher stdout for debugging
             if let Some(log) = &stdout_log {
                 if let Ok(mut f) = log.lock() {

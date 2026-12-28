@@ -17,6 +17,7 @@ export interface Session {
 	sleepMs: number
 	character?: string // name of the logged-in character, once the script has read it
 	pauses?: Pause[] // when the breaks and sleeps were (runs before this was kept have none)
+	xp?: number // XP gained, as the XP bar counted it (runs before this was kept have none)
 }
 
 export interface Pause {
@@ -27,6 +28,7 @@ export interface Pause {
 
 export const STAT_MARKER = "##elixer-stat "
 const ACCOUNT_MARKER = "account "
+const XP_MARKER = "xp "
 
 // Runs shorter than this (a start that failed, a quick test) aren't kept.
 const MIN_SESSION_MS = 60_000
@@ -37,6 +39,7 @@ interface OpenSession {
 	session: Session
 	pause: "break" | "sleep" | null
 	pauseStart: number
+	xpStart?: number // the XP bar's count when this run first read it
 }
 
 class Stats extends Store {
@@ -129,6 +132,15 @@ class Stats extends Store {
 			if (/^(?:[0-9a-f]{2})+$/i.test(hex)) {
 				const name = hex.match(/../g)!.map((h) => String.fromCharCode(parseInt(h, 16))).join("")
 				this.#character(channel, open, name)
+			}
+			return true
+		}
+		// The XP bar's count, each time it goes up: saved with the next heartbeat.
+		if (body.startsWith(XP_MARKER)) {
+			const count = Number(body.slice(XP_MARKER.length).trim())
+			if (Number.isFinite(count) && count > 0) {
+				open.xpStart ??= count
+				open.session.xp = Math.max(0, count - open.xpStart)
 			}
 			return true
 		}

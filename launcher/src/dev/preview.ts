@@ -74,6 +74,7 @@ function sampleSessions() {
 				breakMs: pausedMs("break"),
 				sleepMs: pausedMs("sleep"),
 				pauses,
+				xp: Math.round(((end - start) / 3_600_000) * (20_000 + rand() * 40_000)),
 				character: day > 200 ? "Elix Old" : rand() < 0.75 ? "Elix Iron" : "Elix Alt"
 			})
 		}
