@@ -1,5 +1,5 @@
 {$DEFINE SCRIPT_ID := 'runecrafter'}
-{$DEFINE SCRIPT_REVISION := '1'}
+{$DEFINE SCRIPT_REVISION := '2'}
 {$DEFINE SCRIPT_GUI}
 {$I SRL-T/main.simba}
 {$I WaspLib/main.simba}
@@ -945,12 +945,17 @@ type
   TKourendRunecrafterConfig = record(TScriptForm)
     Selector: TLabeledCombobox;
     AFKChisel: TLabeledCheckBox;
+    Config: TConfigJSON;
   end;
 
 procedure TKourendRunecrafterConfig.StartScript(sender: TObject); override;
 begin
   CurrentAltar := EAltar(Self.Selector.GetItemIndex());
   AFKAutoChisel := Self.AFKChisel.IsChecked();
+
+  Self.Config.Put('rune', Self.Selector.GetItemIndex());
+  Self.Config.Put('afk-chisel', AFKAutoChisel);
+
   inherited;
 end;
 
@@ -959,6 +964,7 @@ var
   tab: TTabSheet;
 begin
   Self.Setup('Runecrafter');
+  Self.Config.Setup('elixer-runecrafter');
   Self.Start.setOnClick(@Self.StartScript);
 
   Self.AddTab('Script Settings');
@@ -975,6 +981,8 @@ begin
     SetStyle(csDropDownList);
     AddItemArray(['Blood runes', 'Soul runes']);
     SetItemIndex(Ord(CurrentAltar));
+    if Self.Config.Has('rune') and InRange(Self.Config.GetInt('rune'), 0, ComboBox.GetItems().GetCount() - 1) then
+      SetItemIndex(Self.Config.GetInt('rune'));
   end;
 
   with Self.AFKChisel do
@@ -984,6 +992,8 @@ begin
     SetLeft(TControl.AdjustToDPI(40));
     SetTop(TControl.AdjustToDPI(210));
     SetChecked(AFKAutoChisel);
+    if Self.Config.Has('afk-chisel') then
+      SetChecked(Self.Config.GetBoolean('afk-chisel'));
   end;
 
 

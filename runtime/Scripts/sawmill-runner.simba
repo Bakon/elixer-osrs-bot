@@ -1,5 +1,5 @@
 {$DEFINE SCRIPT_ID := '6d485ebc-eada-41ef-8e93-7226809321b0'}
-{$DEFINE SCRIPT_REVISION := '5'}
+{$DEFINE SCRIPT_REVISION := '6'}
 program SawmillRunner;
 {$DEFINE SCRIPT_GUI}
 {$I SRL-T/main.simba}
@@ -128,6 +128,7 @@ type
 var
   Bot : TScript;
   GUI: TScriptForm;
+  Config: TConfigJSON; // the script settings, remembered for the next start
 
 procedure TScript.WriteMsg(Message: String);
 begin
@@ -164,6 +165,10 @@ begin
   Bot.Restore    := Stam.IsChecked();
 
   PlankTask := ERSPlankType(Plk.GetItemIndex());
+
+  Config.Put('plank', Plk.GetItemIndex());
+  Config.Put('restore-energy', Bot.Restore);
+  Config.Put('planks-to-make', Bot.TotalLimit);
 end;
 
 function TScriptForm.CreateSettingsTab(): TTabSheet;
@@ -211,6 +216,8 @@ begin
     SetName('cb_stam');
     SetFontColor($000000);
     SetCaption('Restore run energy');
+    if Config.Has('restore-energy') then
+      SetChecked(Config.GetBoolean('restore-energy'));
   end;
 
   with lcb_plk do
@@ -222,6 +229,8 @@ begin
     SetCaption('What plank');
     AddItemArray(['Plank','Oak plank','Teak plank','Mahogany plank','Camphor plank','Ironwood plank','Rosewood plank']);
     SetItemIndex(0);
+    if Config.Has('plank') and InRange(Config.GetInt('plank'), 0, ComboBox.GetItems().GetCount() - 1) then
+      SetItemIndex(Config.GetInt('plank'));
     SetFontColor($000000);
     ComboBox.SetFontColor(0);
   end;
@@ -235,6 +244,8 @@ begin
     SetCaption('Planks to make');
     SetToolTip('How many to make');
     SetText('10000');
+    if Config.Has('planks-to-make') then
+      SetText(IntToStr(Config.GetInt('planks-to-make')));
     SetMaxLength(5);
     SetFontColor($000000);
   end;
@@ -246,6 +257,7 @@ begin
 
   Self.Start.SetOnClick(@Self.StartScript);
 
+  Config.Setup('elixer-sawmill-runner');
   Self.AddTab(CreateSettingsTab());
   Self.CreateAccountManager();
   Self.CreateAntibanManager();

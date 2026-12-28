@@ -1,5 +1,5 @@
 {$DEFINE SCRIPT_ID := '43fb935e-03f8-4738-aa49-834ac2b8a7ed'}
-{$DEFINE SCRIPT_REVISION := '4'}
+{$DEFINE SCRIPT_REVISION := '5'}
 program AeroShards;
 {$DEFINE SCRIPT_GUI}
 {$I WaspLib/main.simba}
@@ -61,6 +61,7 @@ begin
 { Misc. settings }
   cb_SKBones        := Self.Form.GetChild('cb_skbones_checkbox');
   Bot.SKBones       := cb_SKBones.IsChecked;
+  Self.Config.Put('skbones', Bot.SKBones);
 
   S := Sender;
 end;
@@ -92,6 +93,8 @@ begin
     SetTop(lb_Misc.GetBottom+TControl.AdjustToDPI(20));
     SetName('cb_skbones');
     SetCaption('Process sun-kissed bones');
+    if Self.Config.Has('skbones') then
+      SetChecked(Self.Config.GetBoolean('skbones'));
   end;
 
   tp_Misc.Create(Result);
@@ -106,6 +109,7 @@ begin
   inherited;
 
   Self.Start.SetOnClick(@Self.StartScript);
+  Self.Config.Setup('elixer-bone-shards');
 
   Self.AddTab(Self.CreateSettingsTab());
   Self.CreateAccountManager();
