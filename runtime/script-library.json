@@ -52,7 +52,7 @@
 			"title": "Magic (Enchanting)"
 		},
 		"274917ae-5643-4353-8f97-7fd0ac186f32": {
-			"title": "Fletching (AIO)"
+			"title": "Fletching"
 		},
 		"36c99610-4e32-4606-b4f9-c85d9d37f65a": {
 			"title": "Crafting (Tanning)"
@@ -100,7 +100,7 @@
 		},
 		"750f56af-2d56-4be5-8028-da12f9abd28d": {
 			"category": "slayer",
-			"title": "Slayer (AIO)"
+			"title": "Slayer"
 		},
 		"76a32464-6be0-40df-8ee7-4d1d9c05be6c": {
 			"category": "misc",
@@ -160,13 +160,13 @@
 		},
 		"cooking": {
 			"category": "cooking",
-			"title": "Cooking (AIO)"
+			"title": "Cooking"
 		},
 		"e8df872a-afaf-44b8-9fc5-eef079ada50b": {
 			"title": "Smithing (Smelting)"
 		},
 		"ef1b8afb-8a53-4825-8b89-90a7cbe968bb": {
-			"title": "Herblore (AIO)"
+			"title": "Herblore"
 		},
 		"f2a05a97-631a-4283-81c0-690b828402ca": {
 			"title": "Agility (Rooftops)"
@@ -186,7 +186,7 @@
 		},
 		"fishing": {
 			"category": "fishing",
-			"title": "Fishing (AIO)"
+			"title": "Fishing"
 		},
 		"hcim-helper-v2": {
 			"category": "misc",
@@ -194,7 +194,7 @@
 		},
 		"mining": {
 			"category": "mining",
-			"title": "Mining (AIO)"
+			"title": "Mining"
 		},
 		"run-manager": {
 			"category": "farming",
@@ -210,7 +210,7 @@
 		},
 		"woodcutter": {
 			"category": "woodcutting",
-			"title": "Woodcutting (AIO)"
+			"title": "Woodcutting"
 		}
 	}
 }
