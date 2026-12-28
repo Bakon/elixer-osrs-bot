@@ -49,9 +49,6 @@
 		"274917ae-5643-4353-8f97-7fd0ac186f32": {
 			"title": "Fletching"
 		},
-		"36c99610-4e32-4606-b4f9-c85d9d37f65a": {
-			"title": "Crafting (Tanning)"
-		},
 		"3aebc397-dd46-4f4a-81f8-e33c7e096708": {
 			"title": "Misc (Object Creator & ACA)"
 		},
@@ -78,9 +75,6 @@
 			"category": "construction",
 			"title": "Construction (Mahogany Homes)"
 		},
-		"62a113c1-e3fd-4709-8df5-aa685f5d8d65": {
-			"title": "Crafting (D'hide Armour)"
-		},
 		"6b89f2d1-3fea-42dd-955e-0184c4487646": {
 			"category": "crafting",
 			"title": "Crafting (Charter Superglass)"
@@ -88,10 +82,6 @@
 		"6d485ebc-eada-41ef-8e93-7226809321b0": {
 			"category": "construction",
 			"title": "Construction (Sawmill Planks)"
-		},
-		"6f619d33-4564-4650-95fe-db2f7e0925cd": {
-			"category": "crafting",
-			"title": "Crafting (Glassblowing)"
 		},
 		"750f56af-2d56-4be5-8028-da12f9abd28d": {
 			"category": "slayer",
@@ -111,13 +101,6 @@
 		"7bc987a4-3f39-4dd1-840a-6c298132db22": {
 			"category": "mining",
 			"title": "Mining (MLM)"
-		},
-		"90615e6f-5766-4dde-b29a-c69c7863dcb9": {
-			"title": "Crafting (Gem Cutting)"
-		},
-		"96576fb4-1fa5-48c2-97d4-4d5344c3f2b0": {
-			"category": "crafting",
-			"title": "Crafting (Jewellery)"
 		},
 		"9bc73a97-4b58-47c9-a43a-f20c182fcd86": {
 			"title": "Hunter (Kebbits)"

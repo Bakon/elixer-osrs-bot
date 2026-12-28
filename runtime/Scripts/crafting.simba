@@ -1,0 +1,1728 @@
+{$DEFINE SCRIPT_ID := 'crafting'}
+{$DEFINE SCRIPT_REVISION := '1'}
+{$IFNDEF SCRIPT_CHAIN}
+  {$DEFINE SCRIPT_GUI}
+  {$I SRL-T/main.simba}
+  {$I WaspLib/main.simba}
+{$ENDIF}
+{$I WaspLib/optional/interfaces/mainscreen/craftscreen.simba}
+{$I WaspLib/optional/interfaces/mainscreen/silverscreen.simba}
+{$I WaspLib/optional/interfaces/mainscreen/tanscreen.simba}
+
+(*
+Crafting
+========
+Five Crafting methods in one script. Pick the method in the Script Settings
+tab; only that method's options are shown. Your choices are remembered for
+the next run.
+
+Gem cutting
+  Cuts uncut gems with a chisel, or fletches gems into bolt tips:
+  Uncut > Cut, Uncut > Bolt tips or Cut > Bolt tips, opal up to onyx.
+  Crushed gems are banked.
+  Needs: a chisel in your inventory and the gems in the bank. Bolt tips
+  also need the Fletching level for the gem.
+
+Glassblowing
+  Blows molten glass into beer glasses, candle lanterns, oil lamps, vials,
+  fishbowls, unpowered orbs, lantern lenses or light orbs. Best available
+  makes the best item for your Crafting level and moves up as you level.
+  When it stops, it withdraws the products as notes.
+  Needs: a glassblowing pipe and molten glass in the bank.
+
+D'hide armour
+  Sews green, blue, red or black dragon leather into vambraces, chaps or
+  bodies, with a needle and thread or with a costume needle (no thread).
+  Needs: the needle, the thread and the dragon leather in the bank.
+
+Jewellery
+  Makes jewellery at the Edgeville, Falador or Prifddinas furnace: rings,
+  necklaces, bracelets and amulets (plain gold, or with opal up to zenyte),
+  tiaras, holy and unholy symbols and silver bolts. The bar type follows
+  from the item; only tiaras let you choose silver or gold.
+  Needs: the mould, the bars and the gems in the bank.
+
+Tanning
+  Tans hides at the tanner in the Crafting Guild and banks the leather at
+  the guild's bank, taking the stairs in between: soft and hard leather,
+  snakeskin from swamp snake or snake hides, and green to black dragon
+  leather.
+  Needs: entry to the Crafting Guild (40 Crafting and a brown apron), use
+  of the guild's bank, and coins and the hides in the bank.
+
+Setup
+  Gem cutting, glassblowing and d'hide armour: choose the bank in the
+  settings and start there. Jewellery: start at the chosen furnace town.
+  Tanning: start in the Crafting Guild.
+  When the bank runs out, the collection box is emptied first; the script
+  stops once both are out of supplies.
+*)
+
+{$SCOPEDENUMS ON}
+
+type
+  ECraftMethod = (GEM_CUTTING, GLASSBLOWING, DHIDE_ARMOUR, JEWELLERY, TANNING);
+
+  EGemType = (OPAL, JADE, RED_TOPAZ, SAPPHIRE, EMERALD, RUBY, DIAMOND, DRAGONSTONE, ONYX);
+  ECutterMode = (UNCUT_TO_CUT, UNCUT_TO_TIPS, CUT_TO_TIPS);
+
+  EGlassItem = (BEER, LANTERN, LAMP, VIAL, FISHBOWL, ORB, LENS, BULB, BEST);
+
+  ELeatherColour = (GREEN, BLUE, RED, BLACK);
+  EArmourPiece = (VAMBRACES, CHAPS, BODY);
+  ENeedleType = (NORMAL, COSTUME);
+
+  EFurnace = (EDGEVILLE, FALADOR, PRIFDDINAS);
+  EJewelType = (TIARA, HOLY_SYMBOL, UNHOLY_SYMBOL, BOLTS, RING, NECKLACE, BRACELET, AMULET);
+  EStoneType = (NONE, OPAL, JADE, RED_TOPAZ, SAPPHIRE, EMERALD, RUBY, DIAMOND, DRAGONSTONE, ONYX, ZENYTE);
+  EMetalType = (SILVER, GOLD);
+
+var
+  GEM_NAMES: TStringArray = [
+    'Opal', 'Jade', 'Red topaz', 'Sapphire', 'Emerald', 'Ruby', 'Diamond',
+    'Dragonstone', 'Onyx'
+  ];
+
+  STONE_NAMES: TStringArray = [
+    'None', 'Opal', 'Jade', 'Red topaz', 'Sapphire', 'Emerald', 'Ruby',
+    'Diamond', 'Dragonstone', 'Onyx', 'Zenyte'
+  ];
+
+  GLASS_PRODUCTS: TStringArray = [
+    'Beer glass', 'Empty candle lantern', 'Empty oil lamp', 'Vial',
+    'Empty fishbowl', 'Unpowered orb', 'Lantern lens', 'Empty light orb'
+  ];
+
+  LEATHER_COLOURS: TStringArray = ['Green', 'Blue', 'Red', 'Black'];
+  ARMOUR_PIECES: TStringArray = ['Vambraces', 'Chaps', 'Body'];
+
+  CurrentMethod: ECraftMethod = ECraftMethod.GEM_CUTTING;
+  CurrentBank: EBankChunk = EBankChunk.GRAND_EXCHANGE;
+
+  CurrentGem: EGemType = EGemType.SAPPHIRE;
+  CurrentCutMode: ECutterMode = ECutterMode.UNCUT_TO_TIPS;
+
+  CurrentGlass: EGlassItem = EGlassItem.BEST;
+
+  CurrentLeather: ELeatherColour = ELeatherColour.GREEN;
+  CurrentArmour: EArmourPiece = EArmourPiece.BODY;
+  CurrentNeedle: ENeedleType = ENeedleType.NORMAL;
+
+  CurrentFurnace: EFurnace = EFurnace.EDGEVILLE;
+  CurrentJewel: EJewelType = EJewelType.RING;
+  CurrentStone: EStoneType = EStoneType.EMERALD;
+  CurrentMetal: EMetalType = EMetalType.GOLD;
+
+  CurrentHide: EHide = EHide.BLACK_DRAGON;
+
+type
+  ECrafterState = (
+    OPEN_BANK,
+    HOVER_BANK,
+    HANDLE_BANK_PIN,
+    DEPOSIT_RANDOM_ITEMS,
+    OPEN_COLLECT,
+    HANDLE_COLLECT,
+    CLOSE_INTERFACE,
+    LEVEL_UP,
+
+    WITHDRAW_UNCUT_GEMS,
+    WITHDRAW_CUT_GEMS,
+    DEPOSIT_GEMS,
+    DEPOSIT_TIPS,
+    CUT_GEMS,
+    MAKE_TIPS,
+    HANDLE_MAKE_CUT,
+    HANDLE_MAKE_TIPS,
+    WAIT_CUTTING,
+    WAIT_TIPS,
+
+    WITHDRAW_PIPE,
+    WITHDRAW_GLASS,
+    DEPOSIT_GLASS,
+    BLOW_GLASS,
+    HANDLE_MAKE_GLASS,
+    WAIT_GLASS,
+
+    WITHDRAW_THREAD,
+    WITHDRAW_NEEDLE,
+    WITHDRAW_LEATHER,
+    DEPOSIT_ARMOUR,
+    CRAFT_ARMOUR,
+    WAIT_ARMOUR,
+
+    WITHDRAW_MOULD,
+    WITHDRAW_BARS,
+    WITHDRAW_GEMS,
+    DEPOSIT_JEWELLERY,
+    OPEN_FURNACE,
+    CRAFT_JEWELLERY,
+    WAIT_JEWELLERY,
+
+    WITHDRAW_COINS,
+    WITHDRAW_HIDES,
+    DEPOSIT_LEATHER,
+    ENABLE_RUN,
+    CLIMB_UP,
+    CLIMB_DOWN,
+    OPEN_TANNER,
+    TAN_HIDES,
+
+    MISSING_ITEMS,
+    OUT_OF_SUPPLIES,
+    END_SCRIPT
+  );
+
+  TCrafter = record(TBaseBankScript)
+    State: ECrafterState;
+    CurrentLevel: Int32;
+
+    Chisel, UncutGem, CutGem, BoltTips: TBankItem;
+    TipsPerGem: Int32;
+    IsCutting, IsMakingTips: Boolean;
+
+    GlassPipe, MoltenGlass, GlassProduct: TBankItem;
+    Blowing, UseBestGlass, GlassChanged: Boolean;
+
+    Needle, Thread, DragonLeather, HideArmour: TBankItem;
+    HideMakeOption: String;
+    HideFactor: Int32;
+    NeedleSlotCached, LeatherSlotCached: Int32;
+    CraftingArmour: Boolean;
+
+    Furnace: TGameObjectV2;
+    Mould, Bar, JewelGem, Jewel: TBankItem;
+    JewelMaterials: TItemArray;
+    JewelCraftItem: ECraftItem;
+    JewelPerBar: Int32;
+    NoGem, IsCrafting: Boolean;
+
+    StairsBaseLevel, PreHoverStairsBaseLevel: TGameObject;
+    StairsUpperLevel, PreHoverStairsUpperLevel: TGameObject;
+    PreHoverBank: TGameObject;
+    Tanner: TNPC;
+    Coins, RawHide, TannedLeather: TBankItem;
+    LeatherSlot, NextRun: Int32;
+  end;
+
+{$SCOPEDENUMS OFF}
+
+
+procedure TCrafter.SetupBankMap(chunk: TMapChunk);
+begin
+  Map.SetupChunk(chunk);
+  Objects.Setup(Map.Objects(), @Map.Walker);
+  NPCs.Setup(Map.NPCs(), @Map.Walker);
+end;
+
+
+procedure TCrafter.SetupGemCutting();
+var
+  gem: String;
+  inputPrice, outputPrice: Int32;
+begin
+  Self.SetupBankMap(CurrentBank.Get());
+
+  gem := GEM_NAMES[Ord(CurrentGem)];
+  Self.Chisel := TBankItem.Setup('Chisel', 1);
+  Self.UncutGem := TBankItem.Setup('Uncut ' + LowerCase(gem));
+  Self.CutGem := TBankItem.Setup(gem);
+  Self.BoltTips := TBankItem.Setup(gem.Replace('Red t', 'T') + ' bolt tips');
+
+  Self.TipsPerGem := 12;
+  if CurrentGem = EGemType.ONYX then
+    Self.TipsPerGem := 24;
+
+  if CurrentCutMode = ECutterMode.CUT_TO_TIPS then
+    inputPrice := ItemData.GetAverage(Self.CutGem.Item)
+  else
+    inputPrice := ItemData.GetAverage(Self.UncutGem.Item);
+
+  if CurrentCutMode = ECutterMode.UNCUT_TO_CUT then
+    outputPrice := ItemData.GetAverage(Self.CutGem.Item)
+  else
+  begin
+    Antiban.Skills += ESkill.FLETCHING;
+    outputPrice := ItemData.GetAverage(Self.BoltTips.Item) * Self.TipsPerGem;
+  end;
+
+  // Profit is per gem used.
+  Self.ActionProfit := outputPrice - inputPrice;
+end;
+
+
+procedure TCrafter.SetupGlassblowing();
+begin
+  Self.SetupBankMap(CurrentBank.Get());
+
+  Self.UseBestGlass := CurrentGlass = EGlassItem.BEST;
+  Self.GlassChanged := True;
+  Self.CurrentLevel := Stats.GetLevel(ESkill.CRAFTING);
+end;
+
+procedure TCrafter.UpdateBestGlass();
+var
+  best: EGlassItem;
+begin
+  case Self.CurrentLevel of
+    1..3:   best := EGlassItem.BEER;
+    4..11:  best := EGlassItem.LANTERN;
+    12..32: best := EGlassItem.LAMP;
+    33..41: best := EGlassItem.VIAL;
+    42..45: best := EGlassItem.FISHBOWL;
+    46..48: best := EGlassItem.ORB;
+    49..86: best := EGlassItem.LENS;
+    else    best := EGlassItem.BULB;
+  end;
+
+  if best <> CurrentGlass then
+  begin
+    CurrentGlass := best;
+    Self.GlassChanged := True;
+  end;
+end;
+
+procedure TCrafter.SetupGlassItems();
+var
+  quantity: Int32;
+begin
+  if not Self.GlassChanged then
+    Exit;
+
+  if SRL.Dice(70) then
+    quantity := Bank.QUANTITY_ALL
+  else
+    quantity := Random(27, 9999);
+
+  Self.GlassPipe := TBankItem.Setup('Glassblowing pipe', 1);
+  Self.MoltenGlass := TBankItem.Setup('Molten glass', quantity);
+  Self.GlassProduct := TBankItem.Setup(GLASS_PRODUCTS[Ord(CurrentGlass)], quantity);
+
+  Self.ActionProfit := ItemData.GetAverage(Self.GlassProduct.Item) -
+                       ItemData.GetAverage(Self.MoltenGlass.Item);
+  Self.GlassChanged := False;
+end;
+
+
+procedure TCrafter.SetupArmourCrafting();
+var
+  colour, piece: String;
+  maxProducts: Int32;
+begin
+  Self.SetupBankMap(CurrentBank.Get());
+
+  colour := LEATHER_COLOURS[Ord(CurrentLeather)];
+  piece := LowerCase(ARMOUR_PIECES[Ord(CurrentArmour)]);
+
+  case CurrentArmour of
+    EArmourPiece.VAMBRACES: Self.HideFactor := 1;
+    EArmourPiece.CHAPS:     Self.HideFactor := 2;
+    EArmourPiece.BODY:      Self.HideFactor := 3;
+  end;
+
+  if CurrentNeedle = ENeedleType.NORMAL then
+  begin
+    Self.Needle := TBankItem.Setup('Needle', 1, False);
+    Self.Thread := TBankItem.Setup('Thread', -1, False);
+    maxProducts := Trunc(26 / Self.HideFactor);
+  end
+  else
+  begin
+    Self.Needle := TBankItem.Setup('Costume needle', 1, False);
+    maxProducts := Trunc(27 / Self.HideFactor);
+  end;
+
+  Self.DragonLeather := TBankItem.Setup(colour + ' dragon leather', maxProducts * Self.HideFactor, False);
+  Self.HideMakeOption := colour + ' dragonhide ' + piece;
+  Self.HideArmour := TBankItem.Setup(colour + ' d''hide ' + piece, maxProducts * Self.HideFactor);
+
+  Mouse.Speed := Random(20, 24);
+  if Options.GetBrightnessLevel() < 100 then
+    Options.SetMaxBrightness();
+
+  Self.ActionProfit := ItemData.GetAverage(Self.HideArmour.Item) -
+                       ItemData.GetAverage(Self.DragonLeather.Item) * Self.HideFactor;
+end;
+
+
+procedure TCrafter.SetupJewelItems();
+var
+  mould, suffix: String;
+begin
+  case CurrentMetal of
+    EMetalType.SILVER: Self.Bar := TBankItem.Setup('Silver bar', 13);
+    EMetalType.GOLD:   Self.Bar := TBankItem.Setup('Gold bar', 13);
+  end;
+
+  if CurrentStone = EStoneType.NONE then
+  begin
+    Self.Bar.Quantity := -1;
+    Self.NoGem := True;
+  end
+  else
+    Self.JewelGem := TBankItem.Setup(STONE_NAMES[Ord(CurrentStone)], 13);
+
+  Self.JewelPerBar := 1;
+
+  case CurrentJewel of
+    EJewelType.TIARA:
+      begin
+        Self.Mould := TBankItem.Setup('Tiara mould', 1);
+        CurrentStone := EStoneType.NONE;
+        Self.NoGem := True;
+        Self.Bar.Quantity := -1;
+
+        if CurrentMetal = EMetalType.GOLD then
+          Self.Jewel := TBankItem.Setup('Gold tiara', -1)
+        else
+          Self.Jewel := TBankItem.Setup('Tiara', -1);
+      end;
+
+    EJewelType.HOLY_SYMBOL:
+      begin
+        Self.Mould := TBankItem.Setup('Holy mould', 1);
+        CurrentMetal := EMetalType.SILVER;
+        CurrentStone := EStoneType.NONE;
+        Self.NoGem := True;
+        Self.Jewel := TBankItem.Setup('Unstrung symbol', -1);
+      end;
+
+    EJewelType.UNHOLY_SYMBOL:
+      begin
+        Self.Mould := TBankItem.Setup('Unholy mould', 1);
+        CurrentMetal := EMetalType.SILVER;
+        CurrentStone := EStoneType.NONE;
+        Self.NoGem := True;
+        Self.Jewel := TBankItem.Setup('Unstrung emblem', -1);
+      end;
+
+    EJewelType.BOLTS:
+      begin
+        Self.Mould := TBankItem.Setup('Bolt mould', 1);
+        CurrentMetal := EMetalType.SILVER;
+        CurrentStone := EStoneType.NONE;
+        Self.NoGem := True;
+        Self.Jewel := TBankItem.Setup('Silver bolts (unf)', -1);
+        Self.JewelPerBar := 10;
+      end;
+
+    EJewelType.RING, EJewelType.NECKLACE, EJewelType.BRACELET, EJewelType.AMULET:
+      begin
+        case CurrentJewel of
+          EJewelType.RING:     begin mould := 'Ring mould';     suffix := ' ring';       end;
+          EJewelType.NECKLACE: begin mould := 'Necklace mould'; suffix := ' necklace';   end;
+          EJewelType.BRACELET: begin mould := 'Bracelet mould'; suffix := ' bracelet';   end;
+          EJewelType.AMULET:   begin mould := 'Amulet mould';   suffix := ' amulet (u)'; end;
+        end;
+
+        Self.Mould := TBankItem.Setup(mould, 1);
+        if Self.NoGem then
+          Self.Jewel := TBankItem.Setup('Gold' + suffix, -1)
+        else
+          Self.Jewel := TBankItem.Setup(ToStr(Self.JewelGem.Item).Replace('Red t', 'T') + suffix, -1);
+      end;
+  end;
+
+  if (CurrentMetal = EMetalType.GOLD) and (CurrentJewel <> EJewelType.TIARA) then
+    Self.JewelCraftItem.SetCraftItem(Self.Jewel.Item);
+
+  Self.ActionProfit := ItemData.GetAverage(Self.Jewel.Item) * Self.JewelPerBar -
+                       ItemData.GetAverage(Self.Bar.Item);
+  if not Self.NoGem then
+    Self.ActionProfit -= ItemData.GetAverage(Self.JewelGem.Item);
+
+  Self.JewelMaterials := [Self.Bar.Item, Self.Jewel.Item, Self.Mould.Item];
+  if not Self.NoGem then
+    Self.JewelMaterials += Self.JewelGem.Item;
+end;
+
+procedure TCrafter.SetupJewellery();
+var
+  chunk: EChunk;
+begin
+  case CurrentFurnace of
+    EFurnace.EDGEVILLE:  chunk := EChunk.EDGEVILLE;
+    EFurnace.FALADOR:    chunk := EChunk.FALADOR;
+    EFurnace.PRIFDDINAS: chunk := EChunk.PRIFDDINAS;
+  end;
+
+  Self.SetupBankMap(chunk.Get());
+  Self.Furnace := Objects.Get('Furnace');
+  Self.SetupJewelItems();
+end;
+
+
+procedure TCrafter.SetupTanItems();
+var
+  tanPrice: Int32;
+begin
+  Self.Coins := TBankItem.Setup('Coins');
+
+  case CurrentHide of
+    EHide.SOFT:
+      begin
+        Self.RawHide := TBankItem.Setup('Cowhide');
+        Self.TannedLeather := TBankItem.Setup('Leather');
+        tanPrice := 1;
+      end;
+
+    EHide.HARD:
+      begin
+        Self.RawHide := TBankItem.Setup('Cowhide');
+        Self.TannedLeather := TBankItem.Setup('Hard leather');
+        tanPrice := 3;
+      end;
+
+    EHide.SWAMP_SNAKE:
+      begin
+        Self.RawHide := TBankItem.Setup('7801');
+        Self.TannedLeather := TBankItem.Setup('Snakeskin');
+        tanPrice := 20;
+      end;
+
+    EHide.SNAKE:
+      begin
+        Self.RawHide := TBankItem.Setup('6287');
+        Self.TannedLeather := TBankItem.Setup('Snakeskin');
+        tanPrice := 15;
+      end;
+
+    EHide.GREEN_DRAGON:
+      begin
+        Self.RawHide := TBankItem.Setup('Green dragonhide');
+        Self.TannedLeather := TBankItem.Setup('Green dragon leather');
+        tanPrice := 20;
+      end;
+
+    EHide.BLUE_DRAGON:
+      begin
+        Self.RawHide := TBankItem.Setup('Blue dragonhide');
+        Self.TannedLeather := TBankItem.Setup('Blue dragon leather');
+        tanPrice := 20;
+      end;
+
+    EHide.RED_DRAGON:
+      begin
+        Self.RawHide := TBankItem.Setup('Red dragonhide');
+        Self.TannedLeather := TBankItem.Setup('Red dragon leather');
+        tanPrice := 20;
+      end;
+
+    EHide.BLACK_DRAGON:
+      begin
+        Self.RawHide := TBankItem.Setup('Black dragonhide');
+        Self.TannedLeather := TBankItem.Setup('Black dragon leather');
+        tanPrice := 20;
+      end;
+  end;
+
+  Self.ActionProfit := ItemData.GetAverage(Self.TannedLeather.Item) -
+                       ItemData.GetAverage(Self.RawHide.Item) - tanPrice;
+end;
+
+procedure TCrafter.SetupTanning();
+begin
+  Self.RSW.SetupRegions([RSRegions.CRAFTING_GUILD, RSRegions.CRAFTING_GUILD_UPSTAIRS]);
+
+  Self.Tanner := RSNPCs.Tanner;
+  Self.Tanner.Filter.Walker := False;
+
+  Self.StairsBaseLevel.Setup(1.2, 8, [[7118, 3318]]);
+  Self.StairsBaseLevel.SetupUpText(['Staircase']);
+  Self.StairsBaseLevel.Finder.Colors += CTS2(3885394, 14, 0.12, 0.22);
+  Self.StairsBaseLevel.Finder.Colors += CTS2(3356479, 11, 0.51, 0.81);
+  Self.PreHoverStairsBaseLevel := Self.StairsBaseLevel;
+  Self.PreHoverStairsBaseLevel.Filter := [True, False, False, False, False];
+
+  Self.StairsUpperLevel.Setup(0, [[10388, 5547]]);
+  Self.StairsUpperLevel.SetupUpText(['Staircase']);
+  Self.StairsUpperLevel.Finder.Colors += CTS2(7698045, 6, 0.38, 0.10);
+  Self.PreHoverStairsUpperLevel := Self.StairsUpperLevel;
+  Self.PreHoverStairsUpperLevel.Filter := [True, False, False, False, False];
+
+  Self.PreHoverBank.Setup(4, [[10408, 5440]]);
+  Self.PreHoverBank.Filter := [True, False, False, False, False];
+
+  if WLSettings.RemoteInput.HUDDebug then
+  begin
+    DebugObjectArray += Self.PreHoverBank;
+    DebugObjectArray += Self.PreHoverStairsBaseLevel;
+    DebugObjectArray += Self.StairsBaseLevel;
+    DebugObjectArray += Self.PreHoverStairsUpperLevel;
+    DebugObjectArray += Self.StairsUpperLevel;
+    DebugMMDotArray += Self.Tanner;
+  end;
+
+  Self.SetupTanItems();
+  Self.NextRun := Random(25, 45);
+end;
+
+
+procedure TCrafter.Init(maxActions: UInt32; maxTime: UInt64); override;
+var
+  skill: Int32;
+begin
+  Self.Name := 'Crafting';
+
+  case CurrentMethod of
+    ECraftMethod.JEWELLERY:
+      begin
+        Antiban.Skills := [ESkill.CRAFTING, ESkill.TOTAL];
+        Antiban.MinZoom := 0;
+        Antiban.MaxZoom := 30;
+      end;
+
+    ECraftMethod.TANNING:
+      begin
+        Antiban.Skills := [];
+        for skill := 0 to Ord(ESkill.TOTAL) do
+          Antiban.Skills += ESkill(skill);
+        Antiban.MinZoom := 35;
+        Antiban.MaxZoom := 55;
+      end;
+
+    else
+      begin
+        Antiban.Skills := [ESkill.CRAFTING, ESkill.TOTAL];
+        Antiban.MinZoom := 15;
+        Antiban.MaxZoom := 85;
+      end;
+  end;
+
+  inherited;
+
+  case CurrentMethod of
+    ECraftMethod.GEM_CUTTING:  Self.SetupGemCutting();
+    ECraftMethod.GLASSBLOWING: Self.SetupGlassblowing();
+    ECraftMethod.DHIDE_ARMOUR: Self.SetupArmourCrafting();
+    ECraftMethod.JEWELLERY:    Self.SetupJewellery();
+    ECraftMethod.TANNING:      Self.SetupTanning();
+  end;
+end;
+
+
+// Tanning runs on the Crafting Guild region walker, every other method on
+// the bank or furnace map chunk.
+function TCrafter.OpenBank(): Boolean;
+begin
+  if CurrentMethod = ECraftMethod.TANNING then
+    Exit(Bank.Open());
+
+  Result := Banks.WalkOpen();
+end;
+
+function TCrafter.OpenCollect(): Boolean;
+begin
+  if CurrentMethod = ECraftMethod.TANNING then
+    Exit(CollectBox.Open());
+
+  Result := CollectBoxes.WalkOpen();
+end;
+
+procedure TCrafter.CloseInterface();
+begin
+  if CurrentMethod = ECraftMethod.DHIDE_ARMOUR then
+    GameInterface.Close(True)
+  else
+    GameInterface.Close();
+end;
+
+function TCrafter.CollectItems(): TItemArray;
+begin
+  case CurrentMethod of
+    ECraftMethod.GEM_CUTTING:  Result := [Self.UncutGem.Item, Self.CutGem.Item];
+    ECraftMethod.GLASSBLOWING: Result := [Self.GlassPipe.Item, Self.MoltenGlass.Item];
+    ECraftMethod.DHIDE_ARMOUR:
+      begin
+        Result := [Self.DragonLeather.Item];
+        if CurrentNeedle = ENeedleType.NORMAL then
+          Result += Self.Thread.Item;
+      end;
+    ECraftMethod.JEWELLERY:    Result := Self.JewelMaterials;
+    ECraftMethod.TANNING:      Result := [Self.RawHide.Item];
+  end;
+end;
+
+// Items that stay in the inventory when stray items are deposited.
+function TCrafter.KeepItems(): TItemArray;
+begin
+  case CurrentMethod of
+    ECraftMethod.GLASSBLOWING: Result := [Self.GlassPipe.Item];
+    ECraftMethod.JEWELLERY:    Result := Self.JewelMaterials;
+    ECraftMethod.TANNING:      Result := [Self.Coins.Item, Self.RawHide.Item];
+  end;
+end;
+
+
+function TCrafter.DepositGems(item: TBankItem): Boolean;
+var
+  count, gemsUsed: Int32;
+begin
+  if item.Item = Self.CutGem.Item then
+  begin
+    count := Inventory.CountItem(item.Item);
+    gemsUsed := count;
+  end
+  else
+  begin
+    count := Inventory.CountItemStack(item.Item);
+    gemsUsed := count div Self.TipsPerGem;
+  end;
+
+  Result := Self.DepositItem(item, True);
+  if Inventory.ContainsItem('Crushed gem') then
+    Self.DepositItem('Crushed gem', True);
+
+  if Result then
+  begin
+    Self.TotalActions += count;
+    Self.TotalProfit += gemsUsed * Self.ActionProfit;
+  end;
+end;
+
+function TCrafter.UseChisel(item: TItem): Boolean;
+begin
+  if Inventory.Use(Self.Chisel.Item, item) then
+    Result := Make.IsOpen(5000);
+end;
+
+function TCrafter.HandleGemMake(item: TItem): Boolean;
+var
+  count: Int32;
+begin
+  count := Inventory.CountItem(item);
+  if Make.Select(0, Make.QUANTITY_ALL) then
+    Result := WaitUntil(Inventory.CountItem(item) < count, 300, 8000);
+
+  Self.IsCutting    := Result and (item = Self.UncutGem.Item);
+  Self.IsMakingTips := Result and (item = Self.CutGem.Item);
+end;
+
+function TCrafter.WaitCutting(item: TItem): Boolean;
+var
+  t: UInt64;
+begin
+  t := GetTickCount() + 8000;
+
+  repeat
+    if not Inventory.ContainsItem(item) then
+    begin
+      Self.IsCutting := False;
+      Self.IsMakingTips := False;
+      Break;
+    end;
+
+    Result := XPBar.EarnedXP();
+  until Result or (GetTickCount() > t);
+
+  Self.IsCutting    := Result and (item = Self.UncutGem.Item);
+  Self.IsMakingTips := Result and (item = Self.CutGem.Item);
+end;
+
+
+function TCrafter.CountGlassProduct(): Int32;
+begin
+  Result := Inventory.CountItemStack(Self.GlassProduct.Item);
+  if Result = 0 then
+    Result := Inventory.CountItem(Self.GlassProduct.Item);
+end;
+
+function TCrafter.DepositGlass(): Boolean;
+var
+  count: Int32;
+begin
+  count := Self.CountGlassProduct();
+  Result := Bank.DepositItem(Self.GlassProduct, True);
+  if Result then
+    if WaitUntil(Self.CountGlassProduct() = 0, 100, 3000) then
+    begin
+      Self.TotalActions += count;
+      Self.TotalProfit += count * Self.ActionProfit;
+    end;
+end;
+
+function TCrafter.BlowGlass(): Boolean;
+begin
+  if SRL.Dice(50) then
+    Result := Inventory.Use(Self.GlassPipe.Item, Self.MoltenGlass.Item)
+  else
+    Result := Inventory.Use(Self.MoltenGlass.Item, Self.GlassPipe.Item);
+
+  if Result then
+    Make.IsOpen(2000);
+end;
+
+function TCrafter.HandleGlassMake(): Boolean;
+begin
+  Result := Make.Select(Ord(CurrentGlass), Make.QUANTITY_ALL, SRL.Dice(98.5));
+  Self.Blowing := Result;
+
+  if Result then
+    WaitUntil(not Make.IsOpen(), 50, 2000);
+end;
+
+function TCrafter.WaitBlowing(): Boolean;
+begin
+  if Self.Blowing then
+    Result := Inventory.ContainsItem(Self.MoltenGlass.Item) and XPBar.WaitXP(2000)
+  else
+    Result := XPBar.WaitXP(2000);
+
+  Self.Blowing := Result;
+end;
+
+
+function TCrafter.HasArmourSupplies(): Boolean;
+var
+  items: TItemArray;
+begin
+  if not Inventory.Open() then
+    Exit(False);
+
+  items := [Self.Needle.Item, Self.DragonLeather.Item];
+  if CurrentNeedle = ENeedleType.NORMAL then
+    items += Self.Thread.Item;
+
+  Result := Inventory.ContainsAll(items) and
+            (Inventory.CountItem(Self.DragonLeather.Item) >= Self.HideFactor);
+end;
+
+function TCrafter.CraftArmour(): Boolean;
+var
+  leatherSlots: TIntegerArray;
+  minDistance, distance, i: Int32;
+begin
+  XPBar.EarnedXP();
+
+  // Use the needle on the leather closest to it, re-finding the slots only
+  // when the cached ones no longer hold those items.
+  if (Self.NeedleSlotCached < 0) or (Self.LeatherSlotCached < 0) or
+     (Inventory.Discover(Self.NeedleSlotCached).Find(Self.Needle.Item) = -1) or
+     (Inventory.Discover(Self.LeatherSlotCached).Find(Self.DragonLeather.Item) = -1) then
+  begin
+    if Inventory.FindItem(Self.Needle.Item, Self.NeedleSlotCached) then
+    begin
+      Inventory.FindItem(Self.DragonLeather.Item, leatherSlots);
+      minDistance := High(Int32);
+      Self.LeatherSlotCached := -1;
+
+      for i := 0 to High(leatherSlots) do
+      begin
+        distance := Abs((Self.NeedleSlotCached mod 4) - (leatherSlots[i] mod 4)) +
+                    Abs((Self.NeedleSlotCached div 4) - (leatherSlots[i] div 4));
+
+        if distance < minDistance then
+        begin
+          minDistance := distance;
+          Self.LeatherSlotCached := leatherSlots[i];
+        end;
+      end;
+    end;
+  end;
+
+  if Self.LeatherSlotCached >= 0 then
+    Inventory.Use(Self.NeedleSlotCached, Self.LeatherSlotCached);
+
+  if Make.IsOpen(3000) then
+    if Make.Select(Self.HideMakeOption, Make.QUANTITY_ALL, SRL.Dice(98.5)) then
+      Result := WaitUntil(XPBar.EarnedXP(), 50, 3000);
+
+  Self.HoverBank();
+  Self.CraftingArmour := Result;
+end;
+
+function TCrafter.DepositArmour(): Boolean;
+var
+  count: Int32;
+begin
+  count := Inventory.CountItem(Self.HideArmour.Item);
+  Result := Bank.DepositItem(Self.HideArmour, True);
+  if Result then
+    if WaitUntil(Inventory.CountItem(Self.HideArmour.Item) = 0, 50, 2000) then
+    begin
+      Self.TotalActions += count;
+      Self.TotalProfit += count * Self.ActionProfit;
+    end;
+end;
+
+
+function TCrafter.OpenFurnace(): Boolean;
+begin
+  if Self.Furnace.WalkSelectOption(['Smelt']) then
+  begin
+    Minimap.WaitMoving();
+    Result := WaitUntil(CraftScreen.IsOpen() or SilverScreen.IsOpen() or Make.IsOpen(), 300, 5000);
+  end;
+end;
+
+function TCrafter.WaitJewellery(waitTime: Int32 = 6000): Boolean;
+var
+  count: Int32;
+begin
+  count := Inventory.CountItem(Self.Bar.Item);
+  if count = 0 then
+  begin
+    Self.IsCrafting := False;
+    Exit;
+  end;
+
+  Result := WaitUntil((Inventory.CountItem(Self.Bar.Item) < count) or XPBar.EarnedXP(), 300, waitTime);
+  Self.IsCrafting := Result;
+
+  if Result then
+    WL.Activity.Restart();
+end;
+
+function TCrafter.CraftJewellery(): Boolean;
+begin
+  if not Inventory.ContainsItem(Self.Bar.Item) then
+    Exit;
+
+  if CurrentMetal = EMetalType.SILVER then
+  begin
+    if SilverScreen.CraftItem(Self.Jewel.Item, -1, Antiban.BioDice(EBioBehavior.KEYBOARD_CHAT_CHANCE)) then
+      Result := Self.WaitJewellery();
+    Exit;
+  end;
+
+  if CurrentJewel = EJewelType.TIARA then
+  begin
+    if Make.Select(0, Make.QUANTITY_ALL) then
+      Result := Self.WaitJewellery();
+    Exit;
+  end;
+
+  if CraftScreen.CraftItem(Self.JewelCraftItem, -1, Antiban.BioDice(EBioBehavior.KEYBOARD_CHAT_CHANCE)) then
+    Result := Self.WaitJewellery();
+end;
+
+function TCrafter.DepositJewellery(): Boolean;
+var
+  count: Int32;
+begin
+  if Self.JewelPerBar > 1 then
+    count := Inventory.CountItemStack(Self.Jewel.Item)
+  else
+    count := Inventory.CountItem(Self.Jewel.Item);
+
+  Result := Bank.DepositItem(Self.Jewel, True);
+  if Result then
+    if WaitUntil(not Inventory.ContainsItem(Self.Jewel.Item), 100, 3000) then
+    begin
+      Self.TotalActions += count;
+      Self.TotalProfit += (count div Self.JewelPerBar) * Self.ActionProfit;
+    end;
+end;
+
+
+function TCrafter.OpenTanner(): Boolean;
+begin
+  if Self.Tanner.SelectOption(['Trade']) then
+  begin
+    TanScreen.HoverHide(CurrentHide);
+    Minimap.WaitMoving();
+    Result := TanScreen.IsOpen(10000);
+  end;
+end;
+
+function TCrafter.ClimbDown(): Boolean;
+begin
+  if Self.StairsUpperLevel.Click() then
+  begin
+    Self.PreHoverBank.Hover();
+    Minimap.WaitMoving();
+    Self.PreHoverBank.Hover();
+    Result := WaitUntil(Minimap.OnGroundLevel(), 200, 10000);
+  end;
+
+  if Result then
+  begin
+    Wait(100);
+    Result := WaitUntil(Minimap.OnGroundLevel(), 200, 10000);
+  end;
+end;
+
+function TCrafter.ClimbUp(): Boolean;
+begin
+  if Self.StairsBaseLevel.Click() then
+  begin
+    Minimap.WaitMoving();
+    Result := WaitUntil(not Minimap.OnGroundLevel(), 200, 10000);
+  end;
+
+  if Result then
+  begin
+    Wait(100);
+    Result := WaitUntil(not Minimap.OnGroundLevel(), 200, 10000);
+  end;
+end;
+
+procedure TCrafter.EnableRun();
+begin
+  Minimap.EnableRun();
+  Self.NextRun := Random(25, 45);
+end;
+
+function TCrafter.DepositLeather(): Boolean;
+var
+  invCount, newCount: Int32;
+  hideBox: TBox;
+begin
+  invCount := Inventory.Count();
+  if Inventory.ClickSlot(Self.LeatherSlot) then
+  begin
+    if Bank.FindItem(Self.RawHide.Item, hideBox) then
+      Mouse.Move(hideBox);
+    Result := WaitUntil((newCount := Inventory.Count()) < invCount, 100, 3000);
+  end;
+
+  if Result then
+  begin
+    WL.Activity.Restart();
+    Self.TotalActions += invCount - newCount;
+    Self.TotalProfit += (invCount - newCount) * Self.ActionProfit;
+  end;
+end;
+
+procedure TCrafter.TanHides();
+begin
+  TanScreen.ClickHide(CurrentHide);
+  Self.PreHoverStairsUpperLevel.Hover();
+  WaitUntil(not GameInterface.IsOpen(EInterfaceType.CLASSIC), 300, 3000);
+end;
+
+
+function TCrafter.GetGemState(): ECrafterState;
+begin
+  if Chat.LeveledUp() then
+  begin
+    Self.IsCutting := False;
+    Self.IsMakingTips := False;
+    Exit(ECrafterState.LEVEL_UP);
+  end;
+
+  if Make.IsOpen() then
+  begin
+    Self.IsCutting := False;
+    Self.IsMakingTips := False;
+    if Inventory.ContainsItem(Self.UncutGem.Item) then
+      Exit(ECrafterState.HANDLE_MAKE_CUT);
+    Exit(ECrafterState.HANDLE_MAKE_TIPS);
+  end;
+
+  if GameInterface.IsOpen() then
+  begin
+    Self.IsCutting := False;
+    Self.IsMakingTips := False;
+
+    if Bank.IsOpen() then
+    begin
+      if Inventory.ContainsItem(Self.BoltTips.Item) then
+        Exit(ECrafterState.DEPOSIT_TIPS);
+
+      if (CurrentCutMode = ECutterMode.UNCUT_TO_CUT) and Inventory.ContainsItem(Self.CutGem.Item) then
+        Exit(ECrafterState.DEPOSIT_GEMS);
+
+      if Inventory.ContainsItem(Self.UncutGem.Item) then
+        Exit(ECrafterState.CLOSE_INTERFACE);
+
+      if Inventory.HasSpace(5) then
+      begin
+        if CurrentCutMode = ECutterMode.CUT_TO_TIPS then
+          Exit(ECrafterState.WITHDRAW_CUT_GEMS);
+        Exit(ECrafterState.WITHDRAW_UNCUT_GEMS);
+      end;
+    end;
+
+    if CollectBox.IsOpen() then
+    begin
+      if Self.CollectEmpty then
+        Exit(ECrafterState.CLOSE_INTERFACE);
+      Exit(ECrafterState.HANDLE_COLLECT);
+    end;
+
+    Exit(ECrafterState.CLOSE_INTERFACE);
+  end;
+
+  if Self.IsCutting then
+    Exit(ECrafterState.WAIT_CUTTING);
+
+  if Self.IsMakingTips then
+    Exit(ECrafterState.WAIT_TIPS);
+
+  if Inventory.ContainsItem(Self.UncutGem.Item) then
+    Exit(ECrafterState.CUT_GEMS);
+
+  if (CurrentCutMode <> ECutterMode.UNCUT_TO_CUT) and Inventory.ContainsItem(Self.CutGem.Item) then
+    Exit(ECrafterState.MAKE_TIPS);
+
+  if Self.BankEmpty then
+  begin
+    if Self.CollectEmpty then
+      Exit(ECrafterState.OUT_OF_SUPPLIES);
+    Exit(ECrafterState.OPEN_COLLECT);
+  end;
+
+  Result := ECrafterState.OPEN_BANK;
+end;
+
+function TCrafter.GetGlassState(): ECrafterState;
+begin
+  if XPBar.EarnedXP() then
+    Exit(ECrafterState.WAIT_GLASS);
+
+  if Chat.LeveledUp() then
+  begin
+    Self.Blowing := False;
+    Exit(ECrafterState.LEVEL_UP);
+  end;
+
+  if Make.IsOpen() then
+    Exit(ECrafterState.HANDLE_MAKE_GLASS);
+
+  if GameInterface.IsOpen() then
+  begin
+    Self.Blowing := False;
+    Self.HoveringBank := False;
+
+    if Bank.IsOpen() then
+    begin
+      if Inventory.ContainsItem(Self.GlassProduct.Item) then
+        Exit(ECrafterState.DEPOSIT_GLASS);
+
+      if Inventory.ContainsRandomItems([Self.GlassPipe.Item, Self.MoltenGlass.Item]) then
+        Exit(ECrafterState.DEPOSIT_RANDOM_ITEMS);
+
+      if Self.BankEmpty or Inventory.ContainsAll([Self.GlassPipe.Item, Self.MoltenGlass.Item]) then
+        Exit(ECrafterState.CLOSE_INTERFACE);
+
+      if not Inventory.ContainsItem(Self.GlassPipe.Item) then
+        Exit(ECrafterState.WITHDRAW_PIPE);
+
+      if not Inventory.ContainsItem(Self.MoltenGlass.Item) then
+        Exit(ECrafterState.WITHDRAW_GLASS);
+    end;
+
+    if CollectBox.IsOpen() then
+    begin
+      if Self.CollectEmpty then
+        Exit(ECrafterState.CLOSE_INTERFACE);
+      Exit(ECrafterState.HANDLE_COLLECT);
+    end;
+
+    Exit(ECrafterState.CLOSE_INTERFACE);
+  end;
+
+  if Inventory.ContainsAll([Self.GlassPipe.Item, Self.MoltenGlass.Item]) then
+  begin
+    if Self.Blowing then
+      Exit(ECrafterState.WAIT_GLASS);
+    Exit(ECrafterState.BLOW_GLASS);
+  end;
+
+  if Self.BankEmpty and Self.CollectEmpty then
+    Exit(ECrafterState.OUT_OF_SUPPLIES);
+
+  if Self.BankEmpty then
+    Exit(ECrafterState.OPEN_COLLECT);
+
+  Result := ECrafterState.OPEN_BANK;
+end;
+
+function TCrafter.GetArmourState(): ECrafterState;
+begin
+  if Chat.LeveledUp() then
+  begin
+    Self.CraftingArmour := False;
+    Exit(ECrafterState.LEVEL_UP);
+  end;
+
+  if Self.BankEmpty then
+  begin
+    if not CollectBox.IsOpen() then
+      Exit(ECrafterState.OPEN_COLLECT);
+
+    Self.CollectEmpty := not CollectBox.ContainsItem(Self.DragonLeather.Item);
+    if Self.CollectEmpty then
+      Exit(ECrafterState.OUT_OF_SUPPLIES);
+
+    Exit(ECrafterState.HANDLE_COLLECT);
+  end;
+
+  if GameInterface.IsOpen() then
+  begin
+    Self.CraftingArmour := False;
+
+    if Bank.IsOpen() then
+    begin
+      if Inventory.ContainsItem(Self.HideArmour.Item) then
+        Exit(ECrafterState.DEPOSIT_ARMOUR);
+
+      if (CurrentNeedle = ENeedleType.NORMAL) and not Inventory.ContainsItem(Self.Thread.Item) then
+        Exit(ECrafterState.WITHDRAW_THREAD);
+
+      if not Inventory.ContainsItem(Self.Needle.Item) then
+        Exit(ECrafterState.WITHDRAW_NEEDLE);
+
+      if Inventory.CountItem(Self.DragonLeather.Item) < Self.HideFactor then
+        Exit(ECrafterState.WITHDRAW_LEATHER);
+    end
+    else if CollectBox.IsOpen() and not Self.CollectEmpty then
+      Exit(ECrafterState.HANDLE_COLLECT);
+
+    Exit(ECrafterState.CLOSE_INTERFACE);
+  end;
+
+  if Self.HasArmourSupplies() then
+  begin
+    if Self.CraftingArmour then
+      Exit(ECrafterState.WAIT_ARMOUR);
+    Exit(ECrafterState.CRAFT_ARMOUR);
+  end;
+
+  Result := ECrafterState.OPEN_BANK;
+end;
+
+function TCrafter.GetJewelleryState(): ECrafterState;
+var
+  hasSupplies: Boolean;
+begin
+  if Chat.LeveledUp() then
+  begin
+    Self.IsCrafting := False;
+    Exit(ECrafterState.LEVEL_UP);
+  end;
+
+  if GameInterface.IsOpen() then
+  begin
+    Self.IsCrafting := False;
+    Self.HoveringBank := False;
+
+    if Bank.IsOpen() then
+    begin
+      if Inventory.ContainsItem(Self.Jewel.Item) then
+        Exit(ECrafterState.DEPOSIT_JEWELLERY);
+
+      if Inventory.ContainsRandomItems(Self.JewelMaterials) then
+        Exit(ECrafterState.DEPOSIT_RANDOM_ITEMS);
+
+      if not Self.BankEmpty then
+      begin
+        if not Inventory.ContainsItem(Self.Mould.Item) then
+          Exit(ECrafterState.WITHDRAW_MOULD);
+
+        if not Inventory.ContainsItem(Self.Bar.Item) then
+          Exit(ECrafterState.WITHDRAW_BARS);
+
+        if not Self.NoGem and not Inventory.ContainsItem(Self.JewelGem.Item) then
+          Exit(ECrafterState.WITHDRAW_GEMS);
+      end;
+    end;
+
+    if CraftScreen.IsOpen() or SilverScreen.IsOpen() then
+      Exit(ECrafterState.CRAFT_JEWELLERY);
+
+    if not Self.CollectEmpty and CollectBox.IsOpen() then
+      Exit(ECrafterState.HANDLE_COLLECT);
+
+    Exit(ECrafterState.CLOSE_INTERFACE);
+  end;
+
+  if Make.IsOpen() then
+    Exit(ECrafterState.CRAFT_JEWELLERY);
+
+  if Self.NoGem then
+    hasSupplies := Inventory.ContainsAll([Self.Mould.Item, Self.Bar.Item])
+  else
+    hasSupplies := Inventory.ContainsAll([Self.Mould.Item, Self.Bar.Item, Self.JewelGem.Item]);
+
+  if hasSupplies then
+  begin
+    if Self.IsCrafting then
+    begin
+      if not Self.HoveringBank then
+      begin
+        Self.CountItemsLeft(Self.Bar.Item);
+        if Self.ShouldHoverBank() then
+          Exit(ECrafterState.HOVER_BANK);
+      end;
+
+      Exit(ECrafterState.WAIT_JEWELLERY);
+    end;
+
+    Exit(ECrafterState.OPEN_FURNACE);
+  end;
+
+  if Self.BankEmpty then
+  begin
+    if Self.CollectEmpty then
+      Exit(ECrafterState.OUT_OF_SUPPLIES);
+    Exit(ECrafterState.OPEN_COLLECT);
+  end;
+
+  Result := ECrafterState.OPEN_BANK;
+end;
+
+function TCrafter.GetTanState(): ECrafterState;
+begin
+  if GameInterface.IsOpen() then
+  begin
+    if BankPin.IsOpen() then
+      Exit(ECrafterState.HANDLE_BANK_PIN);
+
+    if not Self.BankEmpty and Bank.IsOpen() then
+    begin
+      if Inventory.FindItem(Self.TannedLeather.Item, Self.LeatherSlot) then
+        Exit(ECrafterState.DEPOSIT_LEATHER);
+
+      case Inventory.Count() of
+        0: Exit(ECrafterState.WITHDRAW_COINS);
+        1: Exit(ECrafterState.WITHDRAW_HIDES);
+        else
+          if Inventory.ContainsRandomItems([Self.RawHide.Item, Self.Coins.Item]) then
+            Exit(ECrafterState.DEPOSIT_RANDOM_ITEMS);
+      end;
+    end;
+
+    if not Self.CollectEmpty and CollectBox.IsOpen() then
+      Exit(ECrafterState.HANDLE_COLLECT);
+
+    if TanScreen.IsOpen() then
+    begin
+      if not TanScreen.CanTan(CurrentHide) then
+        Exit(ECrafterState.MISSING_ITEMS);
+
+      if Inventory.FindItem(Self.RawHide.Item, Self.LeatherSlot) then
+        Exit(ECrafterState.TAN_HIDES);
+    end;
+
+    Exit(ECrafterState.CLOSE_INTERFACE);
+  end;
+
+  if not Minimap.IsRunEnabled() and (Minimap.GetRunEnergy() >= Self.NextRun) then
+    Exit(ECrafterState.ENABLE_RUN);
+
+  if Minimap.OnGroundLevel() then
+  begin
+    if Inventory.FindItem(Self.RawHide.Item, Self.LeatherSlot) then
+      Exit(ECrafterState.CLIMB_UP);
+
+    if not Self.BankEmpty then
+      Exit(ECrafterState.OPEN_BANK);
+
+    if not Self.CollectEmpty then
+      Exit(ECrafterState.OPEN_COLLECT);
+
+    Exit(ECrafterState.OUT_OF_SUPPLIES);
+  end;
+
+  if Inventory.FindItem(Self.RawHide.Item, Self.LeatherSlot) then
+    Exit(ECrafterState.OPEN_TANNER);
+
+  Result := ECrafterState.CLIMB_DOWN;
+end;
+
+function TCrafter.GetState(): ECrafterState;
+begin
+  if WL.Activity.IsFinished() then
+    Exit(ECrafterState.END_SCRIPT);
+
+  case CurrentMethod of
+    ECraftMethod.GEM_CUTTING:  Result := Self.GetGemState();
+    ECraftMethod.GLASSBLOWING: Result := Self.GetGlassState();
+    ECraftMethod.DHIDE_ARMOUR: Result := Self.GetArmourState();
+    ECraftMethod.JEWELLERY:    Result := Self.GetJewelleryState();
+    ECraftMethod.TANNING:      Result := Self.GetTanState();
+  end;
+end;
+
+
+function TCrafter.Terminate(): Boolean; override;
+var
+  i: Int32;
+begin
+  case CurrentMethod of
+    ECraftMethod.GLASSBLOWING:
+      begin
+        Self.GlassProduct.Quantity := Bank.QUANTITY_ALL;
+        Self.GlassProduct.Noted := True;
+
+        Result := inherited;
+        if Result then
+          for i := 0 to 3 do
+          begin
+            Result := Bank.WithdrawItem(Self.GlassProduct, True);
+            if Result then
+              Break;
+          end;
+      end;
+
+    ECraftMethod.DHIDE_ARMOUR, ECraftMethod.JEWELLERY:
+      Result := inherited;
+
+    else
+      Result := True;
+  end;
+end;
+
+procedure TCrafter.Run(maxActions: UInt32; maxTime: UInt64);
+begin
+  Self.Init(maxActions, maxTime);
+
+  repeat
+    if CurrentMethod = ECraftMethod.GLASSBLOWING then
+    begin
+      if Self.UseBestGlass then
+        Self.UpdateBestGlass();
+      Self.SetupGlassItems();
+    end;
+
+    Self.State := Self.GetState();
+    Self.SetAction(ToStr(Self.State));
+
+    case Self.State of
+      ECrafterState.OPEN_BANK:            Self.OpenBank();
+      ECrafterState.HOVER_BANK:           Self.HoverBank();
+      ECrafterState.HANDLE_BANK_PIN:      BankPin.Enter(Login.GetPlayerPin());
+      ECrafterState.DEPOSIT_RANDOM_ITEMS: Bank.DepositRandomItems(Self.KeepItems());
+      ECrafterState.OPEN_COLLECT:         Self.OpenCollect();
+      ECrafterState.HANDLE_COLLECT:       Self.HandleCollectBox(Self.CollectItems());
+      ECrafterState.CLOSE_INTERFACE:      Self.CloseInterface();
+      ECrafterState.LEVEL_UP:             Chat.HandleLevelUp();
+
+      ECrafterState.WITHDRAW_UNCUT_GEMS: Self.Withdraw(Self.UncutGem);
+      ECrafterState.WITHDRAW_CUT_GEMS:   Self.Withdraw(Self.CutGem);
+      ECrafterState.DEPOSIT_GEMS:        Self.DepositGems(Self.CutGem);
+      ECrafterState.DEPOSIT_TIPS:        Self.DepositGems(Self.BoltTips);
+      ECrafterState.CUT_GEMS:            Self.UseChisel(Self.UncutGem.Item);
+      ECrafterState.MAKE_TIPS:           Self.UseChisel(Self.CutGem.Item);
+      ECrafterState.HANDLE_MAKE_CUT:     Self.HandleGemMake(Self.UncutGem.Item);
+      ECrafterState.HANDLE_MAKE_TIPS:    Self.HandleGemMake(Self.CutGem.Item);
+      ECrafterState.WAIT_CUTTING:        Self.WaitCutting(Self.UncutGem.Item);
+      ECrafterState.WAIT_TIPS:           Self.WaitCutting(Self.CutGem.Item);
+
+      ECrafterState.WITHDRAW_PIPE:     Self.Withdraw(Self.GlassPipe);
+      ECrafterState.WITHDRAW_GLASS:    Self.Withdraw(Self.MoltenGlass);
+      ECrafterState.DEPOSIT_GLASS:     Self.DepositGlass();
+      ECrafterState.BLOW_GLASS:        Self.BlowGlass();
+      ECrafterState.HANDLE_MAKE_GLASS: Self.HandleGlassMake();
+      ECrafterState.WAIT_GLASS:        Self.WaitBlowing();
+
+      ECrafterState.WITHDRAW_THREAD:  Self.Withdraw(Self.Thread);
+      ECrafterState.WITHDRAW_NEEDLE:  Self.Withdraw(Self.Needle);
+      ECrafterState.WITHDRAW_LEATHER: Self.Withdraw(Self.DragonLeather);
+      ECrafterState.DEPOSIT_ARMOUR:   Self.DepositArmour();
+      ECrafterState.CRAFT_ARMOUR:     Self.CraftArmour();
+      ECrafterState.WAIT_ARMOUR:      Self.CraftingArmour := XPBar.WaitXP(5000);
+
+      ECrafterState.WITHDRAW_MOULD:    Self.Withdraw(Self.Mould);
+      ECrafterState.WITHDRAW_BARS:     Self.Withdraw(Self.Bar);
+      ECrafterState.WITHDRAW_GEMS:     Self.Withdraw(Self.JewelGem);
+      ECrafterState.DEPOSIT_JEWELLERY: Self.DepositJewellery();
+      ECrafterState.OPEN_FURNACE:      Self.OpenFurnace();
+      ECrafterState.CRAFT_JEWELLERY:   Self.CraftJewellery();
+      ECrafterState.WAIT_JEWELLERY:    Self.WaitJewellery();
+
+      ECrafterState.WITHDRAW_COINS:  Self.Withdraw(Self.Coins);
+      ECrafterState.WITHDRAW_HIDES:  Self.Withdraw(Self.RawHide);
+      ECrafterState.DEPOSIT_LEATHER: Self.DepositLeather();
+      ECrafterState.ENABLE_RUN:      Self.EnableRun();
+      ECrafterState.CLIMB_UP:        Self.ClimbUp();
+      ECrafterState.CLIMB_DOWN:      Self.ClimbDown();
+      ECrafterState.OPEN_TANNER:     Self.OpenTanner();
+      ECrafterState.TAN_HIDES:       Self.TanHides();
+
+      ECrafterState.MISSING_ITEMS, ECrafterState.OUT_OF_SUPPLIES,
+      ECrafterState.END_SCRIPT: Break;
+    end;
+
+    Self.DoAntiban();
+  until Self.ShouldStop();
+
+  if not Self.Terminate() then
+    Self.Fatal('Did not terminate properly. Stopping execution.');
+end;
+
+var
+  Crafter: TCrafter;
+
+// Glassblowing picks the quantity "All" by its button position.
+function TMake.SetQuantity(Amount: Int32): Boolean; override;
+const
+  ENABLED_COLOR = $FFFFFF;
+var
+  button: TGameButton;
+  buttons: TGameButtonArray;
+begin
+  if (CurrentMethod <> ECraftMethod.GLASSBLOWING) or (Amount <> Self.QUANTITY_ALL) then
+  begin
+    Result := inherited;
+    Exit;
+  end;
+
+  buttons := Self.GetQuantityButtons();
+  if buttons = [] then
+    Exit;
+
+  button := buttons[High(buttons)];
+  if SRL.CountColor(ENABLED_COLOR, button.Bounds) > 0 then
+    Exit(True);
+
+  Result := button.Click();
+end;
+
+function TChat.HandleLevelUp(chance: Double = BioHash): Boolean; override;
+begin
+  Result := inherited(chance);
+  Crafter.CurrentLevel += 1;
+end;
+
+// Tanning hovers the leather slot while the bank opens, ready to deposit it.
+function TBank.Open(GameObject: TGameObject): Boolean; override;
+begin
+  if CurrentMethod <> ECraftMethod.TANNING then
+  begin
+    Result := inherited;
+    Exit;
+  end;
+
+  if GameInterface.IsOpen() then
+  begin
+    if Self.IsOpen() or BankPin.IsOpen() then
+      Exit(True);
+    GameInterface.Close();
+  end;
+
+  if GameObject.Click() then
+  begin
+    Inventory.MouseSlot(Crafter.LeatherSlot);
+    Minimap.WaitMoving();
+    Result := WaitUntil(Self.IsOpen(), SRL.TruncatedGauss(50, 1500), 3000);
+  end;
+end;
+
+{$IFNDEF SCRIPT_CHAIN}
+{$IFDEF SCRIPT_GUI}
+type
+  TCrafterForm = record(TScriptForm)
+    MethodSelector, BankSelector, FurnaceSelector: TLabeledCombobox;
+
+    GemSelector, CutModeSelector: TLabeledCombobox;
+    GlassSelector: TLabeledCombobox;
+    LeatherSelector, ArmourSelector, NeedleSelector: TLabeledCombobox;
+    JewelTypeSelector, StoneTypeSelector, BarTypeSelector: TLabeledCombobox;
+    HideSelector: TLabeledCombobox;
+
+    Config: TConfigJSON;
+  end;
+
+procedure TCrafterForm.StartScript(sender: TObject); override;
+begin
+  CurrentMethod  := ECraftMethod(Self.MethodSelector.GetItemIndex());
+  CurrentBank    := EBankChunk(Self.BankSelector.GetItemIndex());
+  CurrentGem     := EGemType(Self.GemSelector.GetItemIndex());
+  CurrentCutMode := ECutterMode(Self.CutModeSelector.GetItemIndex());
+  CurrentGlass   := EGlassItem(Self.GlassSelector.GetItemIndex());
+  CurrentLeather := ELeatherColour(Self.LeatherSelector.GetItemIndex());
+  CurrentArmour  := EArmourPiece(Self.ArmourSelector.GetItemIndex());
+  CurrentNeedle  := ENeedleType(Self.NeedleSelector.GetItemIndex());
+  CurrentFurnace := EFurnace(Self.FurnaceSelector.GetItemIndex());
+  CurrentJewel   := EJewelType(Self.JewelTypeSelector.GetItemIndex());
+  CurrentStone   := EStoneType(Self.StoneTypeSelector.GetItemIndex());
+  CurrentMetal   := EMetalType(Self.BarTypeSelector.GetItemIndex());
+  CurrentHide    := EHide(Self.HideSelector.GetItemIndex());
+
+  Self.Config.Put('method', Ord(CurrentMethod));
+  Self.Config.Put('gem', Ord(CurrentGem));
+  Self.Config.Put('gem_mode', Ord(CurrentCutMode));
+  Self.Config.Put('glass', Ord(CurrentGlass));
+  Self.Config.Put('leather', Ord(CurrentLeather));
+  Self.Config.Put('armour', Ord(CurrentArmour));
+  Self.Config.Put('needle', Ord(CurrentNeedle));
+  Self.Config.Put('furnace', Ord(CurrentFurnace));
+  Self.Config.Put('jewel', Ord(CurrentJewel));
+  Self.Config.Put('stone', Ord(CurrentStone));
+  Self.Config.Put('metal', Ord(CurrentMetal));
+  Self.Config.Put('hide', Ord(CurrentHide));
+
+  inherited;
+end;
+
+function TCrafterForm.Saved(key: String; fallback: Int32): Int32;
+begin
+  if Self.Config.Has(key) then
+    Exit(Self.Config.GetInt(key));
+  Result := fallback;
+end;
+
+function TCrafterForm.NewSelector(owner: TControl; caption, tooltip: String; x, y: Int32; items: TStringArray; selected: Int32): TLabeledComboBox;
+begin
+  Result.Create(owner);
+  Result.SetCaption(caption);
+  if tooltip <> '' then
+    Result.SetTooltip(tooltip);
+  Result.SetLeft(x);
+  Result.SetTop(y);
+  Result.SetWidth(TControl.AdjustToDPI(200));
+  Result.SetStyle(csDropDownList);
+  Result.AddItemArray(items);
+  Result.SetItemIndex(selected);
+end;
+
+procedure TCrafterForm.MethodSelectorOnChange(sender: TObject);
+var
+  method: ECraftMethod;
+begin
+  method := ECraftMethod(Self.MethodSelector.GetItemIndex());
+
+  Self.BankSelector.SetVisible(method in [ECraftMethod.GEM_CUTTING, ECraftMethod.GLASSBLOWING, ECraftMethod.DHIDE_ARMOUR]);
+  Self.FurnaceSelector.SetVisible(method = ECraftMethod.JEWELLERY);
+
+  Self.GemSelector.SetVisible(method = ECraftMethod.GEM_CUTTING);
+  Self.CutModeSelector.SetVisible(method = ECraftMethod.GEM_CUTTING);
+
+  Self.GlassSelector.SetVisible(method = ECraftMethod.GLASSBLOWING);
+
+  Self.LeatherSelector.SetVisible(method = ECraftMethod.DHIDE_ARMOUR);
+  Self.ArmourSelector.SetVisible(method = ECraftMethod.DHIDE_ARMOUR);
+  Self.NeedleSelector.SetVisible(method = ECraftMethod.DHIDE_ARMOUR);
+
+  Self.JewelTypeSelector.SetVisible(method = ECraftMethod.JEWELLERY);
+  Self.StoneTypeSelector.SetVisible(method = ECraftMethod.JEWELLERY);
+  Self.BarTypeSelector.SetVisible(method = ECraftMethod.JEWELLERY);
+
+  Self.HideSelector.SetVisible(method = ECraftMethod.TANNING);
+end;
+
+// Silver: tiaras (by choice), symbols, bolts and opal/jade/red topaz pieces.
+// Gold: everything else. Only rings, necklaces, bracelets and amulets take a gem.
+procedure TCrafterForm.StoneSelectorOnChange(sender: TObject);
+var
+  stone: EStoneType;
+  jewel: EJewelType;
+begin
+  stone := EStoneType(Self.StoneTypeSelector.GetItemIndex());
+  jewel := EJewelType(Self.JewelTypeSelector.GetItemIndex());
+
+  Self.BarTypeSelector.SetEnabled((stone = EStoneType.NONE) and (jewel = EJewelType.TIARA));
+
+  if (stone in [EStoneType.OPAL, EStoneType.JADE, EStoneType.RED_TOPAZ]) or
+     (Ord(jewel) < Ord(EJewelType.RING)) then
+    Self.BarTypeSelector.SetItemIndex(Ord(EMetalType.SILVER))
+  else
+    Self.BarTypeSelector.SetItemIndex(Ord(EMetalType.GOLD));
+end;
+
+procedure TCrafterForm.JewelSelectorOnChange(sender: TObject);
+var
+  takesGem: Boolean;
+begin
+  takesGem := Self.JewelTypeSelector.GetItemIndex() >= Ord(EJewelType.RING);
+
+  Self.StoneTypeSelector.SetEnabled(takesGem);
+  if not takesGem then
+    Self.StoneTypeSelector.SetItemIndex(Ord(EStoneType.NONE));
+
+  Self.StoneSelectorOnChange(nil);
+end;
+
+procedure TCrafterForm.Run(); override;
+var
+  tab: TTabSheet;
+  left1, left2, left3, top1, top2: Int32;
+begin
+  Self.Setup('Crafting');
+  Self.Config.Setup('elixer-crafting');
+  Self.Start.setOnClick(@Self.StartScript);
+
+  CurrentMethod  := ECraftMethod(Self.Saved('method', Ord(CurrentMethod)));
+  CurrentGem     := EGemType(Self.Saved('gem', Ord(CurrentGem)));
+  CurrentCutMode := ECutterMode(Self.Saved('gem_mode', Ord(CurrentCutMode)));
+  CurrentGlass   := EGlassItem(Self.Saved('glass', Ord(CurrentGlass)));
+  CurrentLeather := ELeatherColour(Self.Saved('leather', Ord(CurrentLeather)));
+  CurrentArmour  := EArmourPiece(Self.Saved('armour', Ord(CurrentArmour)));
+  CurrentNeedle  := ENeedleType(Self.Saved('needle', Ord(CurrentNeedle)));
+  CurrentFurnace := EFurnace(Self.Saved('furnace', Ord(CurrentFurnace)));
+  CurrentJewel   := EJewelType(Self.Saved('jewel', Ord(CurrentJewel)));
+  CurrentStone   := EStoneType(Self.Saved('stone', Ord(CurrentStone)));
+  CurrentMetal   := EMetalType(Self.Saved('metal', Ord(CurrentMetal)));
+  CurrentHide    := EHide(Self.Saved('hide', Ord(CurrentHide)));
+
+  Self.AddTab('Script Settings');
+  tab := Self.Tabs[High(Self.Tabs)];
+
+  Self.CreateAccountManager(tab);
+
+  left1 := TControl.AdjustToDPI(20);
+  left2 := left1 + TControl.AdjustToDPI(220);
+  left3 := left2 + TControl.AdjustToDPI(220);
+  top1 := TControl.AdjustToDPI(170);
+
+  Self.MethodSelector := Self.NewSelector(tab, 'Method:', 'What to craft. Only the options for this method are shown.', left1, top1,
+    ['Gem cutting', 'Glassblowing', 'D''hide armour', 'Jewellery', 'Tanning'], Ord(CurrentMethod));
+  Self.MethodSelector.ComboBox.SetOnChange(@Self.MethodSelectorOnChange);
+
+  Self.BankSelector := Self.CreateBankSettingsV2(tab, [0, 0], [left2, top1]);
+  Self.BankSelector.SetWidth(TControl.AdjustToDPI(200));
+
+  Self.FurnaceSelector := Self.NewSelector(tab, 'Furnace:', 'Furnace to smelt at; the bank next to it is used.', left2, top1,
+    ['Edgeville', 'Falador', 'Prifddinas'], Ord(CurrentFurnace));
+
+  top2 := Self.MethodSelector.GetBottom() + TControl.AdjustToDPI(15);
+
+  Self.GemSelector := Self.NewSelector(tab, 'Gem:', 'Pick your type of gem.', left1, top2,
+    GEM_NAMES, Ord(CurrentGem));
+  Self.CutModeSelector := Self.NewSelector(tab, 'Mode:', 'Cut uncut gems, or fletch them into bolt tips.', left2, top2,
+    ['Uncut > Cut', 'Uncut > Bolt tips', 'Cut > Bolt tips'], Ord(CurrentCutMode));
+
+  Self.GlassSelector := Self.NewSelector(tab, 'Glass:', 'Best available follows your Crafting level.', left1, top2,
+    ['Beer glass', 'Candle lantern', 'Oil lamp', 'Vial', 'Fishbowl',
+     'Unpowered orb', 'Lantern lens', 'Light orb', 'Best available'], Ord(CurrentGlass));
+
+  Self.LeatherSelector := Self.NewSelector(tab, 'Leather colour:', '', left1, top2,
+    LEATHER_COLOURS, Ord(CurrentLeather));
+  Self.ArmourSelector := Self.NewSelector(tab, 'Armour type:', '', left2, top2,
+    ARMOUR_PIECES, Ord(CurrentArmour));
+  Self.NeedleSelector := Self.NewSelector(tab, 'Needle:', 'A costume needle needs no thread.', left3, top2,
+    ['Needle and thread', 'Costume needle'], Ord(CurrentNeedle));
+
+  Self.JewelTypeSelector := Self.NewSelector(tab, 'Jewel type:', '', left1, top2,
+    ['Tiara', 'Holy symbol', 'Unholy symbol', 'Bolts', 'Ring', 'Necklace',
+     'Bracelet', 'Amulet'], Ord(CurrentJewel));
+  Self.StoneTypeSelector := Self.NewSelector(tab, 'Stone type:', 'Only rings, necklaces, bracelets and amulets take a gem.', left2, top2,
+    STONE_NAMES, Ord(CurrentStone));
+  Self.BarTypeSelector := Self.NewSelector(tab, 'Bar type:', 'Set by the item; only tiaras can be either.', left3, top2,
+    ['Silver', 'Gold'], Ord(CurrentMetal));
+
+  Self.HideSelector := Self.NewSelector(tab, 'Hide:', '', left1, top2,
+    ['Soft leather', 'Hard leather', 'Swamp snake leather', 'Snake leather',
+     'Green dragon leather', 'Blue dragon leather', 'Red dragon leather',
+     'Black dragon leather'], Ord(CurrentHide));
+
+  Self.JewelTypeSelector.ComboBox.SetOnChange(@Self.JewelSelectorOnChange);
+  Self.StoneTypeSelector.ComboBox.SetOnChange(@Self.StoneSelectorOnChange);
+  Self.JewelSelectorOnChange(nil);
+  if CurrentJewel = EJewelType.TIARA then
+    Self.BarTypeSelector.SetItemIndex(Ord(CurrentMetal));
+
+  Self.MethodSelectorOnChange(nil);
+
+  Self.CreateAntibanManager();
+  Self.CreateGeneralSettings();
+
+  inherited;
+end;
+
+var
+  CrafterForm: TCrafterForm;
+{$ENDIF}
+{$ENDIF}
+
+{$IFNDEF SCRIPT_CHAIN}
+begin
+  {$IFDEF SCRIPT_GUI}
+  CrafterForm.Run();
+  {$ENDIF}
+  Crafter.Run(WLSettings.MaxActions, WLSettings.MaxTime);
+end.
+{$ENDIF}
