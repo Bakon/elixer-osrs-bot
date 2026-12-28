@@ -18,6 +18,7 @@ export interface ScriptOverride {
 	description?: string // markdown
 	image?: string // data URL
 	category?: string // category key from categories.ts
+	also?: string[] // more skills it shows under (category keys)
 }
 
 interface ScriptLibraryFile {

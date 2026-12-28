@@ -158,8 +158,11 @@
 			"title": "Mining"
 		},
 		"run-manager": {
+			"also": [
+				"hunter"
+			],
 			"category": "farming",
-			"title": "Farming (Herb & Birdhouse Runs)"
+			"title": "Herb & Birdhouse Runs"
 		},
 		"runecrafter": {
 			"category": "runecrafting",

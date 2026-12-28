@@ -1,7 +1,7 @@
 import { useMemo, useState } from "react"
 import { Link, Outlet, useMatch } from "react-router-dom"
 import { ChevronDown, ChevronUp, EyeOff, Grid3x3, Star } from "lucide-react"
-import { CATEGORIES, categorySkills, ORDERED_CATEGORIES } from "../../lib/categories"
+import { CATEGORIES, ORDERED_CATEGORIES } from "../../lib/categories"
 import { library } from "../../lib/library"
 import { useStore } from "../../lib/store"
 import { isUtility } from "../../lib/scripts"
@@ -9,7 +9,7 @@ import type { ScriptEx } from "../../lib/types/collection"
 import { useAppData } from "../../AppData"
 import { SearchInput } from "../../components/SearchInput"
 import { VerdictGlyph } from "../../components/VerdictGlyph"
-import { compareScripts, displayCategory, displayTitle, scriptOrder } from "./display"
+import { compareScripts, displayCategory, displaySkills, displayTitle, scriptOrder } from "./display"
 import frame from "../../shell/Frame.module.css"
 import styles from "./ScriptsLayout.module.css"
 
@@ -37,7 +37,7 @@ export function ScriptsLayout() {
 		const counts: Record<string, number> = {}
 		for (const s of scripts) {
 			if (isUtility(s) || library.isHidden(s.id) || !library.isAvailable(s.id)) continue
-			for (const k of categorySkills(displayCategory(s).key)) counts[k] = (counts[k] ?? 0) + 1
+			for (const k of displaySkills(s)) counts[k] = (counts[k] ?? 0) + 1
 		}
 		return counts
 	}, [scripts, library.version])
@@ -54,7 +54,7 @@ export function ScriptsLayout() {
 			return false
 		}
 		const cat = displayCategory(s)
-		if (skillFilter && !categorySkills(cat.key).includes(skillFilter)) return false
+		if (skillFilter && !displaySkills(s).includes(skillFilter)) return false
 		if (!q) return true
 		return displayTitle(s).toLowerCase().includes(q) || cat.name.toLowerCase().includes(q)
 	})

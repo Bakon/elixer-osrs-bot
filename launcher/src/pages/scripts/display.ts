@@ -1,6 +1,6 @@
 // Title/category honor the user's local overrides; fall back to the
 // filename-derived title and the inferred skill category.
-import { categorize, CATEGORIES, type Category } from "../../lib/categories"
+import { categorize, categorySkills, CATEGORIES, type Category } from "../../lib/categories"
 import { library } from "../../lib/library"
 import type { ScriptEx } from "../../lib/types/collection"
 
@@ -23,6 +23,13 @@ export function displayTitle(s: ScriptEx): string {
 export function displayCategory(s: ScriptEx): Category {
 	const ov = library.override(s.id).category
 	return (ov && CATEGORIES[ov]) || categorize(s.title, s.url)
+}
+
+// The skills a script is listed under: its category's, plus any more from
+// the library, for a script that trains several (farm and birdhouse runs).
+export function displaySkills(s: ScriptEx): string[] {
+	const more = library.override(s.id).also ?? []
+	return [...new Set([...categorySkills(displayCategory(s).key), ...more])]
 }
 
 function listGroup(categoryKey: string) {
