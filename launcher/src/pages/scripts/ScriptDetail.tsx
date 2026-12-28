@@ -2,7 +2,7 @@ import { useEffect, useState, type ChangeEvent } from "react"
 import { Navigate, useParams } from "react-router-dom"
 import { Ban, Check, EyeOff, Pencil, Star, X } from "lucide-react"
 import { categorize, CATEGORIES } from "../../lib/categories"
-import { defaultTitle } from "./display"
+import { defaultTitle, scriptOrder } from "./display"
 import { library } from "../../lib/library"
 import { useStore } from "../../lib/store"
 import { stemOf } from "../../lib/scripts"
@@ -130,7 +130,7 @@ export function ScriptDetail() {
 							className={styles.fav}
 							data-active={favorite ? "" : undefined}
 							title={favorite ? "Remove from favorites" : "Add to favorites"}
-							onClick={async () => await library.toggleFavorite(script.id)}
+							onClick={async () => await library.toggleFavorite(script.id, scriptOrder(scripts))}
 						>
 							<Star size={16} fill={favorite ? "currentColor" : "none"} />
 						</button>

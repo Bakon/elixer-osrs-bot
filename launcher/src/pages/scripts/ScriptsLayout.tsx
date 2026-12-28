@@ -9,17 +9,11 @@ import type { ScriptEx } from "../../lib/types/collection"
 import { useAppData } from "../../AppData"
 import { SearchInput } from "../../components/SearchInput"
 import { VerdictGlyph } from "../../components/VerdictGlyph"
-import { displayCategory, displayTitle } from "./display"
+import { compareScripts, displayCategory, displayTitle, scriptOrder } from "./display"
 import frame from "../../shell/Frame.module.css"
 import styles from "./ScriptsLayout.module.css"
 
 type ListFilter = "all" | "favorites" | "hidden"
-
-function listGroup(categoryKey: string) {
-	if (categoryKey === "misc") return 2
-	if (categoryKey === "minigame" || categoryKey === "questing") return 1
-	return 0
-}
 
 const EMPTY_MESSAGES: Record<ListFilter, string> = {
 	all: "No scripts found.",
@@ -48,6 +42,8 @@ export function ScriptsLayout() {
 		return counts
 	}, [scripts, library.version])
 
+	const order = useMemo(() => scriptOrder(scripts), [scripts, library.version])
+
 	const q = search.trim().toLowerCase()
 	let filtered = scripts.filter((s) => {
 		if (isUtility(s)) return false // setup tools live under Settings
@@ -63,16 +59,12 @@ export function ScriptsLayout() {
 		return displayTitle(s).toLowerCase().includes(q) || cat.name.toLowerCase().includes(q)
 	})
 	if (filter === "favorites") {
-		filtered = filtered
-			.filter((s) => library.isFavorite(s.id))
-			.sort((a, b) => library.favoriteRank(a.id) - library.favoriteRank(b.id))
+		filtered = filtered.filter((s) => library.isFavorite(s.id))
+		filtered = library.favoritesManual
+			? filtered.sort((a, b) => library.favoriteRank(a.id) - library.favoriteRank(b.id))
+			: filtered.sort(compareScripts)
 	} else {
-		// Skilling and combat first, then minigames and quests, then misc; by name within each.
-		filtered = filtered.sort(
-			(a, b) =>
-				listGroup(displayCategory(a).key) - listGroup(displayCategory(b).key) ||
-				displayTitle(a).localeCompare(displayTitle(b))
-		)
+		filtered = filtered.sort(compareScripts)
 	}
 
 	const views: { key: ListFilter; label: string; show: boolean }[] = [
@@ -158,12 +150,15 @@ export function ScriptsLayout() {
 					{filtered.length === 0 ? (
 						<li className={frame.empty}>{EMPTY_MESSAGES[filter]}</li>
 					) : (
-						filtered.map((script) => (
+						filtered.map((script, i) => (
 							<Row
 								key={script.id}
 								script={script}
 								selected={script.id === selected}
 								showReorder={filter === "favorites"}
+								prevId={filtered[i - 1]?.id}
+								nextId={filtered[i + 1]?.id}
+								order={order}
 							/>
 						))
 					)}
@@ -178,16 +173,21 @@ export function ScriptsLayout() {
 function Row({
 	script,
 	selected,
-	showReorder
+	showReorder,
+	prevId,
+	nextId,
+	order
 }: {
 	script: ScriptEx
 	selected: boolean
 	showReorder: boolean
+	prevId?: string
+	nextId?: string
+	order: string[]
 }) {
 	const cat = displayCategory(script)
 	const favorite = library.isFavorite(script.id)
 	const disabled = library.isDisabled(script.id)
-	const rank = library.favoriteRank(script.id)
 
 	function stop(e: React.MouseEvent) {
 		e.preventDefault()
@@ -212,20 +212,20 @@ function Row({
 						<span className={styles.reorder}>
 							<button
 								title="Move up"
-								disabled={rank === 0}
+								disabled={!prevId}
 								onClick={async (e) => {
 									stop(e)
-									await library.moveFavorite(script.id, -1)
+									if (prevId) await library.moveFavorite(script.id, prevId, order)
 								}}
 							>
 								<ChevronUp size={12} />
 							</button>
 							<button
 								title="Move down"
-								disabled={rank === library.favorites.length - 1}
+								disabled={!nextId}
 								onClick={async (e) => {
 									stop(e)
-									await library.moveFavorite(script.id, 1)
+									if (nextId) await library.moveFavorite(script.id, nextId, order)
 								}}
 							>
 								<ChevronDown size={12} />
@@ -240,7 +240,7 @@ function Row({
 						title={favorite ? "Remove from favorites" : "Add to favorites"}
 						onClick={async (e) => {
 							stop(e)
-							await library.toggleFavorite(script.id)
+							await library.toggleFavorite(script.id, order)
 						}}
 					>
 						<Star size={13} fill={favorite ? "currentColor" : "none"} />

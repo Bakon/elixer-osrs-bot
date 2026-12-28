@@ -24,3 +24,23 @@ export function displayCategory(s: ScriptEx): Category {
 	const ov = library.override(s.id).category
 	return (ov && CATEGORIES[ov]) || categorize(s.title, s.url)
 }
+
+function listGroup(categoryKey: string) {
+	if (categoryKey === "misc") return 2
+	if (categoryKey === "minigame" || categoryKey === "questing") return 1
+	return 0
+}
+
+// The All list's order: skilling and combat first, then minigames and quests,
+// then misc; by name within each.
+export function compareScripts(a: ScriptEx, b: ScriptEx) {
+	return (
+		listGroup(displayCategory(a).key) - listGroup(displayCategory(b).key) ||
+		displayTitle(a).localeCompare(displayTitle(b))
+	)
+}
+
+// Every script id in the All list's order.
+export function scriptOrder(scripts: ScriptEx[]): string[] {
+	return [...scripts].sort(compareScripts).map((s) => s.id)
+}

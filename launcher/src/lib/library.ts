@@ -32,6 +32,8 @@ function sortedRecord<T>(record: Record<string, T>): Record<string, T> {
 class Library extends Store {
 	// personal
 	favorites: string[] = []
+	// Until a favorite is moved by hand, favorites follow the All list's order.
+	favoritesManual = false
 	recents: Record<string, number> = {}
 	hidden: string[] = []
 	lastViewed = ""
@@ -49,6 +51,7 @@ class Library extends Store {
 			defaults: { favorites: [], recents: {}, hidden: [] }
 		})
 		this.favorites = ((await this.#store.get("favorites")) as string[]) ?? []
+		this.favoritesManual = ((await this.#store.get("favoritesManual")) as boolean) ?? false
 		this.recents = ((await this.#store.get("recents")) as Record<string, number>) ?? {}
 		this.hidden = ((await this.#store.get("hidden")) as string[]) ?? []
 		this.lastViewed = ((await this.#store.get("lastViewed")) as string) ?? ""
@@ -128,31 +131,47 @@ class Library extends Store {
 		return this.favorites.includes(id)
 	}
 
-	async toggleFavorite(id: string) {
-		this.favorites = this.isFavorite(id)
-			? this.favorites.filter((f) => f !== id)
-			: [...this.favorites, id]
+	// `order` is every script id in the All list's order. A new favorite goes in
+	// before the first favorite that comes after it there, so it lands in its
+	// place in the list.
+	async toggleFavorite(id: string, order: string[]) {
+		if (this.isFavorite(id)) {
+			this.favorites = this.favorites.filter((f) => f !== id)
+		} else {
+			const pos = (f: string) => (order.includes(f) ? order.indexOf(f) : order.length)
+			const at = this.favorites.findIndex((f) => pos(f) > pos(id))
+			this.favorites =
+				at === -1
+					? [...this.favorites, id]
+					: [...this.favorites.slice(0, at), id, ...this.favorites.slice(at)]
+		}
 		this.emit()
 		await this.#store?.set("favorites", this.favorites)
 	}
 
-	// Position in the favorites list = index in this array. Used both to order
-	// the Favorites view and to move an entry up/down.
+	// Position in the hand-made favorites order.
 	favoriteRank(id: string) {
 		const i = this.favorites.indexOf(id)
 		return i === -1 ? Number.MAX_SAFE_INTEGER : i
 	}
 
-	async moveFavorite(id: string, dir: -1 | 1) {
-		const from = this.favorites.indexOf(id)
-		if (from === -1) return
-		const to = from + dir
-		if (to < 0 || to >= this.favorites.length) return
+	// Swaps a favorite with the one shown next to it. The first move starts
+	// from the All list's order, which is what the list showed until then.
+	async moveFavorite(id: string, otherId: string, order: string[]) {
 		const next = [...this.favorites]
+		if (!this.favoritesManual) {
+			const pos = (f: string) => (order.includes(f) ? order.indexOf(f) : order.length)
+			next.sort((a, b) => pos(a) - pos(b))
+		}
+		const from = next.indexOf(id)
+		const to = next.indexOf(otherId)
+		if (from === -1 || to === -1) return
 		;[next[from], next[to]] = [next[to], next[from]]
 		this.favorites = next
+		this.favoritesManual = true
 		this.emit()
 		await this.#store?.set("favorites", this.favorites)
+		await this.#store?.set("favoritesManual", true)
 	}
 
 	async recordRun(id: string) {
