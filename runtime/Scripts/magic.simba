@@ -1,5 +1,5 @@
 {$DEFINE SCRIPT_ID := 'magic'}
-{$DEFINE SCRIPT_REVISION := '1'}
+{$DEFINE SCRIPT_REVISION := '2'}
 {$IFNDEF SCRIPT_CHAIN}
   {$DEFINE SCRIPT_GUI}
   {$I SRL-T/main.simba}
@@ -19,6 +19,9 @@ Casts High or Low Level Alchemy on every item in your inventory that is
 on the alch list (noted or unnoted) until none are left.
 - Alch list: edit it in the Alchemy Settings tab. If you clear it, the
   default list comes back on the next start.
+- Prevent loss: skips every item whose alch value minus the price of a
+  nature rune is lower than its Grand Exchange price, takes it off the
+  list for this run and logs its name.
 - Walk to GE (Varrock only): walks to the Grand Exchange booths first.
   Only works when you start somewhere in Varrock.
 - Alch warning threshold: when the game asks you to confirm an alch,
@@ -77,7 +80,6 @@ type
 
     OPEN_BANK,
     WITHDRAW_RUNES,
-    WITHDRAW_COINS,
     WITHDRAW_JEWELLERY,
     DEPOSIT_PRODUCT,
 
@@ -104,7 +106,7 @@ type
   TMagicScript = record(TBaseBankScript)
     State: EMagicState;
 
-    Runes, Coins, RegularJewel, EnchantedJewel: TBankItem;
+    Runes, RegularJewel, EnchantedJewel: TBankItem;
     CollectItems: TItemArray;
 
     GEObj: TGameObjectV2;
@@ -135,6 +137,28 @@ begin
   inherited;
 end;
 
+function TAlchHandler.GetAlchItem(): TItem; override;
+var
+  profit: Int32;
+begin
+  repeat
+    Result := inherited();
+    if not LossProtection or Result.IsNull() then
+      Exit;
+
+    if AlchSpell = ESpell.HIGH_LEVEL_ALCHEMY then
+      profit := Self.HighProfit
+    else
+      profit := Self.LowProfit;
+
+    if profit >= 0 then
+      Exit;
+
+    Self.DebugLn('Prevent loss: skipping ' + ToStr(Result) + ', alching it loses ' + ToStr(-profit) + ' gp each.');
+    Self.ItemArray.Remove(Result);
+  until False;
+end;
+
 
 procedure TMagicScript.SetupAlching();
 begin
@@ -145,8 +169,13 @@ begin
     Self.GEObj := Objects.Get('Grand Exchange booth');
   end;
 
+  if RSAlchHandler.ItemArray = [] then
+  begin
+    RSAlchHandler.AddDefault();
+    RSAlchHandler.SaveConfig();
+  end;
+
   Self.Runes := TBankItem.Setup('Nature rune', Bank.QUANTITY_ALL, False);
-  Self.Coins := TBankItem.Setup('Coins', Bank.QUANTITY_ALL, False);
   Self.CollectItems := ['Coins', 'Nature rune'];
 end;
 
@@ -340,7 +369,8 @@ function TMagicScript.HandleAlchWarning(): Boolean;
 begin
   if Chat.HasContinue() then
     Chat.ClickContinue();
-  Chat.ClickOption('Cancel the', False);
+  if not WaitUntil(Chat.ClickOption('Cancel the', False), 50, 2000) then
+    Exit;
 
   if not Magic.Open() then
     Exit;
@@ -363,7 +393,9 @@ function TMagicScript.CastAlchemy(attempts: Int32 = 0): Boolean;
 begin
   Result := RSAlchHandler.CastAlchemy(AlchSpell = ESpell.HIGH_LEVEL_ALCHEMY, True);
 
-  if Chat.HasContinue() then
+  if Chat.LeveledUp() then
+    Chat.HandleLevelUp()
+  else if Chat.HasContinue() then
     Self.HandleAlchWarning();
 
   if attempts > 5 then
@@ -417,11 +449,9 @@ begin
   begin
     if Bank.IsOpen() then
     begin
-      if not Inventory.ContainsItem(Self.Runes.Item) then
+      if not Self.BankEmpty and not Inventory.IsFull() and
+         not Inventory.ContainsItem(Self.Runes.Item) then
         Exit(EMagicState.WITHDRAW_RUNES);
-
-      if not Inventory.ContainsItem(Self.Coins.Item) then
-        Exit(EMagicState.WITHDRAW_COINS);
 
       Exit(EMagicState.CLOSE_INTERFACE);
     end;
@@ -557,7 +587,6 @@ begin
 
       EMagicState.OPEN_BANK: Banks.WalkOpen();
       EMagicState.WITHDRAW_RUNES: Self.Withdraw(Self.Runes);
-      EMagicState.WITHDRAW_COINS: Self.Withdraw(Self.Coins);
       EMagicState.WITHDRAW_JEWELLERY: Self.Withdraw(Self.RegularJewel);
       EMagicState.DEPOSIT_PRODUCT: Self.DepositJewellery();
 

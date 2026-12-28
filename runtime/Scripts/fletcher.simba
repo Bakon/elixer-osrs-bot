@@ -1,5 +1,5 @@
 {$DEFINE SCRIPT_ID := '274917ae-5643-4353-8f97-7fd0ac186f32'}
-{$DEFINE SCRIPT_REVISION := '44'}
+{$DEFINE SCRIPT_REVISION := '45'}
 {$IFNDEF SCRIPT_CHAIN}
   {$DEFINE SCRIPT_GUI}
   {$I SRL-T/main.simba}
@@ -13,9 +13,12 @@ Fletches at the bank you pick in the settings and restocks from it until
 the bank and the collect box run out. Products are banked between trips
 and withdrawn at the end.
 
-With a knife, from regular through redwood logs:
-- Arrow shafts, javelin shafts, crossbow stocks and shields.
-- Unstrung shortbows and longbows.
+With a knife (the Item list only offers what the chosen logs can make):
+- Arrow shafts from any logs, regular through redwood.
+- Javelin shafts from regular logs only.
+- Unstrung shortbows and longbows and crossbow stocks from regular
+  through magic logs.
+- Shields from oak through redwood logs.
 
 With bow strings:
 - Strings unstrung shortbows and longbows.
@@ -562,9 +565,31 @@ var
 
 {$IFNDEF SCRIPT_CHAIN}
 {$IFDEF SCRIPT_GUI}
+const
+  ITEM_NAMES: TStringArray = [
+    'Arrow shaft', 'Javelin shaft', 'Shortbow (u)', 'Shortbow', 'Stock',
+    'Longbow (u)', 'Longbow', 'Shield', 'Darts / bolts'
+  ];
+
+function CanFletch(logType: ELogType; item: EItemType): Boolean;
+begin
+  case item of
+    EItemType.JAVALIN_SHAFT:
+      Result := logType = ELogType.REGULAR_LOG;
+    EItemType.SHIELD:
+      Result := logType <> ELogType.REGULAR_LOG;
+    EItemType.SHORTBOW_U, EItemType.SHORTBOW, EItemType.STOCK,
+    EItemType.LONGBOW_U, EItemType.LONGBOW:
+      Result := logType <> ELogType.REDWOOD_LOG;
+    else
+      Result := True;
+  end;
+end;
+
 type
   TFletcherConfig = record(TScriptForm)
     BankSelector, LogSelector, ItemSelector, AmmoSelector: TLabeledCombobox;
+    ItemOptions: array of EItemType;
     Config: TConfigJSON;
   end;
 
@@ -572,7 +597,7 @@ procedure TFletcherConfig.StartScript(sender: TObject); override;
 begin
   CurrentBank := EBankChunk(Self.BankSelector.GetItemIndex());
   FletchLogType  := ELogType(Self.LogSelector.getItemIndex());
-  FletchItemType := EItemType(Self.ItemSelector.getItemIndex());
+  FletchItemType := Self.ItemOptions[Self.ItemSelector.getItemIndex()];
   FletchAmmoType := EAmmoType(Self.AmmoSelector.GetItemIndex());
 
   Self.Config.Put('log', Ord(FletchLogType));
@@ -582,16 +607,52 @@ begin
   inherited;
 end;
 
-procedure TFletcherConfig.ItemSelectorOnChange(sender: TObject);
+procedure TFletcherConfig.ItemSelectorOnChange({$H-}sender: TObject);{$H+}
 var
-  combobox: TComboBox;
+  i: Int32;
   isAmmo: Boolean;
 begin
-  combobox := sender;
-  isAmmo := combobox.getItemIndex() = Ord(EItemType.AMMO);
+  i := Self.ItemSelector.GetItemIndex();
+  isAmmo := (i > -1) and (Self.ItemOptions[i] = EItemType.AMMO);
 
   Self.LogSelector.SetEnabled(not isAmmo);
   Self.AmmoSelector.SetEnabled(isAmmo);
+end;
+
+procedure TFletcherConfig.FillItemSelector(item: EItemType);
+var
+  logType: ELogType;
+  i, selected: Int32;
+begin
+  logType := ELogType(Self.LogSelector.GetItemIndex());
+  Self.ItemSelector.Clear();
+  Self.ItemOptions := [];
+  selected := 0;
+
+  for i := 0 to Ord(High(EItemType)) do
+    if CanFletch(logType, EItemType(i)) then
+    begin
+      if EItemType(i) = item then
+        selected := Length(Self.ItemOptions);
+      Self.ItemOptions += EItemType(i);
+      Self.ItemSelector.AddItem(ITEM_NAMES[i]);
+    end;
+
+  Self.ItemSelector.SetItemIndex(selected);
+  Self.ItemSelectorOnChange(Self.ItemSelector.ComboBox);
+end;
+
+procedure TFletcherConfig.LogSelectorOnChange({$H-}sender: TObject);{$H+}
+var
+  i: Int32;
+  item: EItemType;
+begin
+  item := EItemType.ARROW_SHAFT;
+  i := Self.ItemSelector.GetItemIndex();
+  if i > -1 then
+    item := Self.ItemOptions[i];
+
+  Self.FillItemSelector(item);
 end;
 
 procedure TFletcherConfig.Run(); override;
@@ -617,13 +678,13 @@ begin
 
   Self.BankSelector := Self.CreateBankSettingsV2(tab, [50, 200], [0,0]);
   Self.LogSelector.Create(tab, 'Logs:', 'Pick your type of logs.', [0, 30], [0,0], [Self.BankSelector.GetLeft(), Self.BankSelector.GetBottom()], True);
+  Self.LogSelector.SetStyle(csDropDownList);
   Self.LogSelector.AddItemArray(['Regular logs', 'Oak logs', 'Willow logs', 'Maple logs',
                                  'Yew logs', 'Magic logs', 'Redwood logs']);
   Self.LogSelector.SetItemIndex(Ord(FletchLogType));
+  Self.LogSelector.ComboBox.SetOnChange(@Self.LogSelectorOnChange);
   Self.ItemSelector.Create(tab, 'Item:', 'Pick your type of item to fletch.', [20, 0], [200,0], [Self.LogSelector.GetRight(), Self.LogSelector.GetTop()], True);
-  Self.ItemSelector.AddItemArray(['Arrow shaft', 'Javelin shaft', 'Shortbow (u)',
-                                  'Shortbow', 'Stock', 'Longbow (u)', 'Longbow', 'Shield', 'Darts / bolts']);
-  Self.ItemSelector.SetItemIndex(Ord(FletchItemType));
+  Self.ItemSelector.SetStyle(csDropDownList);
   Self.ItemSelector.ComboBox.SetOnChange(@Self.ItemSelectorOnChange);
 
   Self.AmmoSelector.Create(tab, 'Unfinished ammo:', 'Pick the dart tips or unfinished bolts to fletch with feathers.', [0, 20], [200,0], [Self.LogSelector.GetLeft(), Self.LogSelector.GetBottom()], True);
@@ -631,7 +692,7 @@ begin
   Self.AmmoSelector.AddItemArray(AMMO_MATERIALS);
   Self.AmmoSelector.SetItemIndex(Ord(FletchAmmoType));
 
-  Self.ItemSelectorOnChange(Self.ItemSelector.ComboBox);
+  Self.FillItemSelector(FletchItemType);
 
   Self.CreateAntibanManager();
   Self.CreateGeneralSettings();

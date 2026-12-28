@@ -143,6 +143,13 @@ begin
   end;
 
   Self.LoadItems();
+
+  // osrs-bot: a saved list that is empty (e.g. after "Clear list") also gets the default list back.
+  if Self.ItemArray = [] then
+  begin
+    Self.AddDefault();
+    Self.SaveConfig();
+  end;
 end;
 
 
@@ -670,7 +677,7 @@ function TScriptForm.CreateAlchemyPanel(): TTabSheet;
     list := Self.Form.GetChild('alch_list_listbox');
     if not TEdit(sender).IsEmpty() then
       if list.Search(TEdit(sender).getText()) > -1 then
-        Self._OnItemListSelected(list);
+        Self._OnAlchListSelected(list); // osrs-bot: a match in the alch list enables the Remove buttons
   end;
 
 var

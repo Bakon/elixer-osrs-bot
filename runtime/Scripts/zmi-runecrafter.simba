@@ -13,7 +13,7 @@ type
 
 {Default settings for the GUI}
 const
-  C_USE_DEPOSIT_ALL     : Boolean := True;
+  C_USE_DEPOSIT_ALL     : Boolean := False;
   C_ESSENCE            : String  := 'Pure essence';
   C_ENERGY_RESTORE      : String  := 'Vile vigour';
   C_BANK_PAYMENT        : String  := 'Mind rune';
@@ -1987,7 +1987,7 @@ begin
   UseDepositAll.SetCaption('Use deposit all.');
   UseDepositAll.SetLeft(TControl.AdjustToDPI(30));
   UseDepositAll.SetTop(TControl.AdjustToDPI(285));
-  UseDepositAll.SetHint('Use deposit all when banking. Requires proper placeholder setup.');
+  UseDepositAll.SetHint('Deposit everything except your pouches when banking. Only use this when all runes you need are in the rune pouch.');
   UseDepositAll.Caption.SetFontColor(LEFT_FONT_COLOR);
   //UseDepositAll.Caption.GetFont.SetStyle([fsBold]);
   UseDepositAll.SetName('use_deposit_all');

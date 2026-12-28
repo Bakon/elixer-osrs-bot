@@ -1637,10 +1637,11 @@ function TScriptForm.CreateBankSettings(): TTabSheet;
   begin
     combobox := sender;
     imgBox := Self.Form.GetChild('map_selector');
-    WLSettings.Put('bank_map', combobox.getItemIndex());
+    // osrs-bot: this list (RSBankRegions) has its own key; 'bank_map' belongs to CreateBankSettingsV2 (EBankChunk).
+    WLSettings.Put('bank_region', combobox.getItemIndex());
     WLSettings.SaveConfig();
 
-    b := RSBankRegions[WLSettings.GetInt('bank_map')].Bounds;
+    b := RSBankRegions[WLSettings.GetInt('bank_region')].Bounds;
     b.X1 := Round(b.X1/4);
     b.Y1 := Round(b.Y1/4);
     b.X2 := Round(b.X2/4);
@@ -1704,7 +1705,7 @@ begin
     Create(Result, 'Bank: ', 'Select your bank', [space, y], [w, 0], False);
     SetName('bank_selector');
     AddItemArray(RSBankRegions.GetStrings());
-    SetItemIndex(WLSettings.GetInt('bank_map'));
+    SetItemIndex(WLSettings.GetInt('bank_region')); // osrs-bot: own key, see _BankOnChange
     ComboBox.SetOnChange(@Self._BankOnChange);
   end;
 
@@ -1755,7 +1756,8 @@ begin
   for loc := Low(EBankChunk) to High(EBankChunk) do
     Result.AddItem(loc.Name());
 
-  if WLSettings.Has('bank_map') then
+  // osrs-bot: a stored index outside the EBankChunk list falls back to the default.
+  if WLSettings.Has('bank_map') and InRange(WLSettings.GetInt('bank_map'), 0, Ord(High(EBankChunk))) then
     Result.SetItemIndex(WLSettings.GetInt('bank_map'))
   else
     Result.SetItemIndex(8);

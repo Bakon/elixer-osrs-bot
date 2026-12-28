@@ -368,6 +368,16 @@ begin
     modified := True;
   end;
 
+  // osrs-bot: the Bank Settings tab of CreateBankSettings (RSBankRegions
+  // numbering) saves under 'bank_region'; 'bank_map' holds the choice of
+  // CreateBankSettingsV2 (EBankChunk numbering). A missing 'bank_region'
+  // starts from 'bank_map' so an existing choice still loads.
+  if not Self.Has('bank_region') then
+  begin
+    Self.Put('bank_region', Self.GetInt('bank_map'));
+    modified := True;
+  end;
+
 
   if modified then Self.SaveConfig();
 end;

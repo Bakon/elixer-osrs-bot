@@ -1,5 +1,5 @@
 {$DEFINE SCRIPT_ID := 'a3626cb3-395a-4b68-a793-921c8f3c20f0'}
-{$DEFINE SCRIPT_REVISION := '6'}
+{$DEFINE SCRIPT_REVISION := '7'}
 {$DEFINE SCRIPT_GUI}
 {$I WaspLib/main.simba}
 
@@ -179,7 +179,20 @@ var
   BirdhouseRunner: TBirdhouseRunner;
   FarmRunner: TFarmRunner;
 
-function TScriptForm.CreateChoreSettings(Birdhouses: Boolean = True; Farming: Boolean = True): TTabSheet;
+const
+  // Enable boxes last, so loading them shows the options that were already restored.
+  CHORE_CHECKBOXES: TStringArray = [
+    'farm_falador_herb', 'farm_falador_flower', 'farm_varlamore_herb', 'farm_varlamore_flower',
+    'farm_ardougne_herb', 'farm_ardougne_flower', 'farm_catherby_herb', 'farm_catherby_flower',
+    'farm_catherby_allotments', 'farm_hosidius_herb', 'farm_hosidius_flower', 'farm_hosidius_allotments',
+    'farm_guild_herb', 'farm_guild_fruits', 'farm_guild_berries', 'farm_guild_cactus', 'farm_guild_allotments',
+    'farm_catherby_fruits', 'farm_monastery_berries', 'farm_alkharid_cactus', 'farm_varrock_berries',
+    'farm_lumbridge_hops', 'farm_weiss_herb', 'farm_trollheim_herb',
+    'birdhouses_enabled', 'farm_enabled'
+  ];
+  CHORE_COMBOBOXES: TStringArray = ['birdhouse_timer', 'birdhouse_logs', 'farm_timer', 'farm_allotment_seed', 'farm_hops_seed'];
+
+function TScriptForm.CreateChoreSettings(Birdhouses: Boolean = True; Farming: Boolean = True; IniPath: String = ''): TTabSheet;
   type TScriptForm = TScriptForm;
 
   procedure TScriptForm._ToggleVisibility(Sender: TObject);
@@ -205,7 +218,7 @@ const
     S: String;
   begin
     SenderBox := sender;
-    Tab := Self.Tabs[High(Self.Tabs)];
+    Tab := Self.GetTab('Chores');
 
     if SenderBox.GetName().Contains('farm') then
     begin
@@ -353,6 +366,10 @@ var
   cb_Farming, cb_Birdhouses: TLabeledCheckbox;
   combo_UntilBirdhouse, combo_UntilFarm, combo_LogType,
   combo_AllotmentSeed, combo_HopsSeed: TLabeledCombobox;
+  Box: TCheckBox;
+  Combo: TComboBox;
+  Key: String;
+  Idx: Int32;
 begin
   Self.AddTab('Chores');
   Result := Self.GetTab('Chores');
@@ -461,7 +478,66 @@ begin
     ['Varrock berries', 'varrock_berries'], ['Lumbridge hops', 'lumbridge_hops'], ['Weiss herb', 'weiss_herb'], ['Trollheim herb', 'trollheim_herb']]);
   end;
 
+  if IniPath <> '' then
+  begin
+    for Key in CHORE_COMBOBOXES do
+    begin
+      Combo := Tab.GetChild(Key + '_combobox');
+      Idx := StrToIntDef(ReadINI('Chores', Key, IniPath), -1);
+      if (Combo = nil) or (Idx < 0) then
+        Continue;
+
+      Combo.SetItemIndex(Idx);
+      case Key of
+        'birdhouse_timer': Self._BirdhouseTimerChanged(Combo);
+        'birdhouse_logs': Self._LogTypeChanged(Combo);
+        'farm_timer': Self._FarmTimerChanged(Combo);
+        'farm_allotment_seed': Self._AllotmentSeedChanged(Combo);
+        'farm_hops_seed': Self._HopsSeedChanged(Combo);
+      end;
+    end;
+
+    for Key in CHORE_CHECKBOXES do
+    begin
+      Box := Tab.GetChild(Key + '_checkbox');
+      if Box = nil then
+        Continue;
+
+      Box.SetChecked(StrToBoolDef(ReadINI('Chores', Key, IniPath), False));
+      Self._OnCheckBoxChanged(Box);
+    end;
+  end;
+
   Bold.Free();
+end;
+
+procedure TScriptForm.SaveChoreSettings(IniPath: String);
+var
+  Tab: TTabSheet := Self.GetTab('Chores');
+  Box: TCheckBox;
+  Combo: TComboBox;
+  Key: String;
+begin
+  if Tab = nil then
+    Exit();
+
+  for Key in CHORE_COMBOBOXES do
+  begin
+    Combo := Tab.GetChild(Key + '_combobox');
+    if Combo <> nil then
+      WriteINI('Chores', Key, ToStr(Combo.GetItemIndex()), IniPath);
+  end;
+
+  for Key in CHORE_CHECKBOXES do
+  begin
+    Box := Tab.GetChild(Key + '_checkbox');
+    if Box <> nil then
+      WriteINI('Chores', Key, BoolToStr(Box.IsChecked(), 'true', 'false'), IniPath);
+  end;
+
+  // A ticked chore is only on when the mode and whistle allow chores.
+  WriteINI('Chores', 'birdhouses_enabled', BoolToStr(BirdhouseRunner.Enabled, 'true', 'false'), IniPath);
+  WriteINI('Chores', 'farm_enabled', BoolToStr(FarmRunner.Enabled, 'true', 'false'), IniPath);
 end;
 
 procedure TBirdhouseRunner.WriteDebug(Message: String);
@@ -509,7 +585,7 @@ end;
 
 function TBirdhouseRunner.GetItemList(): TBankItemArray;
 begin
-  Result += TBankItem.Setup("Digsite pendant (1)", 1, False);
+  Result += TBankItem.Setup("Digsite pendant (1..5)", 1, False);
   Result += TBankItem.Setup("Chisel", 1, False);
   Result += TBankItem.Setup("Hammer", 1, False);
   Result += TBankItem.Setup(Self.Log, 4, False);
@@ -688,8 +764,10 @@ begin
 end;
 
 function TBirdhouseRunner.TeleportToHill(): Boolean;
+var
+  Slot: Int32;
 begin
-  if not WaitUntil(Inventory.ClickItem('Digsite pendant (1)', 'Rub'), 500, 2500) then
+  if not (Inventory.FindItem('Digsite pendant (1..5)', Slot) and WaitUntil(Inventory.ClickSlot(Slot, 'Rub'), 500, 2500)) then
     Exit();
 
   if WaitUntil(Chat.ClickOption('Fossil Island', 50), 500, 5000) then
@@ -1075,6 +1153,7 @@ const
   FARMING_CAPES: TItemArray = ['Farming cape', 'Farming cape(t)'];
 var
   Item: TItem;
+  Slot: Int32;
 begin
   if SRL.PointInPoly(Self.RSW.GetMyPos(), Self.Current.Area) then
     Exit();
@@ -1130,7 +1209,7 @@ begin
             Break();
 
     ETravelMethod.DUELING_RING:
-      if Inventory.ClickItem('Ring of dueling(1)', 'Rub') then
+      if Inventory.FindItem('Ring of dueling(1..8)', Slot) and Inventory.ClickSlot(Slot, 'Rub') then
         WaitUntil(Chat.ClickOption('Emir', 50), 500, 2500);
 
     ETravelMethod.STONY_BASALT:
@@ -1472,7 +1551,7 @@ begin
   Result += TBankItem.Setup('Farming cape', 1, False);
 
   if Self.AlkharidCactus then
-    Result += TBankItem.Setup('Ring of dueling(1)', 1, False);
+    Result += TBankItem.Setup('Ring of dueling(1..8)', 1, False);
 
   for Patch in Self.Patches do
     case Patch.Category of
@@ -1784,7 +1863,12 @@ const
   ];
   Meats: TItemArray = ['Raw larupia', 'Raw graahk', 'Raw kyatt', 'Raw pyre fox', 'Raw sunlight antelope', 'Raw wild kebbit', 'Raw dashing kebbit'];
   Rares: TItemArray = ['Moonlight moth wing', 'Antelope hoof shard'];
-  Axes: TItemArray := ['Iron axe', 'Steel axe', 'Rune axe', 'Dragon axe', 'Mithril axe', 'Adamant axe', 'Infernal axe'];
+  Axes: TItemArray := ['Iron axe', 'Steel axe', 'Rune axe', 'Dragon axe', 'Mithril axe', 'Adamant axe', 'Infernal axe',
+    'Bronze axe', 'Black axe', 'Crystal axe', 'Crystal axe (inactive)', 'Dragon axe (or)', 'Infernal axe (or)',
+    'Infernal axe (uncharged)', '3rd age axe', 'Gilded axe',
+    'Bronze felling axe', 'Iron felling axe', 'Steel felling axe', 'Black felling axe', 'Mithril felling axe',
+    'Adamant felling axe', 'Rune felling axe', 'Dragon felling axe', 'Crystal felling axe',
+    'Crystal felling axe (inactive)', '3rd age felling axe'];
   QUETZAL_DATA: array[EQuetzalSite] of TQuetzalData = [
     [[194, 236, 237, 272], 'aldarin'], [[188, 62, 225, 98], 'auburnvale'],
     [[344, 152, 386, 188], 'civitas'], [[284, 164, 321, 206], 'hunter'],
@@ -2010,6 +2094,7 @@ begin
   WriteINI('Hunter', 'SunlightMeat', ToStr(Self.combo_SunlightMeat.GetItemIndex()), PATH);
   WriteINI('Hunter', 'MoonlightAntlers', ToStr(Self.combo_MoonlightAntlers.GetItemIndex()), PATH);
   WriteINI('Hunter', 'MoonlightMeat', ToStr(Self.combo_MoonlightMeat.GetItemIndex()), PATH);
+  Self.SaveChoreSettings(PATH);
 
   inherited;
 end;
@@ -2246,7 +2331,7 @@ begin
   Font.Free();
   Bold.Free();
 
-  Self.CreateChoreSettings();
+  Self.CreateChoreSettings(True, True, PATH);
   Self.UpdateVisibility();
   Self.OnTabChanged(@Self.OnTabChanged);
   Self.CreateAccountManager(Tab);
@@ -2687,7 +2772,11 @@ var
   a: TItem;
 begin
   for a in Axes do
-    if Equipment.ContainsItem(a) or Inventory.ContainsItem(a) then
+    if Equipment.ContainsItem(a) then
+      Exit(a);
+
+  for a in Axes do
+    if Inventory.ContainsItem(a) then
       Exit(a);
 end;
 
@@ -3699,6 +3788,9 @@ begin
       Rumour := SUNLIGHT_ANTELOPE
     else if Msg.Contains('not have an active') then
       Rumour := NONE
+    else if Msg.Contains('rumour target is') and Msg.After('rumour target is').Contains('.') then
+      TerminateScript('Your current rumour target is ' + Msg.After('rumour target is').Before('.').Trim() +
+                      '. Only sunlight antelope, moonlight antelope and moonlight moth rumours are supported. Finish this rumour yourself, then start the script again.')
     else
       Continue();
 
@@ -3927,11 +4019,9 @@ begin
   Bds.LimitTo(Mainscreen.Bounds);
   SRL.FindColors(TPA, BuiltColor, Bds);
 
-  if Length(TPA) = 0 then
-  begin
-      GameClient.Image().DrawTPA(TPA, clWhite);
-      Mouse.HumanMove(TPA.Mean());
-  end else
+  if Length(TPA) > 0 then
+    Mouse.HumanMove(TPA.Mean())
+  else
     Mouse.HumanMove(TrapRect.Mean());
 
   Wait(200, 300);
@@ -3989,9 +4079,6 @@ begin
   if not SRL.PointInPoly(RSW.GetMyPos(), Zone) then
     Exit(EState.WALK_ZONE);
 
-  if not Inventory.ContainsAll(GetToolItems()) then
-    Exit(IDLE);
-
   WalkRect := RSW.GetTileMS(Walk);
   TrapRect := RSW.GetTileMS(Trap);
 
@@ -4020,7 +4107,12 @@ begin
   SRL.FindColors(TPA, BuiltColor, Bds);
 
   if Length(TPA) = 0 then
+  begin
+    if not Inventory.ContainsAll(GetToolItems()) then
+      TerminateScript('Out of bird snares. Crimson Swift does not bank, so start with bird snares in your inventory.');
+
     Exit(EState.SETUP_SNARE);
+  end;
 
   Exit(HOVER_SNARE);
 end;

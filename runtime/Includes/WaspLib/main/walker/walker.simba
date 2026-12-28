@@ -399,7 +399,7 @@ begin
   if Self.Map.Map <> nil then Exit;
 
   if region = [] then
-    region := RSBankRegions[WLSettings.GetInt('bank_map')];
+    region := RSBankRegions[WLSettings.GetInt('bank_region')]; // osrs-bot: the RSBankRegions choice has its own key
 
   Self.SetupRegion(region.Bounds);
 end;
