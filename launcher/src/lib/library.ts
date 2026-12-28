@@ -120,6 +120,9 @@ class Library extends Store {
 
 	async toggleDisabled(id: string) {
 		if (!this.author) return
+		// Start from the file on disk: it may have changed since it was loaded
+		// (a script update, a hand edit), and saving writes the whole file.
+		await this.loadShared()
 		this.disabled = this.isDisabled(id)
 			? this.disabled.filter((d) => d !== id)
 			: [...this.disabled, id]
@@ -182,6 +185,9 @@ class Library extends Store {
 
 	async setVerdict(id: string, verdict: ScriptVerdict) {
 		if (!this.author) return
+		// Start from the file on disk: it may have changed since it was loaded
+		// (a script update, a hand edit), and saving writes the whole file.
+		await this.loadShared()
 		const next = { ...this.verdicts }
 		if (next[id] === verdict) {
 			delete next[id] // clicking the active verdict clears it
@@ -199,6 +205,9 @@ class Library extends Store {
 
 	async setOverride(id: string, patch: ScriptOverride) {
 		if (!this.author) return
+		// Start from the file on disk: it may have changed since it was loaded
+		// (a script update, a hand edit), and saving writes the whole file.
+		await this.loadShared()
 		const merged = { ...this.override(id), ...patch }
 		// Drop empty strings so we fall back to the inferred/default values.
 		for (const k of Object.keys(merged) as (keyof ScriptOverride)[]) {
