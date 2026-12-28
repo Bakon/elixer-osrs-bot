@@ -1,5 +1,5 @@
 {$DEFINE SCRIPT_ID := '003b8e09-e988-42ca-b261-b2b76d131800'}
-{$DEFINE SCRIPT_REVISION := '51'}
+{$DEFINE SCRIPT_REVISION := '52'}
 {$DEFINE SCRIPT_GUI}
 {$I SRL-T/main.simba}
 {$I WaspLib/main.simba}
@@ -98,8 +98,8 @@ begin
 
         Self.MaxHit := 1;
 
-        if not SuicideMode then
-          SuicideMode := True;
+        if SuicideMode then
+          SuicideMode := False;
 
         Self.ActionProfit := 3;
       end;
@@ -198,7 +198,7 @@ begin
           'Uncut ruby', 'Uncut diamond'
         ];
 
-        Self.StackableArray := Self.LootArray;
+        Self.StackableArray := ['Tokkul'];
 
         Self.MaxHit := 4;
 
@@ -344,8 +344,6 @@ procedure TThiever.Init(maxActions: UInt32; maxTime: UInt64); override;
 begin
   inherited;
 
-  Self.UseRedemption := SuicideMode;
-
   if DiaryLevel = 4 then
     DiaryLevel += 1;
 
@@ -353,6 +351,7 @@ begin
   Self.Necklace := 'Dodgy necklace';
 
   Self.SetupNPC();
+  Self.UseRedemption := SuicideMode;
   MinHealth := Max(Self.MaxHit, MinHealth);
 
   //NeckTimer to recheck necklace in case the script messes up.

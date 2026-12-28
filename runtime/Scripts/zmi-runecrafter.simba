@@ -1,5 +1,5 @@
 {$DEFINE SCRIPT_ID := 'b170b55e-896f-41ca-8b5d-370a822838c6'}
-{$DEFINE SCRIPT_REVISION := '21'}
+{$DEFINE SCRIPT_REVISION := '22'}
 {$DEFINE SCRIPT_GUI}
 {$I SRL-T/main.simba}
 {$I WaspLib/main.simba}
@@ -13,7 +13,6 @@ type
 
 {Default settings for the GUI}
 const
-  C_PLAYER_INDEX        : Int32   := 3;
   C_USE_DEPOSIT_ALL     : Boolean := True;
   C_ESSENCE            : String  := 'Pure essence';
   C_ENERGY_RESTORE      : String  := 'Vile vigour';
@@ -22,10 +21,6 @@ const
   C_WORLD_SELECTION     : String  := 'US East (480)';
   C_ENABLE_RECORDINGS   : Boolean := False;
   C_RECORDING_SECONDS   : Int32   := 60;
-
-begin
-  Login.PlayerIndex := C_PLAYER_INDEX;
-end;
 
 type
 
@@ -745,15 +740,21 @@ begin
   Result := ItemFinder.Find(Self.DepositItems, InventoryBoxes, Match);
 end;
 
-procedure TZMIBot.DepositAll(); begin
-  if Mouse.Position in Self.DepositAllBox then
-    Wait(78, 136);
-
-  if not Bank.DepositAll then
+procedure TZMIBot.DepositAll();
+var
+  I     : Int32;
+  Slots : TIntegerArray;
+begin
+  Slots := Inventory.FindRandomItems(['Colossal pouch', 'Rune pouch', 'Divine rune pouch']);
+  if Slots.Len = 0 then
     Exit;
 
-  if Self.DepositAllBox = [0, 0, 0, 0] then
-    Self.DepositAllBox := Bank.GetButton(EBankDepositButton.INVENTORY).Bounds;
+  for I := 0 to High(Slots) do begin
+    if not Inventory.IsSlotUsed(Slots[I]) then
+      Continue;
+    Bank.DepositHelper(Inventory.GetSlotBox(Slots[I]), -1, True);
+    Wait(113, 176);
+  end;
 
   if WaitUntil((not Inventory.ContainsRandomItems(Self.InventoryItems)), Self.WaitUntilInterval, 3000) then
     Self.DepositFails := 0
@@ -1826,6 +1827,7 @@ end;
 {$IFNDEF SCRIPT_CHAIN}
 var
   ZMIGUI: TScriptForm;
+  ZMIConfig: TConfigJSON;
 
 procedure TScriptForm.SetupRuntimeSettings();
 begin
@@ -1854,6 +1856,13 @@ begin
   BankPaymentMethod := Self.Form.GetChild('bank_payment_combobox');
   Food := Self.Form.GetChild('food_edit');
   WorldSelection := Self.Form.GetChild('world_selection_combobox');
+
+  ZMIConfig.Put('essence', Essence.GetText());
+  ZMIConfig.Put('energy_restore', EnergyRestore.GetText());
+  ZMIConfig.Put('bank_payment', BankPaymentMethod.GetText());
+  ZMIConfig.Put('food', Food.GetText());
+  ZMIConfig.Put('world_selection', WorldSelection.GetText());
+  ZMIConfig.Put('use_deposit_all', UseDepositAll.IsChecked());
 
   ZMIBot.UseDepositAll := UseDepositAll.IsChecked;
   ZMIBot.Essence := TBankItem.Setup(Essence.GetText, -1, False);
@@ -1906,6 +1915,8 @@ begin
   Result.SetCaption('Script settings');
   Result.SetName('settings_tab');
 
+  ZMIConfig.Setup('elixer-zmi-runecrafter');
+
   ZMISettingsLabel.Create(Result);
   ZMISettingsLabel.SetLeft(TControl.AdjustToDPI(30));
   ZMISettingsLabel.SetTop(TControl.AdjustToDPI(10));
@@ -1919,7 +1930,10 @@ begin
   Essence.SetTop(TControl.AdjustToDPI(50));
   Essence.SetHint('Use pure or daeyalt essence.');
   Essence.AddItemArray(['Pure essence', 'Daeyalt essence']);
-  Essence.SetText(C_ESSENCE);
+  if ZMIConfig.Has('essence') then
+    Essence.SetText(ZMIConfig.GetString('essence'))
+  else
+    Essence.SetText(C_ESSENCE);
   Essence.Caption.SetFontColor(LEFT_FONT_COLOR);
   //Essence.Caption.GetFont.SetStyle([fsBold]);
   Essence.SetName('essence');
@@ -1931,7 +1945,10 @@ begin
   EnergyRestore.SetTop(TControl.AdjustToDPI(140));
   EnergyRestore.SetHint('Restore energy with Stamina potion(1) or Vile vigour spell.');
   EnergyRestore.AddItemArray(['Vile vigour', 'Stamina potion(1)']);
-  EnergyRestore.SetText(C_ENERGY_RESTORE);
+  if ZMIConfig.Has('energy_restore') then
+    EnergyRestore.SetText(ZMIConfig.GetString('energy_restore'))
+  else
+    EnergyRestore.SetText(C_ENERGY_RESTORE);
   EnergyRestore.Caption.SetFontColor(LEFT_FONT_COLOR);
   //EnergyRestore.Caption.GetFont.SetStyle([fsBold]);
   EnergyRestore.SetName('energy_restore');
@@ -1944,7 +1961,10 @@ begin
   BankPaymentMethod.SetHint('Type of rune to use as a payment for banking with Eniola.');
   BankPaymentMethod.AddItemArray(['Air rune', 'Water rune', 'Earth rune', 'Fire rune']);
   BankPaymentMethod.AddItemArray(['Mind rune', 'Body rune']);
-  BankPaymentMethod.SetText(C_BANK_PAYMENT);
+  if ZMIConfig.Has('bank_payment') then
+    BankPaymentMethod.SetText(ZMIConfig.GetString('bank_payment'))
+  else
+    BankPaymentMethod.SetText(C_BANK_PAYMENT);
   BankPaymentMethod.Caption.SetFontColor(LEFT_FONT_COLOR);
   //BankPaymentMethod.Caption.GetFont.SetStyle([fsBold]);
   BankPaymentMethod.SetName('bank_payment');
@@ -1955,7 +1975,10 @@ begin
   Food.SetLeft(TControl.AdjustToDPI(30));
   Food.SetTop(TControl.AdjustToDPI(185));
   Food.SetHint('Food to consume when health is low.');
-  Food.SetText(C_FOOD);
+  if ZMIConfig.Has('food') then
+    Food.SetText(ZMIConfig.GetString('food'))
+  else
+    Food.SetText(C_FOOD);
   Food.Caption.SetFontColor(LEFT_FONT_COLOR);
   //Food.Caption.GetFont.SetStyle([fsBold]);
   Food.SetName('food');
@@ -1968,7 +1991,10 @@ begin
   UseDepositAll.Caption.SetFontColor(LEFT_FONT_COLOR);
   //UseDepositAll.Caption.GetFont.SetStyle([fsBold]);
   UseDepositAll.SetName('use_deposit_all');
-  UseDepositAll.CheckBox.SetChecked(C_USE_DEPOSIT_ALL);
+  if ZMIConfig.Has('use_deposit_all') then
+    UseDepositAll.CheckBox.SetChecked(ZMIConfig.GetBoolean('use_deposit_all'))
+  else
+    UseDepositAll.CheckBox.SetChecked(C_USE_DEPOSIT_ALL);
 
   WorldSelection.Create(Result);
   WorldSelection.SetCaption('World selection');
@@ -1976,7 +2002,10 @@ begin
   WorldSelection.SetTop(TControl.AdjustToDPI(230));
   WorldSelection.SetHint('Choose a world to use');
   WorldSelection.AddItemArray(['US East (480)', 'German (327)', 'Custom']);
-  WorldSelection.SetText(C_WORLD_SELECTION);
+  if ZMIConfig.Has('world_selection') then
+    WorldSelection.SetText(ZMIConfig.GetString('world_selection'))
+  else
+    WorldSelection.SetText(C_WORLD_SELECTION);
   WorldSelection.Caption.SetFontColor(LEFT_FONT_COLOR);
   //WorldSelection.Caption.GetFont.SetStyle([fsBold]);
   WorldSelection.SetName('world_selection');

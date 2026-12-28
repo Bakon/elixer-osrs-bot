@@ -1,5 +1,5 @@
 {$DEFINE SCRIPT_ID := '4fe28030-d2b2-4f24-b805-d613acd57985'}
-{$DEFINE SCRIPT_REVISION := '138'}
+{$DEFINE SCRIPT_REVISION := '139'}
 program Redwoods;
 {$DEFINE SCRIPT_GUI}
 {$I SRL-T/main.simba}
@@ -496,7 +496,7 @@ begin
     ComboBox.SetFontColor(0);
   end;
 
-  if (SRConfig.chopamountint <> 0) then
+  if FileExists(AppPath+'Configs/StudentsSettings') then
     box_TL.SetText(ToStr(SRConfig.chopamountint));
 
   if SRConfig.bankmodeEnabled then
@@ -1361,7 +1361,7 @@ begin
       Exit;
     end;
 
-    for 0 to ShieldsInInvy do
+    for 1 to ShieldsInInvy do
     begin
       Magic.CastSpell(ESpell.HIGH_LEVEL_ALCHEMY);
       Inventory.MouseItem('Redwood shield');

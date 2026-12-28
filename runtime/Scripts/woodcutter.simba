@@ -1,5 +1,5 @@
 {$DEFINE SCRIPT_ID := 'woodcutter'}
-{$DEFINE SCRIPT_REVISION := '1'}
+{$DEFINE SCRIPT_REVISION := '2'}
 {$IFDEF WINDOWS}{$DEFINE SCRIPT_GUI}{$ENDIF}
 {$I SRL-T/main.simba}
 {$I WaspLib/main.simba}
@@ -102,7 +102,7 @@ begin
   Objects.Setup(Map.Objects(), @Map.Walker);
 
   Self.IronTree := Objects.Get('Ironwood tree');
-  // Hand-tuned color from the old ironwood chopper, proven on this spot.
+  // Extra hand-tuned color that matches the ironwood trees at this spot.
   Self.IronTree.Finder.Colors += CTS2(4611417, 10, 0.33, 0.09);
   Self.IronTree.Finder.Grow := 8;
 
@@ -214,7 +214,7 @@ begin
   Self.DropList := [
     'Logs', 'Oak logs', 'Willow logs', 'Teak logs', 'Maple logs',
     'Mahogany logs', 'Yew logs', 'Blisterwood logs', 'Magic logs',
-    '32907', 'Teak stock', 'Arrow shaft'
+    '32907', 'Teak stock', 'Mahogany stock', 'Arrow shaft'
   ];
 
   Self.BankList := Self.DropList;
@@ -1055,7 +1055,10 @@ begin
   Self.TreeSelectorOnChange(Self.TreeSelector.Combobox);
 
   if Self.Config.Has('location') then
+  begin
     Self.LocationSelector.SetItemIndex(Self.Config.GetInt('location'));
+    Self.TreeLocationOnChange(Self.LocationSelector.ComboBox);
+  end;
 
   Self.PowerCutState.SetChecked(PowerCut);
   Self.SawmillState.SetChecked(UseSawmill);

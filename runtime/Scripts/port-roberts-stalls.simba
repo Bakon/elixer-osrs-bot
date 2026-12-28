@@ -1,5 +1,5 @@
 {$DEFINE SCRIPT_ID := '50223476-286c-49c5-b29f-36ed5bf6dae6'}
-{$DEFINE SCRIPT_REVISION := '16'}
+{$DEFINE SCRIPT_REVISION := '17'}
 program PortRobert;
 {$DEFINE SCRIPT_GUI}
 {$I SRL-T/main.simba}
@@ -17,6 +17,8 @@ type
     ABTimeMod: int32;
     ShutdownTime: Int64;
     ActionsDone: integer;
+    ActionLimit, Steals: Int32;
+    LastStealXP: Int64;
     TrueRunTime, ActivityTime, ActiveRunTime: TStopwatch;
     MyPos, NPCPosition: TPoint;
     MainStall, SecondStall, NPCtoCheck, Bank_Deposit, VegS, CannonballS, SilkS, FurS, GemS, SilverS, SpiceS, FishS, OreS: TGameObjectV2;
@@ -577,7 +579,7 @@ procedure TScriptGUI.UpdateRequirementMemo();
 var
   MSG: TStringArray;
 begin
-  MSG := ["Access to Port Robert."];
+  MSG := ["Access to Port Roberts."];
   Self.RequirementMemo.Memo.setText(MSG.Merge(LineEnding));
 end;
 
@@ -585,7 +587,7 @@ procedure TScriptGUI.UpdateInstructions();
 var
   MSG: TStringArray;
 begin
-  MSG := ["Start at Port Robert's", "Script will recover from jail if needed", "Script will bank if inventory has 8-12 non dropping items"];
+  MSG := ["Start at Port Roberts", "Script will recover from jail if needed", "Script will bank if inventory has 8-12 non dropping items"];
   Self.InstructionsMemo.Memo.setText(MSG.Merge(LineEnding));
 end;
 
@@ -616,8 +618,8 @@ begin
   Self.StallModeOpt := BuildComboBox(navigationPanel.Panel, 'Stalls to Thief from:', TControl.AdjustToDPI(30), TControl.AdjustToDPI(0), TControl.AdjustToDPI(130));
   Self.StallModeOpt.AddItemArray(['Auto: Best XP', 'Cannon & Ore (87)', 'Ore & Gem (82)', 'Gem & Spice (75)', 'Spice & Silver (65)', 'Silver & Fish (50)', 'Fish & Fur (42)', 'Fur & Silk (35)', 'Silk & Veg (20)', 'Veg (2)']);
   tempStr := Config.GetString('StallModeOpt');
-{if Trim(tempStr) = '' then
-    tempStr := 'Auto: Best XP'; }
+  if Trim(tempStr) = '' then
+    tempStr := 'Auto: Best XP';
   Self.StallModeOpt.SetItemIndex(Self.StallModeOpt.ComboBox.getItems().IndexOf(tempStr));
   Self.StallModeOpt.SetTooltip('Select which stalls to rob');
   // UseTeleportOpt setup
@@ -896,6 +898,26 @@ begin
   Result := True;
 end;
 
+// Counts successful steals (each Thieving XP gain) and returns True once the
+// General Settings action limit is reached. 0 = no limit, then nothing is read.
+function TScript.ActionLimitReached(): Boolean;
+var
+  xp: Int64;
+begin
+  if Self.ActionLimit <= 0 then
+    Exit(False);
+
+  xp := XPBar.Read();
+  if xp > Self.LastStealXP then
+  begin
+    if Self.LastStealXP > 0 then
+      Inc(Self.Steals);
+    Self.LastStealXP := xp;
+  end;
+
+  Result := Self.Steals >= Self.ActionLimit;
+end;
+
 procedure TScript.DoAntiban();
 begin
   if (Self.ShutdownTime > 0) and (GetTimeRunning() > Self.ShutdownTime) then
@@ -946,7 +968,7 @@ begin
   ActiveRunTime  := Self.ActiveRunTime.ElapsedTime();
   Myexp := XPBar.TotalEarnedXP(true);
   WriteLn('|======================================|');
-  WriteLn('|~~~ Thieving @ Port Robert Stalls  ~~~|');
+  WriteLn('|~~~ Thieving @ Port Roberts Stalls ~~~|');
   WriteLn('|======================================|');
   WriteLn(padR('| Thieving Mode: ' + ModeStr, 39, ' ') + '|');
   WriteLn(padR('| Runtime: ' + SRL.MsToTime(RunTime, Time_Short), 39, ' ') + '|');
@@ -1235,6 +1257,8 @@ begin
   while true do
   begin
     mypos := map.position;
+    if Self.ActionLimitReached() then
+      break;
     if inventory.isfull then
       break;
     if mypos.inbox([3428, 37314, 3480, 37350]) then
@@ -1317,6 +1341,8 @@ begin
   while true do
   begin
     mypos := map.position;
+    if Self.ActionLimitReached() then
+      break;
     if inventory.isfull then
       break;
     if mypos.inbox([3428, 37314, 3480, 37350]) then
@@ -1406,6 +1432,8 @@ begin
   while true do
   begin
     mypos := map.position;
+    if Self.ActionLimitReached() then
+      break;
     if inventory.isfull then
       break;
     if mypos.inbox([3428, 37314, 3480, 37350]) then
@@ -1492,6 +1520,8 @@ begin
   while true do
   begin
     mypos := map.position;
+    if Self.ActionLimitReached() then
+      break;
     if inventory.isfull then
       break;
     if mypos.inbox([3428, 37314, 3480, 37350]) then
@@ -1582,6 +1612,8 @@ begin
   while true do
   begin
     mypos := map.position;
+    if Self.ActionLimitReached() then
+      break;
     if inventory.isfull then
       break;
     if mypos.inbox([3428, 37314, 3480, 37350]) then
@@ -1672,6 +1704,8 @@ begin
   while true do
   begin
     mypos := map.position;
+    if Self.ActionLimitReached() then
+      break;
     if inventory.isfull then
       break;
     if mypos.inbox([3428, 37314, 3480, 37350]) then
@@ -1763,6 +1797,8 @@ begin
   while true do
   begin
     mypos := map.position;
+    if Self.ActionLimitReached() then
+      break;
     if inventory.isfull then
       break;
     if mypos.inbox([3428, 37314, 3480, 37350]) then
@@ -1841,6 +1877,8 @@ begin
   while true do
   begin
     mypos := map.position;
+    if Self.ActionLimitReached() then
+      break;
     if inventory.isfull then
       break;
     if mypos.inbox([3428, 37314, 3480, 37350]) then
@@ -1923,6 +1961,8 @@ begin
   while true do
   begin
     mypos := map.position;
+    if Self.ActionLimitReached() then
+      break;
     if inventory.isfull then
       break;
     if mypos.inbox([3428, 37314, 3480, 37350]) then
@@ -2248,6 +2288,8 @@ begin
   ABTimeMod := Random(1, 3);
   // "Max time" from the shared General Settings tab, in minutes; 0 = no limit.
   Self.ShutdownTime := Int64(WLSettings.MaxTime()) * ONE_MINUTE;
+  // "Stop after" action limit from the same tab, counted in successful steals; 0 = no limit.
+  Self.ActionLimit := WLSettings.MaxActions();
   Self.ActionsDone := 0;
   // osrs-bot: seed the per-account biohash then run the shared antiban setup
   // (biohash mouse + attention engine + breaks/sleeps from the Antiban Manager),
@@ -2313,7 +2355,7 @@ begin
   mytime := ((timer.ElapsedTime mod 18000) / 600);
 
   writeln(updatemode);
-  self.doworldhop;
+  Self.NextWorldHopTime := GetTickCount() + ((WORLDHOPINTERVAL + Random(-3, 3)) * 60000);
 end;
 
 function TScript.GetState(): EState;
@@ -2370,7 +2412,8 @@ begin
       Estate.ForceReSync: self.Handle_Resync;
       Estate.EscapeJail: self.Handle_EscapeJail;
     end;
-  until 1 = 0;
+  until Self.ActionLimitReached();
+  WriteLn(SRL.TimeStamp(), 'Action limit reached: ', Self.Steals, ' steals');
   Logout.ClickLogout();
 end;
 

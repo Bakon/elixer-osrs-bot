@@ -1,5 +1,5 @@
 {$DEFINE SCRIPT_ID := '76a32464-6be0-40df-8ee7-4d1d9c05be6c'}
-{$UNDEF SCRIPT_REVISION}{$DEFINE SCRIPT_REVISION := '118'}
+{$UNDEF SCRIPT_REVISION}{$DEFINE SCRIPT_REVISION := '119'}
 program ShopBuyer;
 {$DEFINE SCRIPT_GUI}
 {$I SRL-T/main.simba}
@@ -123,6 +123,7 @@ type
     ShopCycles,
     BuyLimit,
     TotalLimit,
+    ActionLimit,
     StoreCache,
     InitialAmount,
     ProfitCalc          : Int32;
@@ -153,6 +154,7 @@ type
 var
   Bot : TScript;
   GUI: TScriptForm;
+  ShopConfig: TConfigJSON;
   WorldList: TIntegerArray = [303..307, 309..315, 317, 320..325, 327..329, 331..334, 336..344, 346..347, 350..352, 354..360,
                               362, 367, 368, 370, 371, 374..378, 385, 386, 394..395, 402..411, 421, 422, 438..443, 445, 446,
                               457..459, 461..464, 466, 470..473, 475..478, 480..482, 484..496, 500, 501, 503..505, 507..511,
@@ -187,6 +189,7 @@ begin
   Breaks/sleeps come from the shared Antiban Manager tab. }
   MaxRun           := WLSettings.MaxTime();
   Bot.ShutdownTime := (MaxRun * 60000) + Random(- (MaxRun * 6000), (MaxRun * 6000));
+  Bot.ActionLimit  := WLSettings.MaxActions();
 
 { Script settings }
   What  := Self.Form.GetChild('lcb_wat_combobox');
@@ -201,11 +204,16 @@ begin
   Bot.TaskMode   := Mode.GetText;
   Bot.Restore    := Stam.IsChecked();
 
+  ShopConfig.Put('type', Bot.What);
+  ShopConfig.Put('location', Bot.Location);
+  ShopConfig.Put('buying', Bot.ShopFor);
+  ShopConfig.Put('staminas', Bot.Restore);
+  ShopConfig.Put('min_stock', Bot.BuyLimit);
+  ShopConfig.Put('total_limit', Bot.TotalLimit);
+
   inherited;
 end;
 
-function TScriptForm.CreateSettingsTab(): TTabSheet;
-type TScriptForm = TScriptForm;
 procedure TScriptForm.UpdateSList({$H-}sender: TObject);{$H+}
 var
   S,Loc,Buy,Mode,Wat: TComboBox;
@@ -230,7 +238,7 @@ begin
   Mode.Refresh;
 
   case Wat.getItemIndex of
-    2,8: Stam.SetVisible(True);
+    8: Stam.SetVisible(True);
   else Stam.SetVisible(False);
   end;
 
@@ -519,6 +527,7 @@ begin
   Loc.setItemIndex(0);
 end;
 
+function TScriptForm.CreateSettingsTab(): TTabSheet;
 var
   lb_Script: TLabel;
   cb_stam : TLabeledCheckBox;
@@ -624,6 +633,54 @@ begin
   end;
 end;
 
+procedure TScriptForm.LoadShopSettings();
+var
+  Wat, Loc, Buy: TComboBox;
+  Stam: TCheckBox;
+  StamPanel: TPanel;
+  B_lim, T_lim: TEdit;
+  i: Int32;
+begin
+  ShopConfig.Setup('elixer-shop-buyer');
+
+  Wat   := Self.Form.GetChild('lcb_wat_combobox');
+  Loc   := Self.Form.GetChild('lcb_loc_combobox');
+  Buy   := Self.Form.GetChild('lcb_buy_combobox');
+  Stam  := Self.Form.GetChild('cb_stam_checkbox');
+  StamPanel := Self.Form.GetChild('cb_stam_panel');
+  B_lim := Self.Form.GetChild('box_bl_edit');
+  T_lim := Self.Form.GetChild('box_tl_edit');
+
+  i := 0;
+  if ShopConfig.Has('type') then
+    i := Max(0, Wat.getItems().IndexOf(ShopConfig.GetString('type')));
+  Wat.setItemIndex(i);
+  Self.UpdateSList(nil);
+
+  if ShopConfig.Has('location') then
+  begin
+    i := Loc.getItems().IndexOf(ShopConfig.GetString('location'));
+    if i > -1 then
+      Loc.setItemIndex(i);
+  end;
+
+  if ShopConfig.Has('buying') then
+  begin
+    i := Buy.getItems().IndexOf(ShopConfig.GetString('buying'));
+    if i > -1 then
+      Buy.setItemIndex(i);
+  end;
+
+  if ShopConfig.Has('staminas') and StamPanel.GetVisible() then
+    Stam.setChecked(ShopConfig.GetBoolean('staminas'));
+
+  if ShopConfig.Has('min_stock') then
+    B_lim.setText(IntToStr(ShopConfig.GetInt('min_stock')));
+
+  if ShopConfig.Has('total_limit') then
+    T_lim.setText(IntToStr(ShopConfig.GetInt('total_limit')));
+end;
+
 procedure TScriptForm.Setup(caption: String = 'Script Form'; size: TPoint = [750, 500]; allowResize: Boolean = False); override;
 begin
   inherited;
@@ -631,6 +688,7 @@ begin
   Self.Start.SetOnClick(@Self.StartScript);
 
   Self.AddTab(CreateSettingsTab());
+  Self.LoadShopSettings();
   Self.CreateAccountManager();
   Self.CreateAntibanManager();
   Self.CreateGeneralSettings();
@@ -1247,6 +1305,13 @@ begin
   end;
 end;
 
+// Hop mode never deposits, so count what each purchase took out of the shop's stock.
+procedure TScript.CountHopBuy();
+begin
+  if (Self.TaskMode = 'Hop') and (StoreCache >= 0) and (StoreCache < InitialAmount) then
+    Inc(Self.BuyCount, InitialAmount - StoreCache);
+end;
+
 procedure TScript.HandleBuying();
 var
   attempt: Int32;
@@ -1264,6 +1329,7 @@ begin
 
       WaitUntil((Store.CountItemStack(Self.ShopFor) >= 0) and (Store.CountItemStack(Self.ShopFor) < InitialAmount), 10, 5000);
       StoreCache := Store.CountItemStack(Self.ShopFor);
+      Self.CountHopBuy();
       Store.Close(True);
       Exit;
     end;
@@ -1283,6 +1349,7 @@ begin
   WaitUntil(Inventory.ContainsItem(Self.ShopFor), 215, 2100);
   WaitUntil((Store.CountItemStack(Self.ShopFor) >= 0) and (Store.CountItemStack(Self.ShopFor) < InitialAmount), 10, 5000);
   StoreCache := Store.CountItemStack(Self.ShopFor);
+  Self.CountHopBuy();
 end;
 
 procedure TScript.ShopOverstocked();
@@ -1840,6 +1907,9 @@ begin
       Self.EndScript();
 
     if (Self.Totallimit > 0) and (Self.BuyCount >= Self.Totallimit) then
+      Self.EndScript();
+
+    if (Self.ActionLimit > 0) and (Self.BuyCount >= Self.ActionLimit) then
       Self.EndScript();
 
     Self.State := Self.GetState();
