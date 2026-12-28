@@ -1,5 +1,5 @@
 {$UNDEF SCRIPT_ID}{$DEFINE SCRIPT_ID := '7bc987a4-3f39-4dd1-840a-6c298132db22'}
-{$UNDEF SCRIPT_REVISION}{$DEFINE SCRIPT_REVISION := '28'}
+{$UNDEF SCRIPT_REVISION}{$DEFINE SCRIPT_REVISION := '29'}
 program MotherlodeMine;
 {$DEFINE SCRIPT_GUI}
 {$I WaspLib/main.simba}
@@ -40,7 +40,8 @@ Type
     NugC,ToolSlot,
     PayDirtLimit,
     FailCount,MsgCount,
-    PrevCount,SackMod     : Int32;
+    PrevCount,SackMod,
+    ActionLimit           : Int32;
     ShutdownTime          : Int64;
     PrevZone              : TZone;
     Obj_Ladder,Obj_Sack,
@@ -89,6 +90,9 @@ begin
 
 { Time settings: "Max time" from the shared General Settings tab, in minutes; 0 = no limit. }
   Bot.ShutdownTime := Int64(WLSettings.MaxTime()) * ONE_MINUTE;
+
+{ Action limit: "Stop after (number of actions)" from the same tab, counted in banked ores; 0 = no limit. }
+  Bot.ActionLimit := WLSettings.MaxActions();
 
 { Script settings }
   Upper          := Self.Form.GetChild('cb_upper_checkbox');
@@ -1522,16 +1526,18 @@ end;
 
 // osrs-bot: bank the whole inventory at the MLM bank chest (next to the deposit
 // box), like the varlamore hunter's DepositAll approach. One reliable Deposit-All
-// instead of the per-item deposit box, then withdraw a pickaxe back if it was in
-// the inventory (DepositAll keeps equipped items). Verifies the inventory is
+// instead of the per-item deposit box, then withdraw a pickaxe and gem bag back if
+// they were in the inventory (DepositAll keeps equipped items). Verifies the inventory is
 // actually clear of loot before returning.
 function TScript.BankOres(): Boolean;
 var
   Picks: TItemArray := ['Crystal pickaxe','Dragon pickaxe','Infernal pickaxe','Rune pickaxe',
                         'Adamant pickaxe','Mithril pickaxe','Steel pickaxe','Iron pickaxe','Bronze pickaxe'];
-  pick: TItem;
+  GemBags: TItemArray := ['Open gem bag','Gem bag'];
+  pick,bag: TItem;
   bItem: TBankItem;
   timeout: TCountDown;
+  HadGemBag: Boolean;
 begin
   if (not GameClient.IsLoggedIn) then Exit;
 
@@ -1565,6 +1571,16 @@ begin
   Inc(Self.RuneC, Inventory.CountItem('Runite ore'));
   Inc(Self.NugC,  Max(Inventory.CountItem('Golden nugget'), 0));
 
+  // Empty the open gem bag straight into the bank, once per mining run.
+  if Self.EmptyGemBag and Inventory.ContainsItem('Open gem bag') then
+    if Inventory.ClickItem('Open gem bag', 'Empty') then
+    begin
+      Self.EmptyGemBag := False;
+      Wait(500, 750);
+    end;
+
+  HadGemBag := Inventory.ContainsAny(GemBags);
+
   Bank.DepositAll();
   WaitUntil(not Self.HasLoot(), 100, 4000);
 
@@ -1578,6 +1594,19 @@ begin
       begin
         Bank.WithdrawItem(bItem, False);
         WaitUntil(Inventory.ContainsItem(pick), 100, 3000);
+        Break;
+      end;
+    end;
+
+  // DepositAll banks the gem bag as well - take it back out.
+  if HadGemBag and (not Inventory.ContainsAny(GemBags)) then
+    for bag in GemBags do
+    begin
+      bItem := TBankItem.Setup(bag, 1, False);
+      if Bank.ContainsItem(bItem) then
+      begin
+        Bank.WithdrawItem(bItem, False);
+        WaitUntil(Inventory.ContainsItem(bag), 100, 3000);
         Break;
       end;
     end;
@@ -2204,6 +2233,13 @@ begin
 
   while (Self.ShutdownTime = 0) or (GetTimeRunning() < Self.ShutdownTime) do
   begin
+    if (Self.ActionLimit > 0) and
+       ((Self.CoalC + Self.GoldC + Self.MithC + Self.AddyC + Self.RuneC) >= Self.ActionLimit) then
+    begin
+      Logout.ClickLogout();
+      TerminateScript('Action limit reached');
+    end;
+
     if (not GameClient.IsLoggedIn) then
     begin
       if Login.GetPlayer.User <> '' then

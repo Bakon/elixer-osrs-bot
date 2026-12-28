@@ -1,5 +1,5 @@
 {$DEFINE SCRIPT_ID := 'f4e5d8e1-468c-496c-ac9c-504331e0ea4e'}
-{$DEFINE SCRIPT_REVISION := '51'}
+{$DEFINE SCRIPT_REVISION := '52'}
 {$DEFINE SCRIPT_GUI}
 {$I SRL-T/main.simba}
 {$I WaspLib/main.simba}
@@ -1238,11 +1238,11 @@ begin
         Keyboard.PressKey(VK_SPACE);
       end else if ch.Contains('foresight') then begin
         case Self.TreeType of
-          'Teak': cost := 500;
-          'Mahogany': cost := 1500;
-          'Camphor': cost := 2500;
-          'Ironwood': cost := 5000;
-          'Rosewood': cost := 7500;
+          'Teak tree': cost := 500;
+          'Mahogany tree': cost := 1500;
+          'Camphor tree': cost := 2500;
+          'Ironwood tree': cost := 5000;
+          'Rosewood tree': cost := 7500;
         end;
         if ch.Contains(toStr(Self.PlanksPerInv*cost)) then begin
           Keyboard.PressKey(VK_SPACE);
@@ -1251,20 +1251,20 @@ begin
           Inventory.Open();
           if Inventory.ContainsItem(Self.PendantItem.Item) then begin
             case Self.TreeType of
-              'Teak': pmade := Inventory.CountItem('Teak logs');
-              'Mahogany': pmade := Inventory.CountItem('Mahogany logs');
-              'Camphor': pmade := Inventory.CountItem('Camphor logs');
-              'Ironwood': pmade := Inventory.CountItem('Ironwood logs');
-              'Rosewood': pmade := Inventory.CountItem('Rosewood logs');
+              'Teak tree': pmade := Inventory.CountItem('Teak logs');
+              'Mahogany tree': pmade := Inventory.CountItem('Mahogany logs');
+              'Camphor tree': pmade := Inventory.CountItem('Camphor logs');
+              'Ironwood tree': pmade := Inventory.CountItem('Ironwood logs');
+              'Rosewood tree': pmade := Inventory.CountItem('Rosewood logs');
             end;
             Keyboard.PressKey(VK_SPACE);
           end else begin
             case Self.TreeType of
-              'Teak': Inventory.ClickItem('Teak logs');
-              'Mahogany': Inventory.ClickItem('Mahogany logs');
-              'Camphor': Inventory.ClickItem('Camphor logs');
-              'Ironwood': Inventory.ClickItem('Ironwood logs');
-              'Rosewood': Inventory.ClickItem('Rosewood logs');
+              'Teak tree': Inventory.ClickItem('Teak logs');
+              'Mahogany tree': Inventory.ClickItem('Mahogany logs');
+              'Camphor tree': Inventory.ClickItem('Camphor logs');
+              'Ironwood tree': Inventory.ClickItem('Ironwood logs');
+              'Rosewood tree': Inventory.ClickItem('Rosewood logs');
             end;
             Butler.SelectOption(['Use'], 1);
           end
@@ -1757,29 +1757,29 @@ begin
   Self.InactivityTimer.Init(10*ONE_MINUTE);
   Self.ReportTimer.Init(ONE_MINUTE);
 
-  if Bot.ChopMethod.Contains('Make') and not Inventory.ContainsAny(['Air rune', 'Law rune', 'Earth rune', 'Rune pouch', 'Divine rune pouch']) then
-    TerminateScript('Start the script with teleport runes to house or a rune pouch with teleport runes to house');
+  if Bot.ChopMethod.Contains('Make') and not Inventory.ContainsAny(['Air rune', 'Law rune', 'Earth rune', 'Rune pouch', 'Divine rune pouch', 'Teleport to house']) then
+    TerminateScript('Start the script with teleport runes to house, a rune pouch with teleport runes to house or Teleport to house tablets');
 
   Self.PlanksPerInv := 0;
   Inventory.Open;
   case Self.TreeType of
-    'Teak':     Self.PlanksPerInv := Self.PlanksPerInv
+    'Teak tree':     Self.PlanksPerInv := Self.PlanksPerInv
                                  + Inventory.CountEmptySlots
                                  + Inventory.CountItem('Teak logs')
                                  + Inventory.CountItem('Teak plank');
-    'Mahogany': Self.PlanksPerInv := Self.PlanksPerInv
+    'Mahogany tree': Self.PlanksPerInv := Self.PlanksPerInv
                                  + Inventory.CountEmptySlots
                                  + Inventory.CountItem('Mahogany logs')
                                  + Inventory.CountItem('Mahogany plank');
-    'Camphor': Self.PlanksPerInv := Self.PlanksPerInv
+    'Camphor tree': Self.PlanksPerInv := Self.PlanksPerInv
                                  + Inventory.CountEmptySlots
                                  + Inventory.CountItem('Camphor logs')
                                  + Inventory.CountItem('Camphor plank');
-    'Ironwood': Self.PlanksPerInv := Self.PlanksPerInv
+    'Ironwood tree': Self.PlanksPerInv := Self.PlanksPerInv
                                  + Inventory.CountEmptySlots
                                  + Inventory.CountItem('Ironwood logs')
                                  + Inventory.CountItem('Ironwood plank');
-    'Rosewood': Self.PlanksPerInv := Self.PlanksPerInv
+    'Rosewood tree': Self.PlanksPerInv := Self.PlanksPerInv
                                  + Inventory.CountEmptySlots
                                  + Inventory.CountItem('Rosewood logs')
                                  + Inventory.CountItem('Rosewood plank');
@@ -1832,7 +1832,7 @@ begin
   if Self.TreeType.Contains('Ironwood') then
     TreeTimer.Init(Floor(2400/d+15000));
 
-  if Self.TreeType.Contains('Ironwood') then
+  if Self.TreeType.Contains('Rosewood') then
     TreeTimer.Init(Floor(2400/d+17500));
 
   if Axe.HasSpec and not Inventory.ContainsItem(Axe.Item) then

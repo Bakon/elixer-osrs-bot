@@ -1,5 +1,5 @@
 {$DEFINE SCRIPT_ID := 'b38bc44b-b24e-465c-9200-84259e223052'}
-{$DEFINE SCRIPT_REVISION := '169'}
+{$DEFINE SCRIPT_REVISION := '170'}
 program Collector;
 {$DEFINE SCRIPT_GUI}
 {$I SRL-T/main.simba}
@@ -414,8 +414,8 @@ begin
     Method.AddItem('Drakans medallion', S);
     Method.AddItem('Fairy rings', S);
     Bloom.Additem('Silver sickle (b)', S);
-    Bloom.Additem('Ivandis flail', S);
     Bloom.Additem('Blisterwood flail', S);
+    Bloom.Additem('Ivandis flail', S);
   end;
 
   if Col.getItemIndex = 1 then // Red spider egg
@@ -1136,7 +1136,7 @@ begin
   'Drakans medallion',
   'Waterbirth Tablet',
   'Myths guild',
-  'Tower of life'
+  'Tower of Life',
   'Castle wars':
   begin
     if Bot.isSafe then
@@ -1362,7 +1362,7 @@ begin
   'Drakans medallion',
   'Waterbirth Tablet',
   'Myths guild',
-  'Tower of life',
+  'Tower of Life',
   'Castle wars':
   begin
     if Bot.isSafe then
@@ -2670,14 +2670,14 @@ end;
 
 function TScript.GetState(): EState;
 begin
+  if Self.ringoflifeCheck() or Self.safetyNet then
+    Exit(EState.END_SCRIPT);
+
   if Self.isSafe and Inventory.ContainsItem('Ring of life') then
     Exit(EState.EQUIP_RING);
 
   if Self.isSafe and Self.extraextraSafety then
     Exit(Estate.PROTECT_STATUS);
-
-  if Self.safetyNet then
-    Exit(EState.END_SCRIPT);
 
   if not GameClient.IsLoggedIn() then
     Exit(EState.LOGIN_PLAYER);

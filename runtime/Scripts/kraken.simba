@@ -1,5 +1,5 @@
 {$DEFINE SCRIPT_ID := 'a398a083-63fd-4f13-936b-3963354fb4c1'}
-{$DEFINE SCRIPT_REVISION := '45'}
+{$DEFINE SCRIPT_REVISION := '46'}
 {$DEFINE SCRIPT_GUI}
 {$I SRL-T/main.simba}
 {$I WaspLib/main.simba}
@@ -42,7 +42,7 @@ type
     Crevice, CaveEntrance: TGameObjectV2;
 
     AnotherPLayer, IsAttacking, CheckedLoot, UseImbuedHeart,
-    HasBloodSpells: Boolean;
+    HasBloodSpells, KillPending, StaleTaskMessage: Boolean;
     BloodSpell: ESpell;
 
     Loot, Gear: TItemArray;
@@ -82,6 +82,20 @@ begin
       Exit(True);
     end;
   end;
+end;
+
+// The completion message ("You have completed your task! ... return to a Slayer
+// master.") can wrap over two chat lines, so the lines are joined without spaces.
+function TKrakenKiller.TaskCompleteVisible(): Boolean;
+var
+  i: Int32;
+  text: String;
+begin
+  for i := 0 to CHAT_INPUT_LINE - 1 do
+    text += Chat.GetMessage(i);
+
+  text := text.Replace(' ', '').Lower();
+  Result := ('completedyourtask' in text) or ('slayermaster' in text);
 end;
 
 procedure TKrakenKiller.Init(maxActions: UInt32; maxTime: UInt64); override;
@@ -125,6 +139,7 @@ begin
   Options.SetNPCAttackOption(EAttackOption.ALWAYS_LEFT_CLICK);
   Combat.SetAutoRetaliate(False);
   CombatHandler.Setup(True, Self.Kraken, 5000, 4000);
+  Self.StaleTaskMessage := Self.TaskCompleteVisible();
 
   Self.HasBloodSpells :=  Self.CanCastBloodSpells();
 
@@ -227,6 +242,7 @@ begin
     Exit;
 
   Self.CheckedLoot := False;
+  Self.KillPending := True;
 
   MMDots.Sort(MMDots.Mean());
   KrakenDot := MMDots[0];
@@ -238,7 +254,14 @@ end;
 
 function TKrakenKiller.FinishedSlayerTask(): Boolean;
 begin
-  Result := ('Lieve' in Chat.GetChat) or ('Lieve' in Chat.GetMessage(7));
+  // A message left over from an earlier task only counts once it has scrolled away.
+  if Self.StaleTaskMessage then
+  begin
+    Self.StaleTaskMessage := Self.TaskCompleteVisible();
+    Exit;
+  end;
+
+  Result := Self.TaskCompleteVisible();
   if Result then
     TerminateScript('FINISHED SLAYER TASK');
 end;
@@ -317,6 +340,12 @@ begin
 
   Self.CheckedLoot := True;
   Result := True;
+
+  if Self.KillPending then
+  begin
+    Self.KillPending := False;
+    Self.TotalActions += 1;
+  end;
 
   rect := Minimap.GetTileMS(Minimap.Center, [1,1,0]);
   while LootHandler.CheckLoot(rect) and Inventory.HasSpace(1) do
@@ -575,9 +604,9 @@ begin
   begin
     Create(tab);
     SetCaption(
-      'Keep in mind this script doesn''t bank so Sang Staff is highly recommended.'
+      'It only banks in Varrock when out of food, so a Sang Staff is highly recommended.'
       + LINEENDING +
-      'If you have issues staying alive consider using magic and defense boosting prayers.'
+      'Quick prayers are set to your best magic prayer (Augury or Mystic); others are removed.'
       + LINEENDING +
       'Overhead prayers have no effect on kraken.'
       + LINEENDING + LINEENDING +

@@ -1,5 +1,5 @@
 {$DEFINE SCRIPT_ID := 'f2a05a97-631a-4283-81c0-690b828402ca'}
-{$DEFINE SCRIPT_REVISION := '94'}
+{$DEFINE SCRIPT_REVISION := '95'}
 {$DEFINE SCRIPT_GUI}
 {$I SRL-T/main.simba}
 {$I WaspLib/main.simba}
@@ -260,7 +260,7 @@ begin
   *)
     ECourse.DRAYNOR_VILLAGE:
       begin
-        Self.AgilityCourse.Level := 1;
+        Self.AgilityCourse.Level := 10;
 
         Self.AgilityCourse.Steps := DraynorATPA;
 
@@ -514,12 +514,11 @@ begin
         Self.AgilityCourse.Level := 60;
 
         if CurrentCourse = ECourse.SEERS_VILLAGE then
-        begin
-          Self.AgilityCourse.Steps := SeersATPA;
-          SeersTPA := PopulateTile([490, 1101], 3); //Gets several tiles around the destination tile.
-        end
+          Self.AgilityCourse.Steps := SeersATPA
         else
           Self.AgilityCourse.Steps := CamelotATPA;
+
+        SeersTPA := PopulateTile([490, 1101], 3); //Gets several tiles around the destination tile.
 
         Obstacle.SeTGameObject(['Wall'], [[492, 1084]], [1, 1, 4]);
         Obstacle.Finder.Colors += CTS2(8557200, 8, 1.16, 0.57);
@@ -1277,6 +1276,15 @@ begin
       RSAlchHandler.SelectSpell();
     if Result := XPBar.WaitXP(4000, 100) then
       Wait(1400);
+
+    //Without the Kandarin hard diary the teleport lands at Camelot castle, outside the course.
+    //Finish the alch that is already selected, then walk to the course start instead of teleporting again.
+    if Result and not WaitUntil(Self.AtStep(0), 100, 3000) then
+    begin
+      if DoAlchemy then
+        RSAlchHandler.SelectItem();
+      Exit(Self.RSW.WebWalk(SeersTPA.RandomValue(), 0, 0.2));
+    end;
   end
 
   //if our course if seers village we don't want to walk and click the starting obstacle like the next if statement.

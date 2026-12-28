@@ -1,5 +1,5 @@
 {$DEFINE SCRIPT_ID := 'ef1b8afb-8a53-4825-8b89-90a7cbe968bb'}
-{$DEFINE SCRIPT_REVISION := '47'}
+{$DEFINE SCRIPT_REVISION := '49'}
 {$IFNDEF SCRIPT_CHAIN}
   {$DEFINE SCRIPT_GUI}
   {$I SRL-T/main.simba}
@@ -186,6 +186,18 @@ begin
 		Self.Ingredients := [['Limpwurt root', 14, False]];
 	end
 
+	else if itemStr.Contains('Weapon poison++') then
+	begin
+		Self.Vial := Self.Vial.Setup('Weapon poison++ (unf)', 14);
+		Self.Ingredients := [['Poison ivy berries', 14, False]];
+	end
+
+	else if itemStr.Contains('Weapon poison+') then
+	begin
+		Self.Vial := Self.Vial.Setup('Weapon poison+ (unf)', 14);
+		Self.Ingredients := [['Red spiders'' eggs', 14, False]];
+	end
+
 	else if itemStr.Contains('Weapon poison') then
 	begin
 		Self.Vial := Self.Vial.Setup('Kwuarm potion (unf)', 14);
@@ -206,16 +218,13 @@ begin
 
   else if itemStr.Contains('Antidote++') then
 	begin
-		Self.Vial := Self.Vial.Setup('Coconut milk', 9);
-		Self.Ingredients := [
-      ['Irit leaf', 9, False],
-      ['Magic roots', 9, False]
-    ];
+		Self.Vial := Self.Vial.Setup('Antidote++ (unf)', 14);
+		Self.Ingredients := [['Magic roots', 14, False]];
 	end
 
 	else if itemStr.Contains('Antidote+') then
 	begin
-		Self.Vial := Self.Vial.Setup('Toadflax potion (unf)', 14);
+		Self.Vial := Self.Vial.Setup('Antidote+ (unf)', 14);
 		Self.Ingredients := [['Yew roots', 14, False]];
 	end
 
@@ -265,15 +274,6 @@ begin
 	begin
 		Self.Vial := Self.Vial.Setup('Dwarf weed potion (unf)', 14);
 		Self.Ingredients := [['Wine of zamorak', 14, False]];
-	end
-
-	else if itemStr.Contains('Weapon poison+') then
-	begin
-		Self.Vial := Self.Vial.Setup('Coconut milk', 9);
-		Self.Ingredients := [
-      ['Cactus spine', 9, False],
-      ['Red spiders'' eggs', 9, False]
-    ];
 	end
 
   else if itemStr.Contains('Divine ranging potion(1)') then
@@ -340,15 +340,6 @@ begin
 	begin
 		Self.Vial := Self.Vial.Setup('Toadflax potion (unf)', 14);
 		Self.Ingredients := [['Crushed nest', 14, False]];
-	end
-
-	else if itemStr.Contains('Weapon poison++') then
-	begin
-		Self.Vial := Self.Vial.Setup('Coconut milk', 9);
-		Self.Ingredients := [
-      ['Cave nightshade', 9, False],
-      ['Poison ivy berries', 9, False]
-    ];
 	end
 
 	else if itemStr.Contains('Extended antifire(1)') then
@@ -463,6 +454,10 @@ begin
     Self.Potions := [[itemStr + '(4)', Bank.QUANTITY_ALL]]
   else if itemStr.ContainsAny(['Super antifire', 'venom+']) then
     Self.Potions := [[itemStr + '(4)', 14]]
+  else if itemStr.Contains('Weapon poison++') then
+    Self.Potions := [['Weapon poison(++)', Bank.QUANTITY_ALL]]
+  else if itemStr.Contains('Weapon poison+') then
+    Self.Potions := [['Weapon poison(+)', Bank.QUANTITY_ALL]]
   else if itemStr.Contains('Weapon poison') then
     Self.Potions := [[itemStr, Bank.QUANTITY_ALL]]
   else
@@ -565,6 +560,8 @@ function THerbalist.Has4DosePotion(): Boolean;
 var
   Slots: TIntegerArray;
 begin
+  if Length(Self.Potions) < 2 then
+    Exit(False);
   Result := Inventory.FindItem(Potions[1].Item, Slots);
 end;
 
@@ -593,7 +590,8 @@ function THerbalist.CheckNecklace(): Boolean;
 var
   potCount: Int32;
 begin
-  potCount := Inventory.CountItem(Self.Potions[1].Item);
+  if Length(Self.Potions) > 1 then
+    potCount := Inventory.CountItem(Self.Potions[1].Item);
   Result := 0 < (Self.NecklaceChargeCount - potCount);
   Self.NecklaceEquipped := Result;
 end;
@@ -935,7 +933,6 @@ const
     'Extended super antifire(1)',
     'Extended super antifire(4)',
     'Fishing potion',
-    'Grym potion (unf)',
     'Guam potion (unf)',
     'Harralander potion (unf)',
     'Hunter potion',
@@ -986,10 +983,12 @@ end;
 procedure THerbalistConfig.Run(); override;
 var
   tab: TTabSheet;
+  defaultPotion: String;
 begin
   Self.Setup('Herblore');
   Self.Config.Setup('wasp-herblore');
 
+  defaultPotion := ToStr(MixPotion);
   if Self.Config.Has('potion') then
     MixPotion := Self.Config.GetString('potion');
   if Self.Config.Has('neck') then
@@ -1005,9 +1004,11 @@ begin
   Self.BankSelector := Self.CreateBankSettingsV2(tab, [50, 200], [0,0]);
   Self.PotionSelector.Create(tab, 'Potion:', 'Pick your type of potion.', [0, 30], [0,0], [Self.BankSelector.GetLeft(), Self.BankSelector.GetBottom()], True);
   Self.PotionSelector.AddItemArray(POTION_STRINGS);
+  if Self.PotionSelector.ComboBox.getItems().IndexOf(ToStr(MixPotion)) = -1 then
+    MixPotion := defaultPotion;
   Self.PotionSelector.SetItemIndex(Self.PotionSelector.ComboBox.getItems().IndexOf(ToStr(MixPotion)));
 
-  Self.ChemNeckState.Create(tab, 'Necklace of chemistry:', 'Will you be using a necklave of chemistry?', [20, 0], [200,0], [Self.PotionSelector.GetRight(), Self.PotionSelector.GetTop()], True);
+  Self.ChemNeckState.Create(tab, 'Amulet of chemistry:', 'Will you be using an Amulet of chemistry?', [20, 0], [200,0], [Self.PotionSelector.GetRight(), Self.PotionSelector.GetTop()], True);
   Self.ChemNeckState.SetChecked(UseChemNecklace);
 
   Self.CreateAntibanManager();

@@ -1,5 +1,5 @@
 {$DEFINE SCRIPT_ID := 'fishing'}
-{$UNDEF SCRIPT_REVISION}{$DEFINE SCRIPT_REVISION := '1'}
+{$UNDEF SCRIPT_REVISION}{$DEFINE SCRIPT_REVISION := '2'}
 program ElixerFishing;
 {$DEFINE SCRIPT_GUI}
 {$I WaspLib/main.simba}
@@ -674,6 +674,7 @@ begin
                   'Musa Point','Catherby','Grotto','Mount Quidamortem','Piscatoris',
                   'Karamja','Guild','Platform','Port Piscarilius','Mor Ul Rek',
                   'Zul-Andra','Molch Island']);
+    SetItemIndex(0);
 
     ComboBox.SetFontColor(0);
     ComboBox.SetOnChange(@Self.UpdateSList);
@@ -686,6 +687,8 @@ begin
     SetTop(TControl.AdjustToDPI(90));
     SetName('lcb_fish');
     SetCaption('Fishing for');
+    AddItem('Shrimp');
+    SetItemIndex(0);
     ComboBox.SetFontColor(0);
   end;
 
@@ -696,6 +699,8 @@ begin
     SetTop(TControl.AdjustToDPI(135));
     SetName('lcb_mode');
     SetCaption('Mode');
+    AddItemArray(['Bank','Powerfish']);
+    SetItemIndex(0);
     ComboBox.SetFontColor(0);
   end;
 
@@ -1386,7 +1391,7 @@ var
 begin
   if (not GameClient.IsLoggedIn) then Exit;
 
-  if Inventory.CountItemStack('Coins') < 2500 then
+  if Inventory.CountItemStack('Coins') < 60 then
   begin
     Self.WriteMsg('Out of coins!');
     TerminateScript();

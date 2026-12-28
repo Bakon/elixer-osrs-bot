@@ -1,5 +1,5 @@
 {$DEFINE SCRIPT_ID := '6b89f2d1-3fea-42dd-955e-0184c4487646'}
-{$DEFINE SCRIPT_REVISION := '9'}
+{$DEFINE SCRIPT_REVISION := '10'}
 {$IFNDEF SCRIPT_CHAIN}
   {$DEFINE SCRIPT_GUI}
   {$I SRL-T/main.simba}
@@ -48,6 +48,8 @@ type
     SlopAmount: Int32;
     Amount: Int32;
     Delayed: Boolean;
+
+    SandPrice, AshPrice, AltAshPrice, ProductPrice: Int32;
   end;
 
 procedure TCharterSuperglass.SetupProduct();
@@ -112,8 +114,10 @@ begin
     EGlass.BULB:     Self.Product := 'Empty light orb';
   end;
 
-  //ProductCost := ItemData.GetAverage(Self.Material.Item);
-  //Self.ActionProfit := ItemData.GetAverage(Self.Product.Item) - ProductCost;
+  Self.SandPrice    := ItemData.GetAverage(Self.Sand);
+  Self.AshPrice     := ItemData.GetAverage(Self.Ash);
+  Self.AltAshPrice  := ItemData.GetAverage(Self.AltAsh);
+  Self.ProductPrice := ItemData.GetAverage(Self.Product);
   Self.ItemChanged := False;
 end;
 
@@ -192,7 +196,7 @@ end;
 
 function TCharterSuperglass.SellProducts(): Boolean;
 var
-  count: Int32;
+  count, sold: Int32;
   clicked: Boolean;
 begin
   count := Inventory.Count();
@@ -210,12 +214,16 @@ begin
   end;
 
   if Result then
-    Self.TotalActions += count - Inventory.Count();
+  begin
+    sold := count - Inventory.Count();
+    Self.TotalActions += sold;
+    Self.TotalProfit += sold * Self.ProductPrice;
+  end;
 end;
 
 function TCharterSuperglass.Buy(item: TItem; amount: Int32): Boolean;
 var
-  c, count, current: Int32;
+  c, count, current, price: Int32;
 begin
   if Store.CountItemStack(item) = 0 then
   begin
@@ -231,6 +239,13 @@ begin
     Exit;
   end;
 
+  if item = Self.Sand then
+    price := Self.SandPrice
+  else if item = Self.Ash then
+    price := Self.AshPrice
+  else if item = Self.AltAsh then
+    price := Self.AltAshPrice;
+
   c := Inventory.Count();
   count := Inventory.CountItem(item);
   amount := amount-count;
@@ -240,6 +255,7 @@ begin
   begin
     if Store.ClickItem(item) then
       WaitUntil(Inventory.Count() > c, 100, 3000);
+    Self.TotalProfit -= (Inventory.CountItem(item) - count) * price;
     Exit(Inventory.CountItem(item) >= Self.Amount);
   end;
 
@@ -258,6 +274,7 @@ begin
   if Store.ClickItem(item, 'Buy ' + ToStr(current) + ' ') then
     WaitUntil(Inventory.Count() > c, 100, 3000);
 
+  Self.TotalProfit -= (Inventory.CountItem(item) - count) * price;
   Result := Inventory.CountItem(item) >= Self.Amount;
 end;
 
@@ -494,9 +511,6 @@ begin
 
     Self.DoAntiban();
   until Self.ShouldStop();
-
-  if not Self.Terminate then
-    TerminateScript(Name + ' didn''t terminate properly. Stopping execution.');
 end;
 
 var

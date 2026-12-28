@@ -1,5 +1,5 @@
 {$DEFINE SCRIPT_ID := '7ab2acdb-3272-4006-aa1b-e5ab8c6eed18'}
-{$DEFINE SCRIPT_REVISION := '24'}
+{$DEFINE SCRIPT_REVISION := '25'}
 {$DEFINE SCRIPT_GUI}
 {$I SRL-T/main.simba}
 {$I WaspLib/main.simba}
@@ -582,7 +582,6 @@ begin
     WaitUntil(Bank.IsOpen(), 115, 10000);
   end;
 
-  Bank.DepositRandomItems(['Steel pickaxe', 'Mithril pickaxe', 'Adamant pickaxe', 'Rune pickaxe', 'Dragon pickaxe', 'Crystal pickaxe', '3rd age pickaxe']);
   Wait(500,750);
 
   if not Miner.HasEnoughDiary then begin
@@ -648,7 +647,6 @@ begin
         WaitUntil(Bank.IsOpen(), 115, 10000);
     end;
 
-  Bank.DepositRandomItems(['Steel pickaxe', 'Mithril pickaxe', 'Adamant pickaxe', 'Rune pickaxe', 'Dragon pickaxe', 'Crystal pickaxe', '3rd age pickaxe']);
   Wait(500,750);
 
   if not Miner.HasEnoughDiary then begin
@@ -703,7 +701,6 @@ begin
         WaitUntil(Bank.IsOpen(), 115, 10000);
     end;
 
-    Bank.DepositRandomItems(['Steel pickaxe', 'Mithril pickaxe', 'Adamant pickaxe', 'Rune pickaxe', 'Dragon pickaxe']);
     Wait(500,750);
     Bank.Close(True);
 
@@ -935,8 +932,8 @@ begin
   if Inventory.ContainsAny(['Bronze pickaxe','Iron pickaxe','Steel pickaxe','Mithril pickaxe','Adamant pickaxe','Rune pickaxe','Dragon pickaxe','Crystal pickaxe','3rd age pickaxe']) then
     Self.hasPickaxe := True;
 
-  if not RSW.GetMyPos.InBox([3752, 467, 4398, 1049]) then
-    TerminateScript('Start the script within the lower gem mine.');
+  if not (RSW.GetMyPos.InBox([3752, 467, 4398, 1049]) or RSW.GetMyPos.InBox([6520, 4368, 7118, 4764])) then
+    TerminateScript('Start the script within the lower gem mine or at the Shilo Village bank.');
 
   if FarmRunner.StartWithRun or (BHIncludeGUIRunIntervalMinutes = 0) then
     Self.DoAntiban();
@@ -1070,14 +1067,14 @@ begin
   Self.Init;
   Runtime.Start;
 
+  if (Self.RSW.GetMyPos()).InBox([6520, 4368, 7118, 4764]) then
+    Self.HandleLadder('Gem mine');
+
   while PlayersNearby(Self.RSW.GetMyPos()) do begin
     WorldHopper.Hop(WorldArrayRandomizer(WorldList));
     if InactivityTimer.IsFinished() then
       TerminateScript('Failed to find an open world in a reasonable amount of time.');
   end;
-
-  if (Self.RSW.GetMyPos()).InBox([6520, 4368, 7118, 4764]) then
-    Self.HandleLadder('Gem mine');
 
   repeat
     if Login.IsWorldSwitcherOpen then begin
@@ -1172,8 +1169,11 @@ begin
                    (resetinactive := (invcount < Inventory.Count)) or
                     MiningTimer.IsFinished();
       RockIndex += 1;
-      if resetinactive then 
+      if resetinactive then
+      begin
         InactivityTimer.Restart();
+        Self.TotalActions += 1;
+      end;
       resetinactive := False;
     end else Mouse.RandomMovement();
 

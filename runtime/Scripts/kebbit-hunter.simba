@@ -1,5 +1,5 @@
 {$DEFINE SCRIPT_ID := '9bc73a97-4b58-47c9-a43a-f20c182fcd86'}
-{$UNDEF SCRIPT_REVISION}{$DEFINE SCRIPT_REVISION := '10'}
+{$UNDEF SCRIPT_REVISION}{$DEFINE SCRIPT_REVISION := '11'}
 {$DEFINE SCRIPT_GUI}
 {$I WaspLib/main.simba}
 
@@ -950,7 +950,9 @@ begin
   Self.KebbitSelector.Create(tab, 'Kebbit:', 'Which kebbit to hunt via falconry.', [50, 200], [0, 0]);
   Self.KebbitSelector.AddItemArray(['Spotted kebbit', 'Dark kebbit', 'Dashing kebbit']);
   if Self.Config.Has('kebbit') then
-    Self.KebbitSelector.SetItemIndex(Self.Config.GetInt('kebbit'));
+    Self.KebbitSelector.SetItemIndex(Self.Config.GetInt('kebbit'))
+  else
+    Self.KebbitSelector.SetItemIndex(0);
 
   Self.HopOccupied.Create(tab, 'Hop if a player is nearby', 'Hop worlds when another player is close.', [50, 250], [0, 0]);
   if Self.Config.Has('hop_occupied') then

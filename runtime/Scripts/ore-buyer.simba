@@ -1,5 +1,5 @@
 {$DEFINE SCRIPT_ID := '122bbc43-4235-49f5-b351-fbe23f2cd79d'}
-{$UNDEF SCRIPT_REVISION}{$DEFINE SCRIPT_REVISION := '63'}
+{$UNDEF SCRIPT_REVISION}{$DEFINE SCRIPT_REVISION := '64'}
 program OreBuyer;
 {$DEFINE SCRIPT_GUI}
 {$I SRL-T/main.simba}
@@ -25,6 +25,8 @@ type
     BuyLimit,
     OreCount,
     Totallimit,
+    ActionLimit,
+    BagCount,
     ShopCycles,
     StoreCache,
     StorePrice,
@@ -69,7 +71,7 @@ var
   MaxRun, BuyLimit, TotalLimit: Int32;
   B_lim, t_lim: TEdit;
   Stam: TCheckBox;
-  Loc,Buy: TComboBox;
+  Buy: TComboBox;
 begin
   inherited;
 
@@ -89,8 +91,9 @@ begin
   MaxRun           := WLSettings.MaxTime();
   Bot.ShutdownTime := (MaxRun * 60000) + Random(- (MaxRun * 6000), (MaxRun * 6000));
 
+  Bot.ActionLimit := WLSettings.MaxActions();
+
 { Script settings }
-  Loc  := Self.Form.GetChild('lcb_loc_combobox');
   Buy := Self.Form.GetChild('lcb_buy_combobox');
   Stam := Self.Form.GetChild('cb_stam_checkbox');
 
@@ -407,7 +410,7 @@ end;
 
 procedure TScript.Report();
 begin
-  ProfitCalc := abs(((ItemData.GetAverage(Self.ShopFor) - Self.StorePrice) * Self.OreCount));
+  ProfitCalc := (ItemData.GetAverage(Self.ShopFor) - Self.StorePrice) * Self.OreCount;
 
   WriteLn('|=============================|');
   WriteLn('|---- ~ OreBuyer ~ ---|');
@@ -415,6 +418,8 @@ begin
   WriteLn(padR('| Runtime:' + SRL.MsToTime(GetTimeRunning, Time_Short), 31, ' ') + '|');
   WriteLn(padR('| Ores:' + IntToStr(OreCount), 31, ' ') + '|');
   WriteLn(padR('| Ores/Hr:' + IntToStr(Round(OreCount / (GetTimeRunning() / 3600000))), 31, ' ') + '|');
+  WriteLn(padR('| Profit: ' + IntToStr(ProfitCalc), 31, ' ') + '|');
+  WriteLn(padR('| Profit/Hr: ' + IntToStr(Round(ProfitCalc / (GetTimeRunning() / 3600000))), 31, ' ') + '|');
   WriteLn(padR('| Playtime: ' + Antiban.ElixerTimeText(Antiban.ElixerPlaytime()), 31, ' ') + '|');
   WriteLn(padR('| Total time: ' + Antiban.ElixerTimeText(Antiban.ElixerTotalTime()), 31, ' ') + '|');
   WriteLn(padR('| Break time: ' + Antiban.ElixerTimeText(Antiban.BreakTotalMs), 31, ' ') + '|');
@@ -445,9 +450,10 @@ begin
   begin
     if Inventory.ContainsItem('Open coal bag') and Self.BagFull then
     begin
-      Inc(Self.OreCount, 27);
+      Inc(Self.OreCount, Self.BagCount);
       Inventory.ClickItem('Open coal bag', 'Empty');
       Self.BagFull := False;
+      Self.BagCount := 0;
       WaitEx(250, 50);
     end;
   end;
@@ -509,7 +515,7 @@ end;
 
 procedure TScript.HandleBuying();
 var
-  slot: Int32;
+  slot, coalBefore: Int32;
 begin
   Self.WriteMsg('Buying '+Self.ShopFor);
 
@@ -542,11 +548,13 @@ begin
 
   Store.Close();
 
-  if (not Self.BagFull) and Inventory.FindItem('Open coal bag', slot) then
+  if (Self.ShopFor = 'Coal') and (not Self.BagFull) and Inventory.FindItem('Open coal bag', slot) then
   begin
+    coalBefore := Inventory.CountItem('Coal');
     if Inventory.ClickSlot(slot, 'Fill') then
     begin
       WaitUntil(Inventory.Count() = 2, 300, 3000);
+      Self.BagCount := Max(0, coalBefore - Inventory.CountItem('Coal'));
       Self.BagFull := True;
       Exit;
     end;
@@ -656,6 +664,9 @@ begin
       Self.EndScript();
 
     if (Self.Totallimit > 0) and (Self.OreCount >= Self.Totallimit) then
+      Self.EndScript();
+
+    if (Self.ActionLimit > 0) and (Self.OreCount >= Self.ActionLimit) then
       Self.EndScript();
 
     Self.State := Self.GetState();

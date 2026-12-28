@@ -1,5 +1,5 @@
 {$DEFINE SCRIPT_ID := '750f56af-2d56-4be5-8028-da12f9abd28d'}
-{$DEFINE SCRIPT_REVISION := '78'}
+{$DEFINE SCRIPT_REVISION := '79'}
 {$DEFINE SCRIPT_GUI}
 {$I SRL-T/main.simba}
 {$I WaspLib/main.simba}
@@ -79,8 +79,6 @@ var
 type
   TCombatScript = record(TBaseWalkerScript)
     State: ECombatState;
-
-    AlchEnabled: Boolean;
   end;
 
 procedure TCombatScript.SetupMonster();
@@ -140,7 +138,6 @@ begin
     Antiban.AddTask(16 * ONE_MINUTE, @Antiban.CheckSlayerBracelet);
   end;
 
-  Self.AlchEnabled := Magic.CanActivate(ESpell.HIGH_LEVEL_ALCHEMY);
   Map.SetupChunks(Chunks, DownScale);
   NPCs.Setup(Map.NPCs(), @Map.Walker);
 
@@ -344,7 +341,7 @@ begin
         Self.MapSelector.AddItemArray([
           'Abyss',
           'Catacombs of Kourend',
-          'Slayer Tower (Basement)'
+          'Slayer Tower (Basement)',
           'Slayer Tower (2nd Floor)'
         ]);
         Chunks := [
@@ -741,7 +738,7 @@ begin
         Self.MapSelector.Clear();
         Self.MapSelector.SetVisible(True);
         Self.MapSelector.AddItemArray(['Fremmennik Slayer Cave', 'Jormungand''s Prison']);
-        Chunks := [Chunk(Box(49,194,50,193), 0), Chunk(Box(37,163,38,162), 0)];
+        Chunks := [Chunk(Box(42,156,43,155), 0), Chunk(Box(37,163,38,162), 0)];
       end;
 
     ERSMonster.BASILISK_KNIGHT:

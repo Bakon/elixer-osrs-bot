@@ -1,5 +1,5 @@
 {$DEFINE SCRIPT_ID := '0757baf6-64b1-4889-9c51-7bc460e1efc6'} 
-{$DEFINE SCRIPT_REVISION := '42'}  
+{$DEFINE SCRIPT_REVISION := '43'}  
 {$IFDEF WINDOWS}{$DEFINE SCRIPT_GUI}{$ENDIF}
 {$I SRL-T/main.simba}
 {$I WaspLib/main.simba}
@@ -824,7 +824,8 @@ begin
     begin
       case CHOSENSPELL of
         BAKE_PIE: AstralRunesToBuy := QuantityInput;
-        STRING_JEWELLERY, TAN_LEATHER: AstralRunesToBuy := 2 * QuantityInput;
+        STRING_JEWELLERY, PLANK_MAKE: AstralRunesToBuy := 2 * QuantityInput;
+        TAN_LEATHER: AstralRunesToBuy := 2 * ((QuantityInput + 4) div 5);
         HUMIDIFY: AstralRunesToBuy := QuantityInput div 26;
         SPIN_FLAX: AstralRunesToBuy := QuantityInput div 5;
         SUPERGLASS_MAKE: 
@@ -988,7 +989,11 @@ begin
         begin
           if RawItem = 'Flax' then
             Array5QuantityToBuy := (2 * QuantityInput) div 5
-          else // Tan Leather Math
+          else if CHOSENSPELL = PLANK_MAKE then
+            Array5QuantityToBuy := QuantityInput
+          else if CHOSENSPELL = TAN_LEATHER then
+            Array5QuantityToBuy := (QuantityInput + 4) div 5
+          else
             Array5QuantityToBuy := QuantityInput div 5;
           WriteLn('We are out of ' + ItemArray5 + '. Will purchase ' + IntToStr(Array5QuantityToBuy) + ' runes.');
         end;
@@ -1572,15 +1577,15 @@ begin
     HasSawmillVoucher := False;
   end;
   
-  QuantityInput := Inventory.CountEmptySlots();
+  EmptySlots := Inventory.CountEmptySlots();
 
   if HasSawmillVoucher then
   begin
-    LocalRawItemBank := TBankItem.Setup(RawItem, QuantityInput div 2, FALSE);
+    LocalRawItemBank := TBankItem.Setup(RawItem, EmptySlots div 2, FALSE);
   end
   else
   begin
-    LocalRawItemBank := TBankItem.Setup(RawItem, QuantityInput, FALSE);
+    LocalRawItemBank := TBankItem.Setup(RawItem, EmptySlots, FALSE);
   end;
   writeln('quantity input: ', QuantityInput);
   WithdrawRawItem(RawItem, LocalRawItemBank, QuantityInput, BUYRAWMATERIALS);
@@ -1984,6 +1989,7 @@ begin
 
   if BHOPENNESTS then
   begin
+    Nests := ['5070', '5071', '5072', '5073', '5074'];
     while Inventory.ContainsAny(Nests) do
     begin
       for i := 0 to High(Nests) do
@@ -2227,6 +2233,11 @@ begin
     Exit;
   end;
 
+  if (Login.PlayerIndex < 0) or (Login.PlayerIndex > High(Login.Players)) then
+    Username := 'NoUserNameSelected'
+  else
+    Username := Login.Players[Login.PlayerIndex].User;
+
   SELECTEDITEM := Self.ItemSelector.GetText();
   CHOSENSPELL := ELunarSpell(Self.LunarSpellSelector.GetItemIndex());
   SCRIPTSPEED := ScriptSpeedTypes(Self.ScriptSpeedSelector.GetItemIndex());
@@ -2469,8 +2480,16 @@ end;
 procedure TConfig.Init();
 var
   Username: String;
-  BHIncludeGUIOpenNests: Boolean;
 begin
+  if (Login.PlayerIndex < 0) or (Login.PlayerIndex > High(Login.Players)) then
+    Username := 'NoUserNameSelected'
+  else
+    Username := Login.Players[Login.PlayerIndex].User;
+
+  // No settings saved for this account yet: fall back to the shared sections without an account name.
+  if ReadINI(Username + ' AIO Lunar Settings', 'CHOSENSPELL', 'Configs/BASettings.ini') = '' then
+    Username := '';
+
   writeln('Reading previous settings.');
   SavedDiscordUID := ReadINI(Username + ' Webhook Settings', 'DiscordUID', 'Configs/BASettings.ini');
   SavedWebhookURL := ReadINI(Username + ' Webhook Settings', 'WebhookURL', 'Configs/BASettings.ini');
@@ -2492,7 +2511,7 @@ begin
   BHIncludeGUIRunIntervalMinutes := StrToIntDef(ReadINI(Username + ' Birdhouse Settings', 'RunIntervalMinutes', 'Configs/BASettings.ini'), 0) div 60000; // We need to div because the read is MS
   BHIncludeGUIUseBestLog := StrToBoolDef(ReadINI(Username + ' Birdhouse Settings', 'UseBestLog', 'Configs/BASettings.ini'), False);
   BHIncludeGUICraftWhileNav := StrToBoolDef(ReadINI(Username + ' Birdhouse Settings', 'CraftWhileNav', 'Configs/BASettings.ini'), False);
-  BHIncludeGUIOpenNests := StrToBoolDef(ReadINI(Username + ' Birdhouse Settings', 'OpenNests', 'Configs/BASettings.ini'), False);
+  BHOPENNESTS := StrToBoolDef(ReadINI(Username + ' Birdhouse Settings', 'OpenNests', 'Configs/BASettings.ini'), False);
 end;
 
 procedure TConfig.ToggleBirdhouseTabVisibility(Sender: TObject);
@@ -2516,7 +2535,7 @@ end;
 
 procedure TConfig.BUYRAWMATERIALSCheckboxChanged(Sender: TObject);
 begin
-  Self.QuantityInputBox.SetVisible(Self.BUYRAWMATERIALSCheckbox.IsChecked());
+  Self.QuantityInputBox.SetVisible(Self.BUYRAWMATERIALSCheckbox.IsChecked() or Self.BUYRUNESCHECKBox.IsChecked());
 end;
 
 procedure TConfig.BankFillersCheckBoxChanged(Sender: TObject);
@@ -2650,6 +2669,7 @@ begin
     SetLeft(TControl.AdjustToDPI(340));
     SetTop(Self.SELLNOTEDITEMCHECKBox.GetTop() + TControl.AdjustToDPI(25));
     SetHint('Will buy required runes for each spell, Does not work with Rune Pouch');
+    CheckBox.SetOnChange(@BUYRAWMATERIALSCheckboxChanged);
   end;
 
   with Self.BankFillersCheckBox do
@@ -2762,7 +2782,8 @@ begin
 
 
   // Reload GUI values if they are in the .ini
-  Self.ItemSelector.SetText(SELECTEDITEM);
+  if SELECTEDITEM <> '' then
+    Self.ItemSelector.SetText(SELECTEDITEM);
   Self.ScriptSpeedSelector.SetItemIndex(Ord(SCRIPTSPEED));
   Self.StopAtLevelInputBox.SetText(IntToStr(STOP_AT_LEVEL));
   Self.SELLNOTEDITEMCHECKBox.SetChecked(SELLNOTEDITEMCHECK);

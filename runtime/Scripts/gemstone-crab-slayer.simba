@@ -1,5 +1,5 @@
 {$DEFINE SCRIPT_ID := 'f8daec32-1d6f-4465-9634-ff12604b60ad'}
-{$DEFINE SCRIPT_REVISION := '68'}
+{$DEFINE SCRIPT_REVISION := '69'}
 {$IFDEF WINDOWS}{$DEFINE SCRIPT_GUI}{$ENDIF}
 {$I SRL-T/main.simba}
 {$I WaspLib/main.simba}
@@ -181,7 +181,7 @@ type
     IconsReady: Boolean;
   end;
 
-// The below block of code is old SRL and cannot be used so ignore it, its only here for archive
+// Stop at level: skill grid, goal storage, form and level checks
 const
   STOP_AT_LEVEL_GRID: array of ESkill := [
     ESkill.ATTACK,      ESkill.HITPOINTS,   ESkill.MINING,
@@ -582,7 +582,7 @@ begin
 
   Self.Save(username);
 end;
-// End of archive block, do not use any of the above and ignore it
+// End of stop at level
 
 // Override to prevent Last-destination usage on Renu and Quetzal - always use the map because ya
 procedure TFarmRun.TeleportTo(TravelMethod : ETravelMethod; ConfirmPos : Boolean); override;
@@ -1253,8 +1253,7 @@ begin
     'out of ammo',     // General ammo message
     'no ammo left',   // Quiver/Crossbow
     'no charges',         // Magic weapons/trident
-    'last one',            // Darts/throwing weapons
-    'degraded'            // Dharoks armour
+    'last one'             // Darts/throwing weapons
   ]);
 
   if Result then
@@ -4140,7 +4139,7 @@ begin
     SetCaption('Ranged Mode');
     SetLeft(Self.UseDragonBattleaxeCheckBox.GetRight() + TControl.AdjustToDPI(60));
     SetTop(Self.UseDragonBattleaxeCheckBox.GetTop());
-    SetHint('Stay in place after exiting cave instead of walking to a random tile near the crab spawn. Useful for ranged combat.');
+    SetHint('Waits 2-4 seconds before entering the cave to the next crab spawn. Useful for ranged combat.');
     SetChecked(SavedRangedMode);
   end;
 
@@ -4346,7 +4345,7 @@ begin
         SetTop(TControl.AdjustToDPI(350));
         SetWidth(TControl.AdjustToDPI(160));
         SetText(IntToStr(SavedWorldHopInterval));
-        SetHint('Interval in minutes between world hops (10% random variation)');
+        SetHint('Interval in minutes between world hops (up to 30% random variation either way)');
         Edit.SetOnKeyPress(@Edit.NumberField);
       end;
 
@@ -6074,7 +6073,7 @@ begin
   Self.RangedMode := RANGEDMODEGUI;
 
   if Self.RangedMode then
-    WriteLn('[RANGED] Ranged mode enabled - will stay in place after exiting cave');
+    WriteLn('[RANGED] Ranged mode enabled - will wait 2-4 seconds before entering the cave');
 
   if Self.UseQuickPrayers then
   begin
@@ -6203,6 +6202,7 @@ procedure TFarmRun.OnStart(); override;
 var
   I: Int32;
   bankTimeout: TCountdown;
+  needFire, needEarth, needLaw: Boolean;
 begin
   WriteLn('[FARM] OnStart: Preparing for farm run...');
 
@@ -6236,6 +6236,43 @@ begin
     WriteLn('[FARM] Inventory is not empty after deposit???');
 
   inherited;
+
+  // Runes for the Civitas illa Fortis Teleport back after the run
+  needFire := not Self.InfiniteFire and not Inventory.ContainsItem('Fire rune');
+  needEarth := not Self.InfiniteEarth and not Inventory.ContainsItem('Earth rune');
+  needLaw := not (Self.RunesInPouch.ContainsAny(['law']) and Self.RPouchMethod.Contains('pouch')) and not Inventory.ContainsItem('Law rune');
+
+  if not (needFire or needEarth or needLaw) then
+    Exit;
+
+  Banks.WalkOpen();
+
+  bankTimeout.Init(45000);
+  while not bankTimeout.IsFinished() and not Bank.IsOpen() do
+  begin
+    if GameInterface.IsOpen() then
+      GameInterface.Close();
+
+    Wait(Random(800, 1200));
+    Banks.WalkOpen();
+  end;
+
+  if not Bank.IsOpen() then
+  begin
+    WriteLn('[FARM] Error: Could not open bank to withdraw return runes');
+    Exit;
+  end;
+
+  WriteLn('[FARM] OnStart: Withdrawing return runes (1 fire, 1 earth, 2 law)');
+  if needFire then
+    GemStoneCrabBot.WithdrawHelper('Fire rune', 1);
+  if needEarth then
+    GemStoneCrabBot.WithdrawHelper('Earth rune', 1);
+  if needLaw then
+    GemStoneCrabBot.WithdrawHelper('Law rune', 2);
+
+  Bank.Close();
+  WaitUntil(not Bank.IsOpen(), 65, 10000);
 end;
 
 function GemStoneCrabSlayer.SelectTalTeklanOnTravelMap(): Boolean;

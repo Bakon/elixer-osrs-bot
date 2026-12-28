@@ -1,5 +1,5 @@
 {$DEFINE SCRIPT_ID := '3aebc397-dd46-4f4a-81f8-e33c7e096708'}
-{$DEFINE SCRIPT_REVISION := '4'}
+{$DEFINE SCRIPT_REVISION := '5'}
 program AutoObjectAid;
 {.$DEFINE SRL_USE_REMOTEINPUT} //does not work with remoteinput
 {$I SRL-T/main.simba}
@@ -398,11 +398,11 @@ begin
 
     // area
     coverage := Rect.Expand(1).Area();
-    if (Self.Area > 0) and (not InRange(coverage, ar*1/Self.Deviation, ar*Self.ShortSide)) then
+    if (Self.Area > 0) and (not InRange(coverage, ar*1/Self.Deviation, ar*Self.Deviation)) then
       continue;
 
     // size
-    if (Self.Size > 0) and (not InRange(Length(TPA), sz*1/Self.Deviation, sz*Self.ShortSide)) then
+    if (Self.Size > 0) and (not InRange(Length(TPA), sz*1/Self.Deviation, sz*Self.Deviation)) then
       continue;
 
     // density
@@ -470,7 +470,7 @@ begin
   RS_Objects[objidx].ShortSide := StrToFloatDef(EditShortSide.GetCaption(), 0);
   RS_Objects[objidx].LongSide  := StrToFloatDef(EditLongSide .GetCaption(), 0);
   RS_Objects[objidx].Density   := StrToFloatDef(EditDensity  .GetCaption(), 0);
-  RS_Objects[objidx].Deviation := StrToFloatDef('1.'+AcceptedDeviation.GetCaption().Before('%'), 0);
+  RS_Objects[objidx].Deviation := 1 + StrToFloatDef(Trim(AcceptedDeviation.GetCaption().Before('%')), 0) / 100;
 
   RS_Objects[objidx].ObjectName := ObjName.GetCaption();
 end;
@@ -1146,6 +1146,35 @@ begin
   PanelHue2.SetColor( HSLToColor(h-huemod*t/2,s,l) );
   PanelHue3.SetColor( HSLToColor(h+huemod*t/2,s,l) );
   PanelHue4.SetColor( HSLToColor(h+huemod*t,  s,l) );
+end;
+
+(*
+  ApplyColorEdit
+
+  Writes an edited Color, Tolerance, Sat mod or Hue mod field into the
+  finder colour of the selected colour group, then redraws the matches.
+*)
+procedure TForm.ApplyColorEdit(Sender: TObject);
+var
+  objidx, coloridx: Int32;
+begin
+  objidx   := Self.ObjectIndex();
+  coloridx := Self.ColorIndex();
+  if (objidx < 0) or (coloridx < 0) or (coloridx > High(RS_Objects[objidx].Colors)) then
+    Exit;
+
+  if Sender = ObjCol then
+    RS_Objects[objidx].Colors[coloridx].Color := StrToIntDef(ObjCol.GetCaption(), RS_Objects[objidx].Colors[coloridx].Color)
+  else if Sender = ObjTol then
+    RS_Objects[objidx].Colors[coloridx].Tolerance := StrToIntDef(ObjTol.GetCaption(), RS_Objects[objidx].Colors[coloridx].Tolerance)
+  else if Sender = ObjSat then
+    RS_Objects[objidx].Colors[coloridx].SatMod := StrToFloatDef(ObjSat.GetCaption(), RS_Objects[objidx].Colors[coloridx].SatMod)
+  else if Sender = ObjHue then
+    RS_Objects[objidx].Colors[coloridx].HueMod := StrToFloatDef(ObjHue.GetCaption(), RS_Objects[objidx].Colors[coloridx].HueMod);
+
+  PanelColor.SetColor(RS_Objects[objidx].Colors[coloridx].Color);
+  Self.UpdateColorData(Sender);
+  Self.RecomputeImageData(Sender);
 end;
 
 (*
@@ -1905,11 +1934,11 @@ begin
 
     // area
     coverage := Rect.Expand(1).Area();
-    if (Self.Area > 0) and (not InRange(coverage, ar*1/Self.Deviation, ar*Self.ShortSide)) then
+    if (Self.Area > 0) and (not InRange(coverage, ar*1/Self.Deviation, ar*Self.Deviation)) then
       continue;
 
     // size
-    if (Self.Size > 0) and (not InRange(Length(TPA), sz*1/Self.Deviation, sz*Self.ShortSide)) then
+    if (Self.Size > 0) and (not InRange(Length(TPA), sz*1/Self.Deviation, sz*Self.Deviation)) then
       continue;
 
     // density
@@ -2236,6 +2265,7 @@ begin
     ObjCol.Init(form);
     ObjCol.setParent(form);
     ObjCol.SetBounds(10,LEVEL_2_OFFSET+30, 100, 30);
+    ObjCol.SetOnEditingDone(@Self.ApplyColorEdit);
   end;
 
   begin
@@ -2247,6 +2277,7 @@ begin
     ObjTol.Init(form);
     ObjTol.setParent(form);
     ObjTol.SetBounds(120,LEVEL_2_OFFSET+30, 100, 30);
+    ObjTol.SetOnEditingDone(@Self.ApplyColorEdit);
   end;
 
   begin
@@ -2278,6 +2309,7 @@ begin
     ObjSat.Init(form);
     ObjSat.SetParent(form);
     ObjSat.SetBounds(230,LEVEL_2_OFFSET+30, 100, 30);
+    ObjSat.SetOnEditingDone(@Self.ApplyColorEdit);
   end;
 
   begin
@@ -2310,6 +2342,7 @@ begin
     ObjHue.SetParent(form);
     ObjHue.SetBounds(340,LEVEL_2_OFFSET+30, 100, 30);
     ObjHue.SetOnChange(@updateColorData);
+    ObjHue.SetOnEditingDone(@Self.ApplyColorEdit);
   end;
 
   begin

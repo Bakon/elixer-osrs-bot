@@ -1,5 +1,5 @@
 {$DEFINE SCRIPT_ID := 'ardy-knights'}
-{$DEFINE SCRIPT_REVISION := '1'}
+{$DEFINE SCRIPT_REVISION := '2'}
 {$DEFINE SCRIPT_GUI}
 {$I SRL-T/main.simba}
 {$I WaspLib/main.simba}
@@ -8,6 +8,7 @@ var
   FoodAmount: Int32 := Random(16, 20);
   NeckAmount: Int32 := Random(3, 5);
   MinHealth: Int32 := Random(20, 40);
+  FoodType: Int32 := -1; //Index in FOOD_ARRAY, -1 = auto.
 
 //Enum of script states. used in the GetState() function to decide what we got to do next.
 type
@@ -176,6 +177,9 @@ begin
   Self.DiaryLevel := Max(Achievements.GetDiaryLevel(EAchievementDiary.ARDOUGNE), 1);
   if Self.DiaryLevel = 4 then Self.DiaryLevel += 1;
 
+  //A chosen food type is the only food the food handler looks for.
+  if FoodType > -1 then
+    CONSUMABLE_ARRAYS[EConsumable.FOOD] := [FOOD_ARRAY[FoodType]];
   FoodHandler.Amount := FoodAmount;
 
   Self.CoinPouch := 'Coin pouch';
@@ -713,12 +717,15 @@ type
 procedure TKnightsForm.StartScript({$H-}sender: TObject);{$H+} override;
 var
   minHealthEdit: TEdit;
+  foodSelector: TComboBox;
 begin
   minHealthEdit := Self.Form.GetChild('cm_food_minimum_edit');
+  foodSelector := Self.Form.GetChild('cm_food_selector_combobox');
 
   NeckAmount := StrToInt(Self.NeckAmountEdit.GetText());
   FoodAmount := StrToInt(Self.FoodAmountEdit.GetText());
   MinHealth  := StrToint(minHealthEdit.GetText());
+  FoodType   := foodSelector.GetItemIndex();
 
   Self.Config.Put('necks', NeckAmount);
   Self.Config.Put('food_amount', FoodAmount);

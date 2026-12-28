@@ -1,5 +1,5 @@
 {$DEFINE SCRIPT_ID := '43fb935e-03f8-4738-aa49-834ac2b8a7ed'}
-{$DEFINE SCRIPT_REVISION := '3'}
+{$DEFINE SCRIPT_REVISION := '4'}
 program AeroShards;
 {$DEFINE SCRIPT_GUI}
 {$I WaspLib/main.simba}
@@ -663,9 +663,9 @@ begin
     Inventory.FindItem('Chisel', Slot);
   end;
   if ((Slots[High(Slots)] <> 26) and (Slots[High(Slots)] <> 27)) then
-    if Slot := 26 then
+    if Slot = 26 then
       Inventory.Drag(Slots[High(Slots)], 27)
-    else if Slot := 27 then
+    else if Slot = 27 then
       Inventory.Drag(Slots[High(Slots)], 26);
 
   T.Init(60000);
@@ -1069,7 +1069,7 @@ begin
     begin
       if BoneSet = 'wyrmling bones' then BoneSet := 'babywyrm bones'; // Bypass Jagex game flaw
       if BoneSet = 'dagannoth bones' then // Bypass Jagex game flaw
-        BoneSet := 'dagannoth bones'
+        BlessedBones += '29376' // Item ID: the item database names the blessed version 'dagannoth bones'
       else
         BlessedBones += 'Blessed '+BoneSet;
     end;

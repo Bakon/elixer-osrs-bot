@@ -1,5 +1,5 @@
 {$DEFINE SCRIPT_ID := '44141f2d-5ec6-4c43-a8d8-8a39b003886b'}
-{$DEFINE SCRIPT_REVISION := '14'}
+{$DEFINE SCRIPT_REVISION := '15'}
 {$DEFINE SCRIPT_GUI}
 {$I SRL-T/main.simba}
 {$I WaspLib/main.simba}
@@ -219,31 +219,21 @@ procedure TMoleCrashDetection.RegenPoints(); begin
 end;
 
 function TMoleCrashDetection.FindPlayerChat(): Boolean;
-//var
-//  Message : String;
-//
-//  I : Int32;
-//  LineBoxes : TBoxArray;
-//  BlackTPA, BlueTPA : TPointArray;
+var
+  Msg6, Msg7, MsgMS : String;
 begin
-//  if Self.DisplayNamebox = [] then
-//    Self.DisplayNamebox := Chat.GetDisplayNameBox;
-//
-//  LineBoxes := Chat.GetLineBoxes;
-//
-//  for I := 0 to CHAT_INPUT_LINE - 1 do begin
-//    if (SRL.FindColors(BlueTPA, CHAT_COLOR_BLUE, LineBoxes[I]) = 0) or
-//       (SRL.FindColors(BlackTPA, CHAT_COLOR_BLACK, LineBoxes[I]) = 0) then
-//      Continue;
-//
-//    Message := Chat.GetMessage(I);
-//    if (Message <> '') and ((Self.ChatHistory.Len = 0) or (not Self.ChatHistory.Contains(Message))) then begin
-//      Self.ChatHistory.Insert(Message, 0);
-//      if Self.ChatHistory.Len >= 9 then
-//        Result := True;
-//    end;
-//  end;
-  Result := False;
+  if Self.PlayerName = '' then
+    Self.PlayerName := Chat.GetDisplayName;
+
+  Msg6 := Chat.GetMessage(6, [CHAT_COLOR_BLACK, CHAT_COLOR_BLUE]);
+  Msg7 := Chat.GetMessage(7, [CHAT_COLOR_BLACK, CHAT_COLOR_BLUE]);
+
+  if (Pos(':', Msg7) < 1) or (Pos(':', Msg6) < 1) then Exit;
+  if (Pos('RuneScape:', Msg6) > 0) or (Pos('RuneScape:', Msg7) > 0) then Exit;
+  if Msg6.Contains(Self.PlayerName) or Msg7.Contains(Self.PlayerName) then Exit;
+
+  MsgMS := OCR.Recognize(MainScreen.Bounds.Expand(-75), TOCRColorFilter.Create([65535]), FONT_BOLD_12);
+  Result := Msg6.Contains(MsgMS) or Msg7.Contains(MsgMS);
 end;
 
 function TMoleCrashDetection.FindCannon(): Boolean;
@@ -652,8 +642,8 @@ end;
 
 procedure TMoleFighter.ResetImbuedHeartTimer(); begin
   case Self.ImbuedHeart.Item of
-    'Imbued heart': Self.ImbuedHeartTimer.Init(6*ONE_MINUTE + Random(60 + 80) * ONE_SECOND);
-    'Saturated heart': Self.ImbuedHeartTimer.Init(5*ONE_MINUTE + Random(20 + 40) * ONE_SECOND);
+    'Imbued heart': Self.ImbuedHeartTimer.Init(6*ONE_MINUTE + Random(60, 80) * ONE_SECOND);
+    'Saturated heart': Self.ImbuedHeartTimer.Init(5*ONE_MINUTE + Random(20, 40) * ONE_SECOND);
   end;
 end;
 
@@ -718,7 +708,7 @@ begin
 
   HPLevel := Minimap.GetHPLevel;
 
-  if HPLevel then
+  if HPLevel = 2 then
     Exit(Inventory.ClickSlot(Slot, 'Guzzle') and WaitUntil((Minimap.GetHPLevel = 1), 5, 700));
 
   T1.Init(2500);
@@ -764,7 +754,7 @@ function TMoleFighter.ReduceHitpoints(): Boolean; begin
   end;
 
   if Result then
-    Self.ReduceHitpointsTimer.Init(30 + Random(20, 50) * ONE_SECOND);
+    Self.ReduceHitpointsTimer.Init((30 + Random(20, 50)) * ONE_SECOND);
 end;
 
 function TMoleFighter.IsLightSourceWarningOpen(): Boolean;
@@ -2576,10 +2566,15 @@ end;
 procedure TMoleForm.StartScript(sender: TObject); override;
 var
   MS : TTabSheet;
+  MaxKillCount : Int32;
 begin
   // Breaks/sleeps come from the shared Antiban Manager tab, the runtime limit
   // from the General Settings tab ("Max time", minutes, 0 = no limit).
   MS := Self.PageControl.GetChild('mole_settings');
+
+  MaxKillCount := StrToIntDef(Trim(TEdit(MS.GetChild('max_kill_count')).getText), 500);
+  if MaxKillCount < 1 then
+    MaxKillCount := 500;
 
   MoleForm.MoleConfig := [
     Login.GetPlayer.User,
@@ -2591,7 +2586,7 @@ begin
     StrToInt(TLabel(MS.GetChild('attack_range')).getCaption),
     TEdit(MS.GetChild('food')).getText,
     WLSettings.MaxTime(),
-    StrToInt(TEdit(MS.GetChild('max_kill_count')).getText)
+    MaxKillCount
   ];
 
   inherited;

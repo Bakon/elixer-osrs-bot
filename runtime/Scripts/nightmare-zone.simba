@@ -1,5 +1,5 @@
 {$DEFINE SCRIPT_ID := 'b97a7bdf-4d8b-4cfb-ae20-736a5f238c1e'}
-{$DEFINE SCRIPT_REVISION := '65'}
+{$DEFINE SCRIPT_REVISION := '66'}
 {$DEFINE SCRIPT_GUI}
 {$I SRL-T/main.simba}
 {$I WaspLib/main.simba}
@@ -231,7 +231,7 @@ begin
   if UsePrayerPots then
   begin
     QuickPrayer.DeselectPrayer(EPrayer.RAPID_HEAL);
-    if Stats.GetLevel(ESkill.PRAYER) > 43 then
+    if Stats.GetLevel(ESkill.PRAYER) >= 43 then
       Quickprayer.SelectPrayer(EPrayer.PROTECT_FROM_MELEE);
     Self.MinPrayer := Antiban.GetUniqueInt(30, 20, 50);
   end
@@ -239,7 +239,7 @@ begin
   begin
     if Stats.GetLevel(ESkill.PRAYER) > 21 then
       QuickPrayer.SelectPrayer(EPrayer.RAPID_HEAL);
-    if Stats.GetLevel(ESkill.PRAYER) > 43 then
+    if Stats.GetLevel(ESkill.PRAYER) >= 43 then
       Quickprayer.DeselectPrayer(EPrayer.PROTECT_FROM_MELEE);
   end;
 end;
@@ -1014,7 +1014,7 @@ type
 procedure TNMZConfig.StartScript(Sender: TObject); override;
 begin
   CurrentPotion := ERSNMZPotion(Self.PotionSelector.GetItemIndex());
-  BoostAmount   := StrToInt(BoostAmountEdit.GetText());
+  BoostAmount   := StrToIntDef(BoostAmountEdit.GetText(), BoostAmount);
   UsePrayerPots := PrayerCheckbox.IsChecked;
   UsePowerUps   := PowerUpsCheckbox.IsChecked;
 
@@ -1059,6 +1059,7 @@ begin
     SetCaption('Boost amount (full pots):');
     SetLeft(Self.PotionSelector.GetRight() + TControl.AdjustToDPI(70));
     SetTop(TControl.AdjustToDPI(170));
+    Edit.setOnKeyPress(@Edit.NumberField);
     if Self.Config.Has('amount') then
       SetText(IntToStr(Self.Config.GetInt('amount')))
     else

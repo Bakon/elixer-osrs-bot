@@ -1,5 +1,5 @@
 {$DEFINE SCRIPT_ID := '5cf371bb-866c-4981-a7eb-9432fb1cdb1a'}
-{$DEFINE SCRIPT_REVISION := '218'}
+{$DEFINE SCRIPT_REVISION := '219'}
 program MahoganyHomes;
 {$DEFINE SCRIPT_GUI}
 {$I SRL-T/main.simba}
@@ -496,7 +496,7 @@ begin
   Bot.WriteMsg('Starting script');
 
   c_lim  := Self.Form.GetChild('box_cl_edit');
-  ContractLimit := StrToInt(C_lim.getText);
+  ContractLimit := StrToIntDef(C_lim.getText, 200);
   Bot.ContractLimit := (ContractLimit);
 
 { Time settings: "Max time" from the shared General Settings tab, in minutes; 0 = no limit.
@@ -752,6 +752,7 @@ begin
     SetToolTip('How many contracts to complete');
     SetText('200');
     SetMaxLength(5);
+    Edit.SetOnKeyPress(@Edit.NumberField);
     SetFontColor($000000);
   end;
 
@@ -767,8 +768,7 @@ begin
   if MHConfig.cguildbankEnabled then
     cb_cgbank.CheckBox.SetChecked(True);
 
-  if (MHConfig.contractcountint <> 0) then
-    box_CL.SetText(ToStr(MHConfig.contractcountint));
+  box_CL.SetText(ToStr(MHConfig.contractcountint));
 
   lcb_contract.SetItemIndex(MHConfig.contractint);
   lcb_cmethod.SetItemIndex(MHConfig.methodint);
@@ -5602,6 +5602,7 @@ end;
 begin
   SettingsHandler.CheckGPUPlugin();
 
+  MHConfig.contractcountint := 200;
   if FileExists(AppPath+'\Configs/StudentsSettings') then
     MHConfig.Init();
 
