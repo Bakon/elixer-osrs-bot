@@ -1,5 +1,5 @@
 {$DEFINE SCRIPT_ID := '44141f2d-5ec6-4c43-a8d8-8a39b003886b'}
-{$DEFINE SCRIPT_REVISION := '15'}
+{$DEFINE SCRIPT_REVISION := '16'}
 {$DEFINE SCRIPT_GUI}
 {$I SRL-T/main.simba}
 {$I WaspLib/main.simba}
@@ -2490,6 +2490,7 @@ type
 
 var
   MoleForm : TMoleForm;
+  ScriptConfig : TConfigJSON; // the script settings, remembered for the next start
 
 function TTabSheet.BuildButton(Name : String; TopLeft, Dimensions : array[0..1] of Int32; Caption : String): TButton;
 begin
@@ -2589,6 +2590,15 @@ begin
     MaxKillCount
   ];
 
+  ScriptConfig.Put('stat-boost', TListBox(MS.GetChild('stat_boost')).getItemIndex());
+  ScriptConfig.Put('bank', TListBox(MS.GetChild('bank')).getItemIndex());
+  ScriptConfig.Put('light-source', TListBox(MS.GetChild('light_source')).getItemIndex());
+  ScriptConfig.Put('dharoks-method', TListBox(MS.GetChild('dharoks_method')).getItemIndex());
+  ScriptConfig.Put('attack-speed', MoleForm.MoleConfig.AttackSpeed);
+  ScriptConfig.Put('attack-range', MoleForm.MoleConfig.AttackRange);
+  ScriptConfig.Put('food', MoleForm.MoleConfig.Food);
+  ScriptConfig.Put('max-kill-count', MaxKillCount);
+
   inherited;
 end;
 
@@ -2636,27 +2646,37 @@ begin
   for I := 0 to Ord(High(EGMStatBoost)) do
     TListBox(Self.GetChild('stat_boost')).getItems.Add(ToStr(EGMStatBoost(I)).Lower.Replace('_', ' ').Capitalize);
   TListBox(Self.GetChild('stat_boost')).setItemIndex(0);
+  if ScriptConfig.Has('stat-boost') and InRange(ScriptConfig.GetInt('stat-boost'), 0, TListBox(Self.GetChild('stat_boost')).getItems().getCount() - 1) then
+    TListBox(Self.GetChild('stat_boost')).setItemIndex(ScriptConfig.GetInt('stat-boost'));
 
   Self.BuildLabel('dharoks_method_label', [7, 200],  'Dharoks',    12);
   Self.BuildListBox('dharoks_method', [30,200], [115,50]);
   for I := 0 to Ord(High(EGMDharoksMethod)) do
     TListBox(Self.GetChild('dharoks_method')).getItems.Add(ToStr(EGMDharoksMethod(I)).Lower.Replace('_', ' ').Capitalize);
   TListBox(Self.GetChild('dharoks_method')).setItemIndex(0);
+  if ScriptConfig.Has('dharoks-method') and InRange(ScriptConfig.GetInt('dharoks-method'), 0, TListBox(Self.GetChild('dharoks_method')).getItems().getCount() - 1) then
+    TListBox(Self.GetChild('dharoks_method')).setItemIndex(ScriptConfig.GetInt('dharoks-method'));
 
   Self.BuildLabel('light_source_label', [110,200],  'Light Source', 12);
   Self.BuildListBox('light_source', [135,200], [115,65]);
   for I := 0 to Ord(High(EGMLightSource)) do
     TListBox(Self.GetChild('light_source')).getItems.Add(ToStr(EGMLightSource(I)).Lower.Replace('_', ' ').Capitalize);
   TListBox(Self.GetChild('light_source')).setItemIndex(0);
+  if ScriptConfig.Has('light-source') and InRange(ScriptConfig.GetInt('light-source'), 0, TListBox(Self.GetChild('light_source')).getItems().getCount() - 1) then
+    TListBox(Self.GetChild('light_source')).setItemIndex(ScriptConfig.GetInt('light-source'));
 
   Self.BuildLabel('bank_label', [7,330],  'Bank', 12);
   Self.BuildListBox('bank', [30,330], [115,35]);
   for I := 0 to Ord(High(EGMBankLocation)) do
     TListBox(Self.GetChild('bank')).getItems.Add(ToStr(EGMBankLocation(I)).Lower.Replace('_', ' ').Capitalize);
   TListBox(Self.GetChild('bank')).setItemIndex(0);
+  if ScriptConfig.Has('bank') and InRange(ScriptConfig.GetInt('bank'), 0, TListBox(Self.GetChild('bank')).getItems().getCount() - 1) then
+    TListBox(Self.GetChild('bank')).setItemIndex(ScriptConfig.GetInt('bank'));
 
   Self.BuildLabel('attack_speed_label', [90, 335],  'Attack Speed', 12);
   Self.BuildLabel('attack_speed', [110, 370], ' 4', 14);
+  if ScriptConfig.Has('attack-speed') then
+    TLabel(Self.GetChild('attack_speed')).setCaption(ToStr(EnsureRange(ScriptConfig.GetInt('attack-speed'), 2, 9)));
 
   Self.BuildButton('attack_speed_dec', [110,340], [20,20], '-');
   TButton(Self.GetChild('attack_speed_dec')).getFont.setStyle([fsBold]);
@@ -2670,6 +2690,8 @@ begin
 
   Self.BuildLabel('attack_range_label', [160, 335],  'Attack Range', 12);
   Self.BuildLabel('attack_range', [180, 370],  '10',           14);
+  if ScriptConfig.Has('attack-range') then
+    TLabel(Self.GetChild('attack_range')).setCaption(ToStr(EnsureRange(ScriptConfig.GetInt('attack-range'), 1, 10)));
 
   Self.BuildButton('attack_range_dec', [180,340], [20,20], '-');
   TButton(Self.GetChild('attack_range_dec')).getFont.setStyle([fsBold]);
@@ -2683,9 +2705,13 @@ begin
 
   Self.BuildLabel('food_label', [7, 460], 'Food (blank if none)', 12);
   Self.BuildEdit('food', [25,460], [170,25], '');
+  if ScriptConfig.Has('food') then
+    TEdit(Self.GetChild('food')).setText(ScriptConfig.GetString('food'));
 
   Self.BuildLabel('max_kill_count_label', [70, 460], 'Max Kill Count', 12);
   Self.BuildEdit('max_kill_count', [88,460], [170,25], '500');
+  if ScriptConfig.Has('max-kill-count') then
+    TEdit(Self.GetChild('max_kill_count')).setText(ToStr(ScriptConfig.GetInt('max-kill-count')));
 end;
 
 procedure TMoleForm.Setup(caption: String = 'Script Form'; size: TPoint = [750, 500]; allowResize: Boolean = False); override;
@@ -2697,6 +2723,7 @@ begin
 
   Self.CreateAccountManager;
 
+  ScriptConfig.Setup('elixer-giant-mole');
   Self.SettingsTab.Init(nil);
   Self.AddTab(Self.SettingsTab);
   Self.SettingsTab.BuildSettings;

@@ -1,5 +1,5 @@
 {$DEFINE SCRIPT_ID := 'fishing'}
-{$UNDEF SCRIPT_REVISION}{$DEFINE SCRIPT_REVISION := '3'}
+{$UNDEF SCRIPT_REVISION}{$DEFINE SCRIPT_REVISION := '4'}
 program ElixerFishing;
 {$DEFINE SCRIPT_GUI}
 {$I WaspLib/main.simba}
@@ -64,6 +64,10 @@ Type
 Var
   Bot: TScript;
   GUI: TScriptForm;
+  Config: TConfigJSON; // the script settings, remembered for the next start
+  // The location combobox's OnChange (local to CreateSettingsTab), so Setup
+  // can run it for a restored location.
+  LocationOnChange: procedure(Sender: TObject) of object;
   KaramjaWeb: TWebGraph;
   // Aerial fishing (Molch Island) runs its own self-contained loop.
   AerialMode: Boolean;
@@ -472,6 +476,13 @@ begin
   Bot.UseSpec    := (Spec.GetState = cbChecked);
   Bot.Bhanded    := (Barehanded.GetState = cbChecked);
 
+  Config.Put('location', Loc.GetItemIndex());
+  Config.Put('fish', Fish.GetItemIndex());
+  Config.Put('mode', Mode.GetItemIndex());
+  Config.Put('cook', Bot.Cooking);
+  Config.Put('spec', Bot.UseSpec);
+  Config.Put('barehanded', Bot.Bhanded);
+
   // Molch Island runs the aerial loop; the cook checkbox doubles as "cut fish".
   AerialMode := Bot.Location = 'Molch Island';
   if AerialMode then
@@ -688,6 +699,7 @@ begin
     ComboBox.SetFontColor(0);
     ComboBox.SetOnChange(@Self.UpdateSList);
   end;
+  LocationOnChange := @Self.UpdateSList;
 
   with lcb_Fish do
   begin
@@ -732,6 +744,8 @@ begin
     SetName('cb_bhanded');
     SetCaption('Barehanded fishing');
     SetVisible(False);
+    if Config.Has('barehanded') then
+      SetChecked(Config.GetBoolean('barehanded'));
   end;
 
   with cb_Spec do
@@ -741,16 +755,44 @@ begin
     SetTop(TControl.AdjustToDPI(201));
     SetName('cb_spec');
     SetCaption('Dragon harpoon spec');
+    if Config.Has('spec') then
+      SetChecked(Config.GetBoolean('spec'));
   end;
 end;
 
 procedure TScriptForm.Setup(caption: String = 'Script Form'; size: TPoint = [750, 500]; allowResize: Boolean = False); override;
+var
+  Loc,Fish,Mode: TComboBox;
+  CookBox: TCheckBox;
 begin
   inherited;
 
   Self.Start.SetOnClick(@Self.StartScript);
 
+  Config.Setup('elixer-fishing');
   Self.AddTab(CreateSettingsTab());
+
+  // The location's OnChange looks its controls up on the form, so it can only
+  // run once the tab is added. It refills the fish and mode lists and resets
+  // the cook checkbox, so those are restored after it.
+  Loc  := Self.Form.GetChild('lcb_loc_combobox');
+  Fish := Self.Form.GetChild('lcb_fish_combobox');
+  Mode := Self.Form.GetChild('lcb_mode_combobox');
+
+  if Config.Has('location') and InRange(Config.GetInt('location'), 0, Loc.getItems().getCount() - 1) then
+  begin
+    Loc.SetItemIndex(Config.GetInt('location'));
+    LocationOnChange(Loc);
+  end;
+
+  if Config.Has('fish') and InRange(Config.GetInt('fish'), 0, Fish.getItems().getCount() - 1) then
+    Fish.SetItemIndex(Config.GetInt('fish'));
+  if Config.Has('mode') and InRange(Config.GetInt('mode'), 0, Mode.getItems().getCount() - 1) then
+    Mode.SetItemIndex(Config.GetInt('mode'));
+  CookBox := Self.Form.GetChild('cb_cook_checkbox');
+  if Config.Has('cook') then
+    CookBox.SetChecked(Config.GetBoolean('cook'));
+
   Self.CreateAccountManager();
   Self.CreateAntibanManager();
   Self.CreateGeneralSettings();
