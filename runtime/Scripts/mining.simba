@@ -1,5 +1,5 @@
 {$DEFINE SCRIPT_ID := 'mining'}
-{$DEFINE SCRIPT_REVISION := '1'}
+{$DEFINE SCRIPT_REVISION := '2'}
 {$IFDEF WINDOWS}{$DEFINE SCRIPT_GUI}{$ENDIF}
 {$I SRL-T/main.simba}
 {$I WaspLib/main.simba}
@@ -52,7 +52,10 @@ const
     303..307, 309..315, 317, 320..325, 327..329, 331..334, 336..344,
     346..347, 350..352, 354..360, 362, 367, 368, 370, 371, 374..378,
     385, 386, 394, 395, 402..411, 421, 422, 438..443, 445, 446,
-    457..459, 461..464, 466, 470..473, 475..478, 480..482, 484..496
+    457..459, 461..464, 466, 470..473, 475..478, 480..482, 484..496,
+    500, 501, 503..505, 507..511, 513..525, 538, 541..547, 550, 551,
+    556..557, 562..564, 566, 567, 573..575, 582, 597, 599..604,
+    609..617, 619..622, 624..626, 629..638
   ];
 
 type
@@ -697,6 +700,17 @@ begin
   Self.Mining := Result;
 end;
 
+function TMiner.WaitAsh(): Boolean;
+begin
+  // A pile keeps paying out until it is gone, so stay on it until the XP
+  // drops stop for a while instead of clicking it again after each one.
+  if WaitUntil(XPBar.EarnedXP(), 100, 1400) then
+    Self.LastXP := GetTickCount();
+
+  Result := GetTickCount() - Self.LastXP < Self.IdleLimit;
+  Self.Mining := Result;
+end;
+
 
 function TMiner.MineWalkerRock(): Boolean;
 begin
@@ -741,6 +755,8 @@ begin
       Minimap.WaitMoving();
       Wait(1000, 1500);
       Self.Mining := True;
+      Self.LastXP := GetTickCount();
+      Self.IdleLimit := RandomRange(10000, 14000);
       Exit(True);
     end;
   end;
@@ -1385,6 +1401,8 @@ begin
       EMinerState.WAIT_STATE:
         if Self.Mode = EMineMode.MODE_CALCIFIED then
           Self.WaitCalcified()
+        else if Self.Mode = EMineMode.MODE_ASH then
+          Self.WaitAsh()
         else
           Self.WaitMining();
       EMinerState.EQUIP_GEAR: Self.EquipGear();

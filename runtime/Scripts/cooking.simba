@@ -1,5 +1,5 @@
 {$DEFINE SCRIPT_ID := 'cooking'}
-{$DEFINE SCRIPT_REVISION := '1'}
+{$DEFINE SCRIPT_REVISION := '2'}
 {$IFNDEF SCRIPT_CHAIN}
   {$DEFINE SCRIPT_GUI}
   {$I SRL-T/main.simba}
@@ -229,12 +229,19 @@ begin
 end;
 
 
-function TCooker.HasProducts(): Boolean;
+// Food mode banks its products. Wine mode keeps only jugs and grapes it can
+// still use and deposits everything else (wines, other items, extra stacks).
+function TCooker.NeedsDeposit(): Boolean;
+var
+  jugs, grapes: Int32;
 begin
-  if Self.WineMode then
-    Exit(Inventory.ContainsItem(Self.Products[0].Item));
+  if not Self.WineMode then
+    Exit(Inventory.ContainsAny([Self.Products[0].Item, Self.Products[1].Item]));
 
-  Result := Inventory.ContainsAny([Self.Products[0].Item, Self.Products[1].Item]);
+  jugs := Inventory.CountItem(Self.Jug.Item);
+  grapes := Inventory.CountItem(Self.Ingredient.Item);
+  Result := (Inventory.Count() > jugs + grapes) or
+            (jugs > Self.Jug.Quantity) or (grapes > Self.Ingredient.Quantity);
 end;
 
 
@@ -258,6 +265,28 @@ begin
     Self.TotalActions += invCount - Inventory.Count();
     Self.TotalProfit := Self.TotalActions * Self.ActionProfit;
   end;
+end;
+
+// With fewer than 14 left in the bank the same withdraw still takes the rest;
+// the next trip then finds none and the script stops.
+function TCooker.WithdrawWineItem(item: TBankItem): Boolean;
+var
+  b: TBox;
+begin
+  if Inventory.ContainsItem(item.Item) then
+    Exit(True);
+
+  if Bank.FindItem(item, b) and InRange(Bank.CountItemStack(item.Item), 1, item.Quantity - 1) then
+    Exit(Bank.WithdrawHelper(b, item.Quantity, item.Noted, True) and
+         WaitUntil(Inventory.ContainsItem(item.Item), 300, 3000));
+
+  Result := Self.Withdraw(item);
+end;
+
+function TCooker.WithdrawWine(): Boolean;
+begin
+  if Self.WithdrawWineItem(Self.Jug) then
+    Result := Self.WithdrawWineItem(Self.Ingredient);
 end;
 
 function TCooker.DoCooking(): Boolean;
@@ -367,7 +396,7 @@ begin
     Self.HoveringBank := False;
     if not Self.BankEmpty and Bank.IsOpen() then
     begin
-      if Self.HasProducts() then
+      if Self.NeedsDeposit() then
         Exit(ECookerState.DEPOSIT_ITEMS);
 
       if Self.WineMode then
@@ -427,7 +456,7 @@ end;
 function TCooker.Terminate(): Boolean; override;
 begin
   Result := inherited();
-  if Result then
+  if Result and not Self.WineMode then
     for 0 to 5 do
       if Result := Bank.WithdrawItem(Self.Products[0], True) then
         Break;
@@ -451,8 +480,9 @@ begin
       ECookerState.WITHDRAW_ITEMS:
       begin
         if Self.WineMode then
-          Self.Withdraw(Self.Jug);
-        Self.Withdraw(Self.Ingredient);
+          Self.WithdrawWine()
+        else
+          Self.Withdraw(Self.Ingredient);
         // Bank is open here, so a rollover can deposit leftovers right away.
         if Self.BankEmpty then
           Self.TrySwitchFood();

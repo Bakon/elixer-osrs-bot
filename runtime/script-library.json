@@ -1,6 +1,5 @@
 {
 	"verdicts": {
-		"23095905-1050-4f6c-81ae-a3382712ab53": "works",
 		"3d175960-582c-4781-86b6-32bf7e84064d": "works",
 		"43fb935e-03f8-4738-aa49-834ac2b8a7ed": "works",
 		"50223476-286c-49c5-b29f-36ed5bf6dae6": "works",
@@ -43,10 +42,6 @@
 		"122bbc43-4235-49f5-b351-fbe23f2cd79d": {
 			"category": "misc",
 			"title": "Misc (Ore Buyer)"
-		},
-		"23095905-1050-4f6c-81ae-a3382712ab53": {
-			"category": "mining",
-			"title": "Mining (Volcanic Ash)"
 		},
 		"242c8d26-e9c9-4de5-945b-5f0288307dfc": {
 			"title": "Magic (Enchanting)"
@@ -200,10 +195,6 @@
 		"runecrafter": {
 			"category": "runecrafting",
 			"title": "Runecrafting (Blood & Souls)"
-		},
-		"wine-maker": {
-			"category": "cooking",
-			"title": "Cooking (Wines)"
 		},
 		"woodcutter": {
 			"category": "woodcutting",
