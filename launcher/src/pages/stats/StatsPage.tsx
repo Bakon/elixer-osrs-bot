@@ -207,7 +207,7 @@ export function StatsPage() {
 		.filter((a) => a.t.runs > 0 || a.key === act)
 		.sort((a, b) => b.t.total - a.t.total)
 
-	// A day lists its runs in order; the year lists the latest first.
+	// A clicked activity lists its runs: in order on a day, latest first over the year.
 	const runs = [...shown]
 		.sort((a, b) => (day === null ? b.session.start - a.session.start : a.session.start - b.session.start))
 		.map((r) => {
@@ -442,7 +442,10 @@ export function StatsPage() {
 											className={`${styles.tableRow} ${styles.pick}`}
 											data-selected={act === a.key ? "" : undefined}
 											title={act === a.key ? "Show every activity again" : "Show only this activity"}
-											onClick={() => setActivity(act === a.key ? null : a.key)}
+											onClick={() => {
+											setActivity(act === a.key ? null : a.key)
+											setAllRuns(false)
+										}}
 										>
 											<span className={styles.activity}>
 												<span className={styles.rowIcon}>{cat && <img src={cat.icon} alt="" />}</span>
@@ -465,7 +468,7 @@ export function StatsPage() {
 							<Timeline rows={shown} from={from} to={to} label={label} />
 						)}
 
-						{runs.length > 0 && (
+						{act && runs.length > 0 && (
 							<section className={styles.card}>
 								<div className={styles.tableHead}>
 									<span>Runs</span>
