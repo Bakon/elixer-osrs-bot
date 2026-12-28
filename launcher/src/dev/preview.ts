@@ -53,7 +53,8 @@ function sampleSessions() {
 				start,
 				end: Math.min(now, start + length),
 				breakMs: length * (0.08 + rand() * 0.1),
-				sleepMs: rand() < 0.2 ? length * 0.25 : 0
+				sleepMs: rand() < 0.2 ? length * 0.25 : 0,
+				character: day > 200 ? "Elix Old" : rand() < 0.75 ? "Elix Iron" : "Elix Alt"
 			})
 		}
 	}

@@ -269,3 +269,53 @@
 	color: var(--text-3);
 	font-size: var(--fs-sm);
 }
+
+.groupHead {
+	padding: 14px 8px 4px;
+}
+
+.namesToggle {
+	display: flex;
+	align-items: center;
+	justify-content: space-between;
+	gap: 8px;
+	height: var(--row-h);
+	padding: 0 8px;
+	color: var(--text-3);
+	font-size: var(--fs-xs);
+}
+
+/* Name changes: earlier names of this account, and merging another into it */
+.accountBar {
+	display: flex;
+	flex-wrap: wrap;
+	align-items: center;
+	gap: 6px;
+	margin-top: 6px;
+}
+
+.alias {
+	display: inline-flex;
+	align-items: center;
+	gap: 6px;
+	height: 26px;
+	padding: 0 8px;
+	border: 1px solid var(--line-2);
+	border-radius: var(--r-sm);
+	background: var(--fill-1);
+	color: var(--text-2);
+	font-size: var(--fs-xs);
+	cursor: pointer;
+}
+
+.alias:hover {
+	border-color: var(--line-3, var(--line-2));
+	color: var(--text-1);
+}
+
+.merge {
+	width: auto;
+	min-height: 26px;
+	height: 26px;
+	font-size: var(--fs-xs);
+}

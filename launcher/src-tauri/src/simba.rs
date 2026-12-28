@@ -245,6 +245,9 @@ pub fn clear_release_markers() {
 const OUTPUT_PREFIX: &str = "elixer-output-";
 static OUTPUT_COUNT: AtomicU32 = AtomicU32::new(0);
 
+// osrs-bot: the antiban's line with the character name (hex) for the stats page.
+const ACCOUNT_MARKER: &str = "##elixer-stat account ";
+
 fn output_file(kind: &str) -> PathBuf {
     let n = OUTPUT_COUNT.fetch_add(1, Ordering::SeqCst);
     std::env::temp_dir().join(format!("{}{}-{}-{}.log", OUTPUT_PREFIX, std::process::id(), n, kind))
@@ -493,10 +496,14 @@ pub async fn run_simba_script(
     let stdout_log = log_file.clone();
     let stdout_reader = follow_output(out_path.clone(), done.clone(), move |line| {
         use std::io::Write;
-        println!("[SIMBA] {}", line); // osrs-bot: echo to launcher stdout for debugging
-        if let Some(log) = &stdout_log {
-            if let Ok(mut f) = log.lock() {
-                let _ = writeln!(f, "{}", line);
+        // osrs-bot: the character name is for the stats page only, so its
+        // line stays out of the log file and the debug echo.
+        if !line.contains(ACCOUNT_MARKER) {
+            println!("[SIMBA] {}", line); // osrs-bot: echo to launcher stdout for debugging
+            if let Some(log) = &stdout_log {
+                if let Ok(mut f) = log.lock() {
+                    let _ = writeln!(f, "{}", line);
+                }
             }
         }
         let _ = process_stdout.send(line);

@@ -1,5 +1,8 @@
 import { useMemo, useState } from "react"
+import { User, X } from "lucide-react"
 import { CATEGORIES } from "../../lib/categories"
+import { Select } from "../../components/Field"
+import { Switch } from "../../components/Switch"
 import { stats, type Session } from "../../lib/stats"
 import { useStore } from "../../lib/store"
 import { library } from "../../lib/library"
@@ -66,11 +69,29 @@ function addSpan(t: Totals, s: Session, from: number, to: number) {
 	t.sleeps += s.sleepMs * share
 }
 
+// Character names stay hidden until asked for, so a screenshot doesn't show
+// them: off each time the launcher starts, kept while it runs.
+let namesShown = false
+
+interface Account {
+	key: string
+	name: string // the name it was last seen under
+	names: string[]
+	number: number // shown instead of the name while names are hidden
+	last: number
+}
+
 export function StatsPage() {
 	useStore(stats)
 	useStore(library)
 	const { scripts } = useAppData()
 	const [skill, setSkill] = useState<string | null>(null)
+	const [account, setAccount] = useState<string | null>(null)
+	const [showNames, setShowNamesState] = useState(namesShown)
+	const setShowNames = (on: boolean) => {
+		namesShown = on
+		setShowNamesState(on)
+	}
 
 	// The heatmap's first column starts on a Monday, 52 weeks before this week.
 	const today = startOfDay(Date.now())
@@ -88,16 +109,42 @@ export function StatsPage() {
 				return {
 					session: s,
 					title: script ? displayTitle(script) : s.title,
-					skill: script ? displayCategory(script).key : s.skill
+					skill: script ? displayCategory(script).key : s.skill,
+					account: s.character ? stats.accountOf(s.character) : null
 				}
 			}),
 		[stats.version, library.version, byId]
 	)
 
+	// Every account, numbered in the order it first ran.
+	const accounts = useMemo(() => {
+		const map = new Map<string, Account>()
+		for (const s of [...stats.sessions].sort((a, b) => a.start - b.start)) {
+			if (!s.character) continue
+			const key = stats.accountOf(s.character)
+			const a = map.get(key) ?? { key, name: s.character, names: [], number: map.size + 1, last: 0 }
+			if (!a.names.includes(s.character)) a.names.push(s.character)
+			if (s.end >= a.last) {
+				a.last = s.end
+				a.name = s.character
+			}
+			map.set(key, a)
+		}
+		return map
+	}, [stats.version])
+	const label = (key: string) => {
+		const a = accounts.get(key)
+		if (!a) return "Account"
+		return showNames ? a.name : `Account ${a.number}`
+	}
+	const selected = account ? accounts.get(account) : undefined
+
 	const inRange = resolved.filter((r) => r.session.end > firstDay)
 
+	// Each list counts what the other one's choice leaves in.
 	const skillMap = new Map<string, Totals>()
 	for (const r of inRange) {
+		if (account && r.account !== account) continue
 		const t = skillMap.get(r.skill) ?? emptyTotals()
 		addSpan(t, r.session, firstDay, rangeEnd)
 		if (countsAsRun(r.session)) t.runs++
@@ -105,7 +152,16 @@ export function StatsPage() {
 	}
 	const skills = [...skillMap.entries()].sort((a, b) => b[1].total - a[1].total)
 
-	const shown = skill ? inRange.filter((r) => r.skill === skill) : inRange
+	const accountMap = new Map<string, Totals>()
+	for (const r of inRange) {
+		if (!r.account || (skill && r.skill !== skill)) continue
+		const t = accountMap.get(r.account) ?? emptyTotals()
+		addSpan(t, r.session, firstDay, rangeEnd)
+		accountMap.set(r.account, t)
+	}
+	const accountList = [...accountMap.entries()].sort((a, b) => b[1].total - a[1].total)
+
+	const shown = inRange.filter((r) => (!skill || r.skill === skill) && (!account || r.account === account))
 
 	const totals = emptyTotals()
 	const activities = new Map<string, { title: string; skill: string; t: Totals }>()
@@ -145,7 +201,8 @@ export function StatsPage() {
 	}
 
 	const activeDays = [...days.entries()].filter(([d, t]) => d >= firstDay && t.total > 0).length
-	const scope = skill ? (CATEGORIES[skill]?.name ?? "Other") : "All skills"
+	const scope = (skill ? (CATEGORIES[skill]?.name ?? "Other") : "All skills") + (account ? ` · ${label(account)}` : "")
+	const others = [...accounts.values()].filter((a) => a.key !== account).sort((a, b) => a.name.localeCompare(b.name))
 
 	return (
 		<>
@@ -181,6 +238,32 @@ export function StatsPage() {
 							</li>
 						)
 					})}
+					{accountList.length > 0 && (
+						<>
+							<li className={styles.groupHead}>
+								<span className={frame.eyebrow}>Accounts</span>
+							</li>
+							{accountList.map(([key, t]) => (
+								<li key={key}>
+									<button
+										className={`${frame.row} ${styles.skillRow}`}
+										data-selected={account === key ? "" : undefined}
+										onClick={() => setAccount(account === key ? null : key)}
+									>
+										<span className={styles.rowIcon}>
+											<User size={14} />
+										</span>
+										<span className={frame.truncate}>{label(key)}</span>
+										<span className={styles.rowHours}>{formatHours(t.total)}</span>
+									</button>
+								</li>
+							))}
+							<li className={styles.namesToggle}>
+								<span>Show character names</span>
+								<Switch checked={showNames} onChange={setShowNames} aria-label="Show character names" />
+							</li>
+						</>
+					)}
 				</ul>
 			</aside>
 
@@ -192,6 +275,45 @@ export function StatsPage() {
 							<p className={styles.note}>
 								Time scripts ran on this PC over the last 12 months. Several clients at once add up.
 							</p>
+							{selected && showNames && (selected.names.length > 1 || others.length > 0) && (
+								<div className={styles.accountBar}>
+									{selected.names
+										.filter((n) => n !== selected.name)
+										.map((n) => (
+											<button
+												key={n}
+												className={styles.alias}
+												title="Not the same account: split it off"
+												onClick={() => {
+													const rest = stats.split(n)
+													if (n === selected.key) setAccount(rest)
+												}}
+											>
+												Was {n}
+												<X size={11} />
+											</button>
+										))}
+									{others.length > 0 && (
+										<Select
+											className={styles.merge}
+											value=""
+											onChange={(e) => {
+												const other = e.target.value
+												if (!other) return
+												stats.merge(selected.key, other)
+												setAccount(stats.accountOf(other))
+											}}
+										>
+											<option value="">Name change? Same account as…</option>
+											{others.map((o) => (
+												<option key={o.key} value={o.key}>
+													{o.name}
+												</option>
+											))}
+										</Select>
+									)}
+								</div>
+							)}
 						</header>
 
 						<div className={styles.tiles}>

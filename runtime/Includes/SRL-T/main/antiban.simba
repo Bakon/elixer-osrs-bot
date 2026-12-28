@@ -59,6 +59,11 @@ type
     // settings window isn't counted). Used by the progress reports.
     BreakTotalMs, SleepTotalMs, PlayStartMs: UInt64;
 
+    // osrs-bot: the character name last reported to the launcher, the reading
+    // waiting for a second one to confirm it, and when to read again.
+    StatName, StatNameReading: String;
+    StatNameNext: UInt64;
+
     Skills: array of ESkill;
     MinZoom, MaxZoom: Int32;
 
@@ -436,6 +441,50 @@ begin
       Self.Tasks[I].Countdown.Resume();
 end;
 
+// osrs-bot: tells the launcher which character is logged in, for its stats page.
+// Read from the chat input line ("Name: Press Enter to Chat...") and reported
+// once two readings a few seconds apart agree, so a dialogue over that line
+// can't pass for a name. Read again every few minutes in case the account changes.
+// The name goes out hex-encoded and the launcher keeps that line out of the log:
+// the stats page is the only place it shows.
+procedure TAntiban.ReportCharacter();
+var
+  colors: TIntegerArray;
+  color: Int32;
+  line, name: String;
+begin
+  if GetTickCount() < Self.StatNameNext then
+    Exit;
+
+  colors := [$FFFFFF, $000000];
+  for color in colors do
+  begin
+    line := OCR.RecognizeStatic(Chat.LineBoxes[CHAT_INPUT_LINE], TOCRColorFilter.Create([color]), FONT_PLAIN_12);
+    if line <> '' then
+      Break;
+  end;
+
+  name := '';
+  if ':' in line then
+    name := Trim(line.Before(':'));
+  if not ExecRegExpr('^[A-Za-z0-9 _-]{1,12}$', name) then
+    name := '';
+
+  if (name = '') or (name <> Self.StatNameReading) then
+  begin
+    Self.StatNameReading := name;
+    Self.StatNameNext := GetTickCount() + 5 * ONE_SECOND;
+    Exit;
+  end;
+
+  Self.StatNameNext := GetTickCount() + 5 * ONE_MINUTE;
+  if name <> Self.StatName then
+  begin
+    Self.StatName := name;
+    WriteLn('##elixer-stat account ', name.Hex());
+  end;
+end;
+
 (*
 ## Antiban.DoAntiban
 ```pascal
@@ -460,6 +509,8 @@ var
 begin
   if not GameClient.IsLoggedIn() or Self.Checking then
     Exit;
+
+  Self.ReportCharacter(); // osrs-bot: launcher stats
 
   Self.Checking := True;
 

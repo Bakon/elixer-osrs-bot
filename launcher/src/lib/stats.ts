@@ -1,7 +1,9 @@
 // osrs-bot: playtime per run, kept per install (stats.json via the Tauri store):
-// which script and skill ran, for how long, and how much of that time was
-// breaks and sleeps. The antiban prints a marker line when a break or sleep
-// starts and ends; those lines are read here and kept out of the log.
+// which script and skill ran, on which character, for how long, and how much
+// of that time was breaks and sleeps. The antiban prints a marker line with the
+// character's name (hex, so it's never readable anywhere else) and when a
+// break or sleep starts and ends; those lines are read here and kept out of
+// the log.
 import { load as storeLoad, type Store as TauriStore } from "@tauri-apps/plugin-store"
 import { Store } from "./store"
 
@@ -13,9 +15,11 @@ export interface Session {
 	end: number
 	breakMs: number
 	sleepMs: number
+	character?: string // name of the logged-in character, once the script has read it
 }
 
 export const STAT_MARKER = "##elixer-stat "
+const ACCOUNT_MARKER = "account "
 
 // Runs shorter than this are a start that failed, not playtime.
 const MIN_SESSION_MS = 5_000
@@ -30,15 +34,63 @@ interface OpenSession {
 
 class Stats extends Store {
 	sessions: Session[] = []
+	// Names merged into one account (a name change): name → the name that
+	// account is filed under. Names without an entry are an account of their own.
+	accounts: Record<string, string> = {}
 	#open = new Map<number, OpenSession>()
 	#store: TauriStore | null = null
 	#heartbeat: ReturnType<typeof setInterval> | null = null
 
 	async init() {
 		if (this.#store) return
-		this.#store = await storeLoad("stats.json", { autoSave: true, defaults: { sessions: [] } })
+		this.#store = await storeLoad("stats.json", { autoSave: true, defaults: { sessions: [], accounts: {} } })
 		this.sessions = ((await this.#store.get("sessions")) as Session[]) ?? []
+		this.accounts = ((await this.#store.get("accounts")) as Record<string, string>) ?? {}
 		this.emit()
+	}
+
+	accountOf(name: string) {
+		return this.accounts[name] ?? name
+	}
+
+	// Files every name of a's account under b's account.
+	merge(a: string, b: string) {
+		const from = this.accountOf(a)
+		const to = this.accountOf(b)
+		if (from === to) return
+		const next = { ...this.accounts }
+		for (const name of this.#names()) if (this.accountOf(name) === from) next[name] = to
+		delete next[to]
+		this.#saveAccounts(next)
+	}
+
+	// Makes a name its own account again. Returns what the rest of its old
+	// account is filed under now.
+	split(name: string): string {
+		const root = this.accountOf(name)
+		const next = { ...this.accounts }
+		delete next[name]
+		let rest = root
+		if (root === name) {
+			const others = Object.keys(next).filter((n) => next[n] === name)
+			if (others.length) {
+				rest = others[0]
+				for (const n of others) next[n] = rest
+				delete next[rest]
+			}
+		}
+		this.#saveAccounts(next)
+		return rest
+	}
+
+	#names() {
+		return new Set(this.sessions.flatMap((s) => (s.character ? [s.character] : [])))
+	}
+
+	#saveAccounts(next: Record<string, string>) {
+		this.accounts = next
+		this.emit()
+		void this.#store?.set("accounts", next)
 	}
 
 	isLive(session: Session) {
@@ -62,7 +114,17 @@ class Stats extends Store {
 		const open = this.#open.get(channel)
 		if (!open) return true
 
-		const [kind, edge] = line.slice(at + STAT_MARKER.length).trim().split("-")
+		const body = line.slice(at + STAT_MARKER.length).trim()
+		if (body.startsWith(ACCOUNT_MARKER)) {
+			const hex = body.slice(ACCOUNT_MARKER.length).trim()
+			if (/^(?:[0-9a-f]{2})+$/i.test(hex)) {
+				const name = hex.match(/../g)!.map((h) => String.fromCharCode(parseInt(h, 16))).join("")
+				this.#character(channel, open, name)
+			}
+			return true
+		}
+
+		const [kind, edge] = body.split("-")
 		const now = Date.now()
 		this.#closePause(open, now)
 		if (edge === "start" && (kind === "break" || kind === "sleep")) {
@@ -86,6 +148,21 @@ class Stats extends Store {
 		if (this.#open.size === 0 && this.#heartbeat) {
 			clearInterval(this.#heartbeat)
 			this.#heartbeat = null
+		}
+		this.#save()
+	}
+
+	// A different name later in the same run means the script switched
+	// accounts: from there on it's a run of its own.
+	#character(channel: number, open: OpenSession, name: string) {
+		if (!name || open.session.character === name) return
+		if (open.session.character) {
+			const { script, title, skill } = open.session
+			this.finish(channel)
+			this.begin(channel, script, title, skill)
+			this.#open.get(channel)!.session.character = name
+		} else {
+			open.session.character = name
 		}
 		this.#save()
 	}
