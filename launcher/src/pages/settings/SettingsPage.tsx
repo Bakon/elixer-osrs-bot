@@ -38,7 +38,7 @@ interface AiConfig {
 
 const TOOLS = [
 	{ name: "Credentials Helper", note: "Set up the account login stored in credentials.simba." },
-	{ name: "Settings Searcher", note: "Browse and edit saved script settings." },
+	{ name: "Settings Searcher", note: "Sets the recommended in-game settings and checks your RuneLite profile." },
 	{
 		name: "Object Creator & ACA",
 		note: "Dev tool: paint over an object to auto-generate CTS2 colour finders for writing scripts. Run it with remote input off."
