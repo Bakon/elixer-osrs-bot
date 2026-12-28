@@ -142,6 +142,10 @@ pub fn find_orphan_scripts(tracked: &[u32]) -> Result<Vec<(u32, String)>, String
         if script.ends_with(RELEASE_CLIENT_SCRIPT) {
             continue;
         }
+        // The crash recorder a script starts next to itself.
+        if script.contains(RECORDER_SCRIPT) {
+            continue;
+        }
         result.push((pid, script.to_string()));
     }
     Ok(result)
@@ -167,6 +171,7 @@ pub fn kill_all_running_scripts() -> usize {
 }
 
 pub const RELEASE_CLIENT_SCRIPT: &str = "release-client.simba";
+const RECORDER_SCRIPT: &str = "subprocess.simba";
 
 // osrs-bot: a script counts as stopped as soon as its Simba is gone; giving
 // its client back runs on behind that. Meanwhile a file marks the client busy,
@@ -447,7 +452,10 @@ pub async fn run_simba_script(
         .env("TARGET_PID", pid.to_string())
         .env("CLIENT_RELEASE_FILE", release_marker(pid))
         .env("SCRIPT_ID", &args[3])
-        .env("SCRIPT_REVISION", &args[4]);
+        .env("SCRIPT_REVISION", &args[4])
+        // A script that ends itself leaves Simba waiting for Enter on its
+        // hidden console; with no input it closes right away instead.
+        .stdin(Stdio::null());
 
     if args[1] != "latest" {
         cmd.env("SCRIPT_SIMBA_VERSION", &args[1]);

@@ -152,6 +152,9 @@ class ChannelManager extends Store {
 		// process-finished; its pipe carries nothing else, so keep them.
 		channel.onmessage = (msg: string) => {
 			if (stats.mark(id, msg)) return
+			// Simba's last line once the script has ended: the run ends here,
+			// whether or not the process lingers.
+			if (msg.startsWith("Succesfully executed")) stats.finish(id)
 			const entry = this.channels[id]
 			if (!entry) {
 				return
