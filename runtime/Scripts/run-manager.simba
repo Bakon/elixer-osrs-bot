@@ -1,5 +1,5 @@
 {$DEFINE SCRIPT_ID := 'run-manager'}
-{$DEFINE SCRIPT_REVISION := '2'}
+{$DEFINE SCRIPT_REVISION := '3'}
 {$IFDEF WINDOWS}{$DEFINE SCRIPT_GUI}{$ENDIF}
 {$I SRL-T/main.simba}
 {$I WaspLib/main.simba}
@@ -93,8 +93,8 @@ type
     DoHerbs, DoBirdhouses: Boolean;
     RepeatRuns, LogoutWhileWaiting, BirdFirstRunNow: Boolean;
 
-    // World walker used outside the birdhouse run; the farm handler adds its
-    // patch regions to it.
+    // World walker used outside the birdhouse run; the farm handler adds the
+    // Civitas map to it.
     RSW: TWalker;
 
     HomeBank, HomeTransport, HomeKind: Int32;
@@ -554,6 +554,9 @@ end;
 function TBirdHouseInclude.OnStart(): Boolean; override;
 var
   worn: Boolean;
+  i: Int32;
+  box: TBox;
+  logItem: TBankItem;
 begin
   if Self.AlwaysUseBestLog then
   begin
@@ -576,6 +579,22 @@ begin
   WaitUntil(Inventory.CountEmptySlots() = 28, 150, 2000);
 
   RunManager.WithdrawHomeTransport(worn);
+
+  // With "Always use the best logs", fall back to the best lower log type the
+  // bank has when the best one is missing.
+  if Self.AlwaysUseBestLog then
+    for i := Ord(Self.SuggestedLogType) downto 0 do
+    begin
+      logItem.Item := Self.GetLogString(ELogType(i));
+      if Bank.FindItem(logItem, box) then
+      begin
+        if ELogType(i) <> Self.SuggestedLogType then
+          Self.DebugLn('No ' + Self.GetLogString(Self.SuggestedLogType) + ' in the bank - using ' +
+                       Self.GetLogString(ELogType(i)) + ' instead.');
+        Self.LogType := ELogType(i);
+        Break;
+      end;
+    end;
 
   if not Self.WithdrawNextRun() then
   begin
@@ -697,6 +716,16 @@ begin
      (BirdHouseRunner.RunsCompleted > 0));
 end;
 
+// One action per completed herb or birdhouse run. True once the action limit
+// from the General Settings is reached.
+function TRunManager.ActionLimitReached(): Boolean;
+begin
+  Self.TotalActions := FarmRunner.RunsComplete + BirdHouseRunner.RunsCompleted;
+  Result := InRange(Self.ActionLimit, 1, Self.TotalActions);
+  if Result then
+    Self.ShouldStop();
+end;
+
 procedure TRunManager.WaitBetweenRuns();
 var
   remaining: Int64;
@@ -762,6 +791,8 @@ begin
       Self.PauseAntibanTasks();
       FarmRunner.DoFarmRun();
       Self.ResumeAntibanTasks();
+      if Self.ActionLimitReached() then
+        Break;
     end;
 
     if Self.DoBirdhouses and BirdHouseRunner.CanDoBirdHouseRun() then
@@ -771,6 +802,8 @@ begin
       BirdHouseRunner.DoBirdHouseRun();
       ScriptWalker := @Self.RSW;
       Self.ResumeAntibanTasks();
+      if Self.ActionLimitReached() then
+        Break;
     end;
 
     if (not Self.RepeatRuns) and Self.PassComplete() then

@@ -3546,7 +3546,9 @@ begin
   else
     ScriptWalker^.AddRegions(tmp);
 
-  ScriptWalker^.AddRegionFromURL('https://raw.githubusercontent.com/TwistedSlayerHelm/Images/refs/heads/main/maps/fsQF2NF.png', [0, 5831], 'FarmRunnerCivitas.png');
+  // osrs-bot: the Civitas map ships in the walker maps folder; load it from
+  // there so the farm runs never need a download.
+  ScriptWalker^.AddRegion('FarmRunnerCivitas.png', Point(0, 5831));
 
   ScriptWalker^.OnWalkingEvent := @_OnWalkEvent;
 

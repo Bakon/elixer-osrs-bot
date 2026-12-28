@@ -1,5 +1,5 @@
 {$UNDEF SCRIPT_ID}{$DEFINE SCRIPT_ID := '7bc987a4-3f39-4dd1-840a-6c298132db22'}
-{$UNDEF SCRIPT_REVISION}{$DEFINE SCRIPT_REVISION := '29'}
+{$UNDEF SCRIPT_REVISION}{$DEFINE SCRIPT_REVISION := '30'}
 program MotherlodeMine;
 {$DEFINE SCRIPT_GUI}
 {$I WaspLib/main.simba}
@@ -857,7 +857,7 @@ begin
   Self.WearingHammer := Equipment.ContainsItem('Imcando hammer');
 
   if (not Result) then
-    if Equipment.ContainsAny(Picks) then Exit(True);
+    Result := Equipment.ContainsAny(Picks);
 
   Equipment.Open;
   if (not Equipment.IsSlotUsed(EEquipmentSlot.CAPE)) then Exit;
