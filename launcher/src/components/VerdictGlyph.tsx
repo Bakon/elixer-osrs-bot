@@ -4,7 +4,7 @@ const COLORS = { works: "var(--ok)", broken: "var(--bad)", untested: "var(--text
 export const VERDICT_LABELS = {
 	works: "Recently used, the script works",
 	broken: "The script does not run properly",
-	untested: "Not tested"
+	untested: "Not used recently, and the script has been updated since then"
 }
 
 // Tick in a ring = works, cross = broken, dashed ring = not tested yet.
