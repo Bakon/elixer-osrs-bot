@@ -1,5 +1,5 @@
 {$DEFINE SCRIPT_ID := '003b8e09-e988-42ca-b261-b2b76d131800'}
-{$DEFINE SCRIPT_REVISION := '54'}
+{$DEFINE SCRIPT_REVISION := '55'}
 {$DEFINE SCRIPT_GUI}
 {$I SRL-T/main.simba}
 {$I WaspLib/main.simba}
@@ -9,7 +9,7 @@ type
 
 var
   PickedNPC: ENPC = ENPC.ELF;       //Use one of the above NPCs.
-  SuicideMode: Boolean = True;      //Pickpocket until death. Useful if you respawn nearby.
+  SuicideMode: Boolean = False;     //Pickpocket until death. Useful if you respawn nearby.
   DiaryLevel: Int32 = 0;            //0 = auto-detect, 1-4 = None/Easy, Medium, Hard, Elite.
   FoodAmount: Int32 := Random(8, 12);
   NeckAmount: Int32 := Random(3, 5);
@@ -1410,7 +1410,7 @@ begin
   //Suicide mode is only remembered while the chosen NPC allows it, so the
   //choice made for the other NPCs survives a run with one that doesn't.
   if Self.SuicideState.CheckBox.IsEnabled() then
-    Self.Config.Put('suicide', SuicideMode);
+    Self.Config.Put('suicide-mode', SuicideMode);
   Self.Config.Put('heal_to_full', HealToFullAtBank);
   Self.Config.Put('food_type', foodSelector.GetText());
   Self.Config.Put('food_amount', FoodAmount);
@@ -1519,8 +1519,9 @@ begin
     PickedNPC := ENPC(Self.Config.GetInt('npc'));
   if Self.Config.Has('diary') and InRange(Self.Config.GetInt('diary'), 0, 4) then
     DiaryLevel := Self.Config.GetInt('diary');
-  if Self.Config.Has('suicide') then
-    SuicideMode := Self.Config.GetBoolean('suicide');
+  //A new key: the old one mostly held the old default (on), and it is off now.
+  if Self.Config.Has('suicide-mode') then
+    SuicideMode := Self.Config.GetBoolean('suicide-mode');
   if Self.Config.Has('heal_to_full') then
     HealToFullAtBank := Self.Config.GetBoolean('heal_to_full');
   if Self.Config.Has('food_amount') then

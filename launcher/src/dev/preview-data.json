@@ -124,13 +124,13 @@
 			"id": "b38bc44b-b24e-465c-9200-84259e223052",
 			"url": "collector.simba",
 			"title": "Collector",
-			"description": "Local script - revision 170.",
+			"description": "Local script - revision 171.",
 			"content": "",
 			"published": true,
 			"protected": {
 				"username": "local",
 				"avatar": "",
-				"revision": 170,
+				"revision": 171,
 				"updated_at": 0
 			},
 			"metadata": {
@@ -264,13 +264,13 @@
 			"id": "f4e5d8e1-468c-496c-ac9c-504331e0ea4e",
 			"url": "fossil-island-chopper.simba",
 			"title": "Fossil Island Chopper",
-			"description": "Local script - revision 52.",
+			"description": "Local script - revision 53.",
 			"content": "",
 			"published": true,
 			"protected": {
 				"username": "local",
 				"avatar": "",
-				"revision": 52,
+				"revision": 53,
 				"updated_at": 0
 			},
 			"metadata": {
@@ -284,13 +284,13 @@
 			"id": "f8daec32-1d6f-4465-9634-ff12604b60ad",
 			"url": "gemstone-crab-slayer.simba",
 			"title": "Gemstone Crab Slayer",
-			"description": "Local script - revision 69.",
+			"description": "Local script - revision 70.",
 			"content": "",
 			"published": true,
 			"protected": {
 				"username": "local",
 				"avatar": "",
-				"revision": 69,
+				"revision": 70,
 				"updated_at": 0
 			},
 			"metadata": {
@@ -564,13 +564,13 @@
 			"id": "003b8e09-e988-42ca-b261-b2b76d131800",
 			"url": "pickpocketer.simba",
 			"title": "Pickpocketer",
-			"description": "Local script - revision 54.",
+			"description": "Local script - revision 55.",
 			"content": "",
 			"published": true,
 			"protected": {
 				"username": "local",
 				"avatar": "",
-				"revision": 54,
+				"revision": 55,
 				"updated_at": 0
 			},
 			"metadata": {
@@ -684,13 +684,13 @@
 			"id": "bb216fcd-d3a6-4c47-9830-0b45ae3c91f8",
 			"url": "settings-searcher.simba",
 			"title": "Settings Searcher",
-			"description": "Local script - revision 8.",
+			"description": "Local script - revision 9.",
 			"content": "",
 			"published": true,
 			"protected": {
 				"username": "local",
 				"avatar": "",
-				"revision": 8,
+				"revision": 9,
 				"updated_at": 0
 			},
 			"metadata": {
@@ -784,13 +784,13 @@
 			"id": "a3626cb3-395a-4b68-a793-921c8f3c20f0",
 			"url": "varlamore-hunter.simba",
 			"title": "Varlamore Hunter",
-			"description": "Local script - revision 7.",
+			"description": "Local script - revision 8.",
 			"content": "",
 			"published": true,
 			"protected": {
 				"username": "local",
 				"avatar": "",
-				"revision": 7,
+				"revision": 8,
 				"updated_at": 0
 			},
 			"metadata": {
