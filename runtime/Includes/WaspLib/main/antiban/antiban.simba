@@ -160,7 +160,9 @@ begin
     end;
   until p.DistanceTo(b.Center()) < 50; // Make sure we move at least 50 distance
 
-  ASyncMouse.Move(p);
+  // osrs-bot: move synchronously. An async move kept dragging the cursor while
+  // the script's next action already right-clicked, so open menus closed.
+  Mouse.Move(p);
 end;
 
 procedure TAntiban.RandomRightClick(); override;
