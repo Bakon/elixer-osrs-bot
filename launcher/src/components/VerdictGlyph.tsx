@@ -1,7 +1,11 @@
 import type { ScriptVerdict } from "../lib/library"
 
 const COLORS = { works: "var(--ok)", broken: "var(--bad)", untested: "var(--text-4)" }
-export const VERDICT_LABELS = { works: "Works", broken: "Broken", untested: "Not tested" }
+export const VERDICT_LABELS = {
+	works: "Recently used, the script works",
+	broken: "The script does not run properly",
+	untested: "Not tested"
+}
 
 // Tick in a ring = works, cross = broken, dashed ring = not tested yet.
 export function VerdictGlyph({ verdict, size = 12 }: { verdict?: ScriptVerdict; size?: number }) {
