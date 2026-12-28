@@ -38,7 +38,7 @@ export function TopBar() {
 		<header className={styles.topbar}>
 			<NavLink to="/scripts" className={styles.brand}>
 				<img src="/favicon.png" alt="" />
-				<span>Elixer Scripts</span>
+				<span>Elixer</span>
 			</NavLink>
 
 			<nav className={styles.tabs} aria-label="Main">

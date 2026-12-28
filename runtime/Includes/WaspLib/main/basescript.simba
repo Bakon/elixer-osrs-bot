@@ -146,7 +146,7 @@ begin
 
   Result += Antiban.ElixerTimeReport(WLSettings.GetObject('antiban').getBoolean('breaks'));
 
-  Result += ' ' + Self.Welcome + ' Elixer Scripts';
+  Result += ' ' + Self.Welcome + ' Elixer';
 end;
 
 (*

@@ -168,5 +168,5 @@ pub fn run() {
             commands::set_panic_hotkey
         ])
         .run(tauri::generate_context!())
-        .expect("Error while running Elixer Scripts");
+        .expect("Error while running Elixer");
 }

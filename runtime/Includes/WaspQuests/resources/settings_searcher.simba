@@ -276,7 +276,7 @@ begin
 
     if wlProfileName = "" then
     begin
-      Writeln("You do not have a valid Elixer profile. Create one from Elixer Scripts! Extra Settings -> Install Runelite Profile");
+      Writeln("You do not have a valid Elixer profile. Create one from Elixer! Extra Settings -> Install Runelite Profile");
       Writeln("Then either re-run this script or start Runelite from the Launcher!");
       Exit;
     end;
@@ -292,7 +292,7 @@ begin
       Writeln("Runelite launched! Please re-target the game once fully initialized" + #13#10 +
               "If problems persist, the profile may have been modified or the script you're trying to use is broken.")
     else
-      Writeln("RuneLite failed to relaunch, please launch it from Elixer Scripts");
+      Writeln("RuneLite failed to relaunch, please launch it from Elixer");
   end
   else
     Writeln("User is using client: ", curClient);

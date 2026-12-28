@@ -121,7 +121,7 @@ mockIPC(
 			case "read_script_library":
 				return { author: true, content: data.library }
 			case "get_executable_path":
-				return "C:\\Elixer Scripts\\runtime\\Simba64.exe"
+				return "C:\\Elixer\\runtime\\Simba64.exe"
 			case "list_clients":
 				return CLIENTS
 			case "list_orphan_scripts":

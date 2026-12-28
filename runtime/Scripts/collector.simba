@@ -1,5 +1,5 @@
 {$DEFINE SCRIPT_ID := 'b38bc44b-b24e-465c-9200-84259e223052'}
-{$DEFINE SCRIPT_REVISION := '170'}
+{$DEFINE SCRIPT_REVISION := '171'}
 program Collector;
 {$DEFINE SCRIPT_GUI}
 {$I SRL-T/main.simba}
@@ -761,7 +761,7 @@ begin
   if Self.ShutdownTime > 0 then
     WriteLn(padR('| Shutdown: ' + ToStr(SRL.MsToTime(Self.ShutdownTime - GetTimeRunning, Time_Short)), 31, ' ') + '|');
   WriteLn('|==============================|');
-  WriteLn('|=-=-= ~ Elixer Scripts ~ =-=-=|');
+  WriteLn('|=-=-= ~ Elixer ~ =-=-=|');
   WriteLn('|==============================|');
 end;
 

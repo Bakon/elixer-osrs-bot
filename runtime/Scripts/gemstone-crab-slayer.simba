@@ -1,5 +1,5 @@
 {$DEFINE SCRIPT_ID := 'f8daec32-1d6f-4465-9634-ff12604b60ad'}
-{$DEFINE SCRIPT_REVISION := '69'}
+{$DEFINE SCRIPT_REVISION := '70'}
 {$IFDEF WINDOWS}{$DEFINE SCRIPT_GUI}{$ENDIF}
 {$I SRL-T/main.simba}
 {$I WaspLib/main.simba}
@@ -5932,7 +5932,7 @@ begin
   if (CompareVersions(Self.SRLTVersion, '7.21.1') < 0) then
   begin
     WriteLn('[FAILSAFE] ERROR: SRL-T version ', Self.SRLTVersion, ' is below required version 7.21.1');
-    WriteLn('Please update SRL-T to version 7.21.1 or higher using Elixer Scripts');
+    WriteLn('Please update SRL-T to version 7.21.1 or higher using Elixer');
     TerminateScript('SRL-T version too old');
   end;
 

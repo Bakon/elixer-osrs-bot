@@ -1,5 +1,5 @@
 {$DEFINE SCRIPT_ID := 'f4e5d8e1-468c-496c-ac9c-504331e0ea4e'}
-{$DEFINE SCRIPT_REVISION := '52'}
+{$DEFINE SCRIPT_REVISION := '53'}
 {$DEFINE SCRIPT_GUI}
 {$I SRL-T/main.simba}
 {$I WaspLib/main.simba}
@@ -557,7 +557,7 @@ begin
     VArr +=  ToStr(SRL.MsToTime(Self.ShutdownTime - Self.Runtime.ElapsedTime(), Time_Short));
   end;
 
-  ProgReport(1, 'Fossil Island Chopper','Elixer Scripts', 'Rev '+{$MACRO SCRIPT_REVISION}, SArr, VArr);
+  ProgReport(1, 'Fossil Island Chopper','Elixer', 'Rev '+{$MACRO SCRIPT_REVISION}, SArr, VArr);
   Self.ReportTimer.Restart();
 end;
 

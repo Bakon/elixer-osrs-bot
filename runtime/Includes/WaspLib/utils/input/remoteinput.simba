@@ -29,7 +29,7 @@ begin
   if count > {%codetools off} %0111 {%codetools on} then
     TerminateScript(
       'You seem to be running ' + ToStr(count) + ' scripts at once.' +
-      LineEnding + 'Elixer Scripts is not meant for gold farming, the maximum is 7 clients.' +
+      LineEnding + 'Elixer is not meant for gold farming, the maximum is 7 clients.' +
       LineEnding + 'If that is not the case, close the game clients you ran scripts on and try again.'
     );
 

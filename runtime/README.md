@@ -1,7 +1,7 @@
 # runtime
 
 The Simba engine and everything it needs to run the scripts. Driven by the
-Elixer Scripts launcher (see the [root README](../README.md)).
+Elixer launcher (see the [root README](../README.md)).
 
 ## Credits & licensing
 

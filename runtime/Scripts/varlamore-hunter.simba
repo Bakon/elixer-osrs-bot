@@ -1,5 +1,5 @@
 {$DEFINE SCRIPT_ID := 'a3626cb3-395a-4b68-a793-921c8f3c20f0'}
-{$DEFINE SCRIPT_REVISION := '7'}
+{$DEFINE SCRIPT_REVISION := '8'}
 {$DEFINE SCRIPT_GUI}
 {$I WaspLib/main.simba}
 
@@ -2292,7 +2292,7 @@ begin
   Self.CreateLabel(Self.lab_Title, Tab, 'Script page and instructions:', 30, 380, 200, Bold);
   Self.lab_Title.SetFontSize(12);
 
-  Self.CreateLabel(Self.lab_Info, Tab, 'Elixer Scripts', 30, 400, 200);
+  Self.CreateLabel(Self.lab_Info, Tab, 'Elixer', 30, 400, 200);
   Self.lab_Info.SetFontColor($FF0000);
   Self.lab_Info.setOnClick(@Self.lab_Info.OpenLink);
   Self.lab_Info.setCursor(crHandPoint);

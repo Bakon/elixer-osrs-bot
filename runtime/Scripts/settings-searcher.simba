@@ -1,5 +1,5 @@
 {$DEFINE SCRIPT_ID := 'bb216fcd-d3a6-4c47-9830-0b45ae3c91f8'}
-{$DEFINE SCRIPT_REVISION := '8'}
+{$DEFINE SCRIPT_REVISION := '9'}
 program SettingsSearcher;
 {$I WaspLib/main.simba}
 
@@ -403,7 +403,7 @@ begin
 
     if wlProfileName = "" then
     begin
-      Writeln("You do not have the Bare RuneLite profile yet. In RuneLite open Configuration (wrench icon) -> Profiles -> Import profile, pick Bare profile.properties from your Elixer Scripts folder and rename the new profile to Bare.");
+      Writeln("You do not have the Bare RuneLite profile yet. In RuneLite open Configuration (wrench icon) -> Profiles -> Import profile, pick Bare profile.properties from your Elixer folder and rename the new profile to Bare.");
       Writeln("Then either re-run this script or double-click the Bare profile in RuneLite to make it active!");
       Exit;
     end;
