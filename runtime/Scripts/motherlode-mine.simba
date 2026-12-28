@@ -1,5 +1,5 @@
 {$UNDEF SCRIPT_ID}{$DEFINE SCRIPT_ID := '7bc987a4-3f39-4dd1-840a-6c298132db22'}
-{$UNDEF SCRIPT_REVISION}{$DEFINE SCRIPT_REVISION := '33'}
+{$UNDEF SCRIPT_REVISION}{$DEFINE SCRIPT_REVISION := '34'}
 program MotherlodeMine;
 {$DEFINE SCRIPT_GUI}
 {$I WaspLib/main.simba}
@@ -1228,6 +1228,13 @@ var
 begin
   if (not GameClient.IsLoggedIn) then Exit;
 
+  // No zone to go to (we weren't standing in one when it was picked): any
+  // other zone will do, so the search just starts over there.
+  if Length(Zone.WalkTiles) = 0 then
+    Zone := Self.GetRandomZone(True);
+  if Length(Zone.WalkTiles) = 0 then
+    Exit;
+
   if (not Force) then
     if SRL.PointInPoly(MyPos, Zone.Area) then
     begin
@@ -2065,7 +2072,9 @@ begin
     if Random() < 0.90 then
       Self.EnableBoost();
 
-  Self.PrevZone := Self.GetCurrentZone();
+  MyZone := Self.GetCurrentZone();
+  if MyZone.Name <> '' then
+    Self.PrevZone := MyZone;
   if SRL.Dice(20) then h := RandomRange(0,High(NearVeins)) else h := 0;
 
   for i:=h to High(NearVeins) do
