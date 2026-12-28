@@ -2198,8 +2198,39 @@ begin
 end;
 ```
 *)
+// osrs-bot: Start uses what the account fields show. Edits to the selected
+// account's password, pin or worlds are saved without "Update Account" first.
+procedure TScriptForm.SaveAccountEdits();
+var
+  selector: TComboBox;
+  user, pass, pin: TEdit;
+  worlds: TMemo;
+  i: Int32;
+begin
+  selector := Self.Form.GetChild('am_selector_combobox');
+  user := Self.Form.GetChild('am_user_edit');
+  pass := Self.Form.GetChild('am_pass_edit');
+  pin  := Self.Form.GetChild('am_pin_edit');
+  worlds := Self.Form.GetChild('am_worlds_memo');
+  if (selector = nil) or (user = nil) or (pass = nil) or (pin = nil) or (worlds = nil) then
+    Exit;
+
+  i := selector.GetItemIndex();
+  if not InRange(i, 0, High(Login.Players)) then
+    Exit;
+  // A different name is a new account being typed in, not an edit.
+  if user.GetText() <> Login.Players[i].User then
+    Exit;
+
+  Login.Players[i].Password := pass.GetText();
+  Login.Players[i].Pin := pin.GetText();
+  Login.Players[i].Worlds := worlds.GetIntegerArray(301, 700);
+  RewriteCredentials();
+end;
+
 procedure TScriptForm.StartScript({$H-}sender: TObject);{$H+}
 begin
+  Self.SaveAccountEdits();
   Self.Form.SetOnClose(nil);
   Self.Form.Close();
 end;
