@@ -109,9 +109,9 @@ export function ScriptsLayout() {
 						className={styles.view}
 						data-active={filter === "favorites" ? "" : undefined}
 						data-fav=""
-						title="Favorites"
+						title={filter === "favorites" ? "Favorites (click to show all)" : "Favorites"}
 						aria-label="Favorites"
-						onClick={() => setFilter("favorites")}
+						onClick={() => setFilter(filter === "favorites" ? "all" : "favorites")}
 					>
 						<Star size={14} fill={filter === "favorites" ? "currentColor" : "none"} />
 					</button>
