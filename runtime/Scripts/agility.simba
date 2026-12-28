@@ -1,5 +1,5 @@
 {$DEFINE SCRIPT_ID := 'f2a05a97-631a-4283-81c0-690b828402ca'}
-{$DEFINE SCRIPT_REVISION := '95'}
+{$DEFINE SCRIPT_REVISION := '96'}
 {$DEFINE SCRIPT_GUI}
 {$I SRL-T/main.simba}
 {$I WaspLib/main.simba}
@@ -1352,7 +1352,7 @@ begin
       TerminateScript('Out of summer pies and no food left');
   end;
 
-  if Result and (NextStep < 1) then
+  if Result and (NextStep < 1) and (step >= 0) then
     Self.TotalActions += 1;
 end;
 

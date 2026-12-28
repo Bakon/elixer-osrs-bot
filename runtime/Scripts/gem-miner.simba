@@ -1,5 +1,5 @@
 {$DEFINE SCRIPT_ID := '7ab2acdb-3272-4006-aa1b-e5ab8c6eed18'}
-{$DEFINE SCRIPT_REVISION := '25'}
+{$DEFINE SCRIPT_REVISION := '26'}
 {$DEFINE SCRIPT_GUI}
 {$I SRL-T/main.simba}
 {$I WaspLib/main.simba}
@@ -1179,14 +1179,14 @@ begin
 
   until InactivityTimer.IsFinished() or
         ((maxruntime > 0) and MaxRuntimeCD.IsFinished()) or
-        ((maxactions > 0) and (TotalActions > maxactions)) or
+        ((maxactions > 0) and (TotalActions >= maxactions)) or
         ((Self.ShutdownTime > 0) and (GetTimeRunning() > Self.ShutdownTime));
 
   if InactivityTimer.IsFinished() then
     WriteLn('Terminating, No xp gained in 10 minutes')
   else if (maxruntime > 0) and MaxRuntimeCD.IsFinished() then
     WriteLn('Terminating, max runtime reached')
-  else if (maxactions > 0) and (TotalActions > maxactions) then
+  else if (maxactions > 0) and (TotalActions >= maxactions) then
     WriteLn('Terminating, max actions reached')
   else if (Self.ShutdownTime > 0) and (GetTimeRunning() > Self.ShutdownTime) then
     WriteLn('Terminating, max runtime reached');
