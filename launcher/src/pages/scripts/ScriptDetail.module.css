@@ -331,3 +331,11 @@
 	flex: none;
 	margin-left: 6px;
 }
+
+.rev {
+	flex: none;
+	margin: 0 4px 0 8px;
+	color: var(--text-3);
+	font-size: var(--fs-xs);
+	font-variant-numeric: tabular-nums;
+}

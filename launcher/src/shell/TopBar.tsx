@@ -1,7 +1,9 @@
-import { useEffect } from "react"
+import { useEffect, useState } from "react"
 import { NavLink, useNavigate } from "react-router-dom"
-import { ChartColumn, LayoutList, SlidersHorizontal, SquareTerminal } from "lucide-react"
+import { getVersion } from "@tauri-apps/api/app"
+import { ChartColumn, History, LayoutList, SlidersHorizontal, SquareTerminal } from "lucide-react"
 import { channelManager } from "../lib/channels"
+import { updates } from "../lib/updates"
 import { useStore } from "../lib/store"
 import { UpdateButton } from "./UpdateButton"
 import styles from "./TopBar.module.css"
@@ -10,12 +12,19 @@ const TABS = [
 	{ to: "/scripts", label: "Scripts", icon: LayoutList },
 	{ to: "/running", label: "Running", icon: SquareTerminal },
 	{ to: "/stats", label: "Stats", icon: ChartColumn },
+	{ to: "/updates", label: "Updates", icon: History },
 	{ to: "/settings", label: "Settings", icon: SlidersHorizontal }
 ]
 
 export function TopBar() {
 	useStore(channelManager)
+	useStore(updates)
 	const navigate = useNavigate()
+	const [version, setVersion] = useState("")
+
+	useEffect(() => {
+		getVersion().then(setVersion).catch(console.error)
+	}, [])
 
 	const running = Object.values(channelManager.channels).filter(
 		(c) => !c.stopped && !c.stopping
@@ -60,11 +69,17 @@ export function TopBar() {
 								{running}
 							</span>
 						)}
+						{tab.to === "/updates" && updates.unseen && (
+							<span className={styles.newDot} title="New changes since you last looked" />
+						)}
 					</NavLink>
 				))}
 			</nav>
 
 			<div className={styles.actions}>
+				<NavLink to="/updates" className={styles.version} title="Launcher version: see what changed">
+					{version && `v${version}`}
+				</NavLink>
 				<UpdateButton />
 			</div>
 		</header>

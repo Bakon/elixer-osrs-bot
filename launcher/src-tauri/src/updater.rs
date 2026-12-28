@@ -367,6 +367,56 @@ fn update_launcher(app: &AppHandle) -> Result<(), String> {
     app.restart();
 }
 
+#[derive(Serialize)]
+pub struct UpdateStatus {
+    // the runtime is the git checkout: it follows git, not updates
+    author: bool,
+    // the commit the scripts and libraries are at ("" when unknown)
+    commit: String,
+}
+
+#[derive(Serialize)]
+pub struct Release {
+    tag: String,
+    date: String,
+    notes: String,
+    // the commit it was made from (releases are made with an explicit target)
+    commit: String,
+}
+
+// What this install runs, from its own files only (no network).
+#[tauri::command]
+pub fn update_status(launcher: State<'_, Mutex<LauncherVariables>>) -> UpdateStatus {
+    let simba = launcher.lock().unwrap().simba.clone();
+    UpdateStatus {
+        author: is_author(&simba),
+        commit: read_manifest(&simba).map(|m| m.commit).unwrap_or_default(),
+    }
+}
+
+// The releases, newest first, with their notes: only when the Updates page
+// asks for them.
+#[tauri::command(async)]
+pub fn list_releases() -> Result<Vec<Release>, String> {
+    let list = get_json(&format!(
+        "https://api.github.com/repos/{REPO}/releases?per_page=30"
+    ))?;
+    let text = |r: &Value, key: &str| r[key].as_str().unwrap_or_default().to_string();
+    Ok(list
+        .as_array()
+        .map(|all| {
+            all.iter()
+                .map(|r| Release {
+                    tag: text(r, "tag_name"),
+                    date: text(r, "published_at"),
+                    notes: text(r, "body"),
+                    commit: text(r, "target_commitish"),
+                })
+                .collect()
+        })
+        .unwrap_or_default())
+}
+
 // Read-only: what an update would bring, for the marker on the Update button.
 #[tauri::command(async)]
 pub fn check_update(

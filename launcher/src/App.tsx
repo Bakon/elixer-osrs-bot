@@ -6,6 +6,7 @@ import { getData } from "./lib/api"
 import { library } from "./lib/library"
 import { channelManager } from "./lib/channels"
 import { stats } from "./lib/stats"
+import { updates } from "./lib/updates"
 import { AppDataContext, type AppData } from "./AppData"
 import { AppShell } from "./shell/AppShell"
 import { ScriptsLayout } from "./pages/scripts/ScriptsLayout"
@@ -16,6 +17,7 @@ import { RunningIndex } from "./pages/running/RunningIndex"
 import { RunningLog } from "./pages/running/RunningLog"
 import { SettingsPage } from "./pages/settings/SettingsPage"
 import { StatsPage } from "./pages/stats/StatsPage"
+import { UpdatesPage } from "./pages/updates/UpdatesPage"
 
 export function App() {
 	const [data, setData] = useState<AppData | null>(null)
@@ -28,6 +30,7 @@ export function App() {
 		;(async () => {
 			await library.init()
 			await stats.init()
+			await updates.init()
 			const [scripts, simbaPath] = await Promise.all([
 				getData(),
 				invoke<string>("get_executable_path", { exe: "simba" })
@@ -75,6 +78,7 @@ export function App() {
 							<Route path=":slug" element={<RunningLog />} />
 						</Route>
 						<Route path="/stats" element={<StatsPage />} />
+						<Route path="/updates" element={<UpdatesPage />} />
 						<Route path="/settings" element={<SettingsPage />} />
 						<Route path="*" element={<Navigate to="/scripts" replace />} />
 					</Route>

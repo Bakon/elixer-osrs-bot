@@ -6,6 +6,7 @@ import { emit } from "@tauri-apps/api/event"
 import type { Channel } from "@tauri-apps/api/core"
 import { channelManager } from "../lib/channels"
 import data from "./preview-data.json"
+import pkg from "../../package.json"
 
 const CLIENTS = [
 	{ pid: 4120, hwnd: 1, name: "RuneLite", title: "RuneLite - Zezima" },
@@ -26,6 +27,18 @@ async function realData(name: string): Promise<Record<string, unknown>> {
 }
 const real = { ...(await realData("library.json")), ...(await realData("stats.json")) }
 const REAL = Object.keys(real).length > 0
+
+// The scripts and shared catalog as they are in the repo right now.
+async function realText(name: string): Promise<string | null> {
+	try {
+		const res = await fetch(`/__data/${name}`)
+		return res.ok ? await res.text() : null
+	} catch {
+		return null
+	}
+}
+const realScripts = await realText("scripts").then((text) => (text ? JSON.parse(text) : null))
+const realCatalog = await realText("script-library.json")
 
 const store: Record<string, unknown> = REAL ? real : {
 	favorites: ["gemstone-crab-slayer.simba", "motherlode-mine.simba", "run-manager.simba"].map(idOf),
@@ -139,9 +152,9 @@ mockIPC(
 		const args = (payload ?? {}) as Record<string, any>
 		switch (cmd) {
 			case "list_local_scripts":
-				return data.scripts
+				return realScripts ?? data.scripts
 			case "read_script_library":
-				return { author: true, content: data.library }
+				return { author: true, content: realCatalog ?? data.library }
 			case "get_executable_path":
 				return "C:\\Elixer\\runtime\\Simba64.exe"
 			case "list_clients":
@@ -172,6 +185,14 @@ mockIPC(
 					return new Promise(() => {})
 				}
 				return { checked: true, busy: false, updated: 0, removed: 0, error: null }
+			case "update_status":
+				return { author: REAL, commit: REAL ? "" : "882bbfd96ac772b5cb20841cebb537ff1d729cd5" }
+			case "list_releases":
+				return fetch("https://api.github.com/repos/Bakon/elixer-osrs-bot/releases?per_page=30")
+					.then((r) => (r.ok ? r.json() : Promise.reject(r.statusText)))
+					.then((list: any[]) =>
+						list.map((r) => ({ tag: r.tag_name, date: r.published_at, notes: r.body ?? "", commit: r.target_commitish }))
+					)
 			case "get_panic_hotkey":
 				return "End"
 			case "get_shared_config":
@@ -186,7 +207,7 @@ mockIPC(
 				store[args.key] = args.value
 				return null
 			case "plugin:app|version":
-				return UPDATE === "launcher" ? "2.2.18" : "2.2.19"
+				return UPDATE === "launcher" ? "2.2.18" : pkg.version
 			default:
 				return null
 		}

@@ -12,7 +12,9 @@ export default defineConfig({
 	// Tauri expects the dev server on a fixed port (see tauri.conf.json devUrl).
 	server: {
 		port: 1420,
-		strictPort: true
+		strictPort: true,
+		// A launcher build writes (and locks) files in there.
+		watch: { ignored: ["**/src-tauri/**"] }
 	},
 	clearScreen: false
 })

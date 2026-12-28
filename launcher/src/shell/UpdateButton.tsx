@@ -4,7 +4,7 @@ import { Download, RefreshCw } from "lucide-react"
 import { useAppData } from "../AppData"
 import { channelManager } from "../lib/channels"
 import { useStore } from "../lib/store"
-import { toasts } from "../lib/toasts"
+import { updates } from "../lib/updates"
 import styles from "./social.module.css"
 
 interface UpdateReport {
@@ -26,7 +26,6 @@ const CHECK_EVERY_MS = 60 * 60 * 1000
 const AFTER_STOP_MS = 30 * 1000
 const BUSY_RETRY_MS = 60 * 1000
 const MAX_NOTES = 15
-const TOAST_NOTES = 5
 
 function noteLines(notes: string[], max: number) {
 	const lines = notes.slice(0, max).map((note) => `• ${note}`)
@@ -53,11 +52,13 @@ function tooltip(info: UpdateInfo | null) {
 
 // Nothing network-related runs at startup: the launcher only checks in the
 // background (silently, so it keeps working offline). New scripts are put in
-// place on their own while no script runs, and a toast says what changed. A
+// place on their own while no script runs, and the Updates page lists what
+// changed. With automatic updates off, only a click checks and updates. A
 // new launcher marks this button instead: it needs a restart, so that update
 // runs only when the button is clicked.
 export function UpdateButton() {
 	useStore(channelManager)
+	useStore(updates)
 	const { reload } = useAppData()
 	const [busy, setBusy] = useState(false)
 	const [note, setNote] = useState("")
@@ -70,6 +71,7 @@ export function UpdateButton() {
 	const pending = !!info && info.scripts > 0
 
 	useEffect(() => {
+		if (!updates.auto) return
 		const check = () =>
 			invoke<UpdateInfo>("check_update")
 				.then(setInfo)
@@ -80,12 +82,12 @@ export function UpdateButton() {
 			clearTimeout(first)
 			clearInterval(every)
 		}
-	}, [])
+	}, [updates.auto])
 
 	// New scripts go in once nothing runs (the backend checks that again).
 	// When it can't yet, the next check or the next stop tries again.
 	useEffect(() => {
-		if (!info || !pending || running || busy) return
+		if (!updates.auto || !info || !pending || running || busy) return
 		const found = info
 		const timer = setTimeout(
 			async () => {
@@ -100,7 +102,7 @@ export function UpdateButton() {
 					if (report.busy || !report.checked) return
 					if (report.updated + report.removed > 0) {
 						await reload()
-						toasts.info("Scripts updated", noteLines(found.notes, TOAST_NOTES).join("\n"), 20_000)
+						updates.scriptsUpdated(found.notes)
 					}
 					if (!report.error) setInfo({ ...found, scripts: 0, notes: [] })
 				} catch (e) {
@@ -112,7 +114,7 @@ export function UpdateButton() {
 			ranBefore ? AFTER_STOP_MS : 0
 		)
 		return () => clearTimeout(timer)
-	}, [info, pending, running, busy, ranBefore, reload, retry])
+	}, [info, pending, running, busy, ranBefore, reload, retry, updates.auto])
 
 	const available = !!info?.launcher
 
@@ -126,12 +128,15 @@ export function UpdateButton() {
 		setBusy(true)
 		setNote("")
 		try {
+			// What changed, for the Updates page (no earlier check with automatic updates off).
+			const found = info ?? (await invoke<UpdateInfo>("check_update").catch(() => null))
 			const report = await invoke<UpdateReport>("run_update")
 			const changed = report.updated + report.removed
 			if (report.error) console.error("update:", report.error)
 			if (!report.checked) {
 				show("Git checkout: use git pull")
 			} else if (changed > 0) {
+				updates.scriptsUpdated(found?.notes ?? [])
 				// Reload so the script list picks up new and changed scripts.
 				show(`Updated ${changed} file${changed === 1 ? "" : "s"}, reloading…`)
 				setTimeout(() => location.reload(), 1500)
