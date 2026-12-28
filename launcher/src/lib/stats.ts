@@ -21,8 +21,8 @@ export interface Session {
 export const STAT_MARKER = "##elixer-stat "
 const ACCOUNT_MARKER = "account "
 
-// Runs shorter than this are a start that failed, not playtime.
-const MIN_SESSION_MS = 5_000
+// Runs shorter than this (a start that failed, a quick test) aren't kept.
+const MIN_SESSION_MS = 60_000
 // A running session's end is saved this often, so a crash loses at most this.
 const HEARTBEAT_MS = 60_000
 
@@ -44,7 +44,9 @@ class Stats extends Store {
 	async init() {
 		if (this.#store) return
 		this.#store = await storeLoad("stats.json", { autoSave: true, defaults: { sessions: [], accounts: {} } })
-		this.sessions = ((await this.#store.get("sessions")) as Session[]) ?? []
+		const sessions = ((await this.#store.get("sessions")) as Session[]) ?? []
+		this.sessions = sessions.filter((s) => s.end - s.start >= MIN_SESSION_MS)
+		if (this.sessions.length !== sessions.length) void this.#store.set("sessions", this.sessions)
 		this.accounts = ((await this.#store.get("accounts")) as Record<string, string>) ?? {}
 		this.emit()
 	}

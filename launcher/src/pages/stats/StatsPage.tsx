@@ -25,14 +25,6 @@ interface Totals {
 
 const emptyTotals = (): Totals => ({ total: 0, breaks: 0, sleeps: 0, runs: 0 })
 
-// Shorter runs (a quick test, a start that stopped right away) still add their
-// time but don't count as a run.
-const MIN_RUN_MS = 6 * 60_000
-
-function countsAsRun(s: Session) {
-	return s.end - s.start >= MIN_RUN_MS
-}
-
 function active(t: Totals) {
 	return Math.max(0, t.total - t.breaks - t.sleeps)
 }
@@ -148,7 +140,7 @@ export function StatsPage() {
 		if (account && r.account !== account) continue
 		const t = skillMap.get(r.skill) ?? emptyTotals()
 		addSpan(t, r.session, firstDay, rangeEnd)
-		if (countsAsRun(r.session)) t.runs++
+		t.runs++
 		skillMap.set(r.skill, t)
 	}
 	const skills = [...skillMap.entries()].sort((a, b) => b[1].total - a[1].total)
@@ -182,11 +174,11 @@ export function StatsPage() {
 	const activities = new Map<string, { title: string; skill: string; t: Totals }>()
 	for (const r of shown) {
 		addSpan(totals, r.session, from, to)
-		if (countsAsRun(r.session)) totals.runs++
+		totals.runs++
 
 		const a = activities.get(r.session.script) ?? { title: r.title, skill: r.skill, t: emptyTotals() }
 		addSpan(a.t, r.session, from, to)
-		if (countsAsRun(r.session)) a.t.runs++
+		a.t.runs++
 		activities.set(r.session.script, a)
 	}
 	const activityList = [...activities.values()].sort((a, b) => b.t.total - a.t.total)
@@ -344,7 +336,7 @@ export function StatsPage() {
 						</header>
 
 						<div className={styles.tiles}>
-							<Tile label="Total" value={formatHours(totals.total)} sub={`${totals.runs} runs`} />
+							<Tile label="Total" value={formatHours(totals.total)} sub={`${totals.runs} run${totals.runs === 1 ? "" : "s"}`} />
 							<Tile
 								label="Active"
 								value={formatHours(active(totals))}
