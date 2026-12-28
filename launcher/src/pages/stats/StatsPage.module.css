@@ -354,3 +354,166 @@ button.cell:hover {
 .back:hover {
 	color: var(--text-1);
 }
+
+/* Activity rows are buttons: a click shows only that activity */
+.pick {
+	width: 100%;
+	border: 0;
+	background: none;
+	font-family: inherit;
+	cursor: pointer;
+}
+
+.pick[data-selected] {
+	background: var(--gold-soft);
+	box-shadow: inset 0 0 0 1px var(--gold-line);
+}
+
+.more {
+	align-self: center;
+	padding: 4px 10px;
+	border: 0;
+	background: none;
+	color: var(--text-3);
+	font-family: inherit;
+	font-size: var(--fs-xs);
+	cursor: pointer;
+}
+
+.more:hover {
+	color: var(--text-1);
+}
+
+/* Day timeline: a row per activity, its runs as bars over 24 hours */
+.timelineHead,
+.lane {
+	display: grid;
+	grid-template-columns: 170px minmax(0, 1fr);
+	align-items: center;
+	gap: 12px;
+}
+
+.timelineHead {
+	padding: 0 4px 6px;
+	border-bottom: 1px solid var(--line-1);
+	color: var(--text-3);
+	font-size: var(--fs-micro);
+	font-weight: 600;
+	letter-spacing: 0.08em;
+	text-transform: uppercase;
+}
+
+.axis {
+	position: relative;
+	height: 12px;
+	line-height: 12px;
+	letter-spacing: 0;
+	text-transform: none;
+	font-weight: 500;
+	font-variant-numeric: tabular-nums;
+}
+
+.axis span {
+	position: absolute;
+	top: 0;
+	transform: translateX(-50%);
+	white-space: nowrap;
+}
+
+.axis span:first-child {
+	transform: none;
+}
+
+.axis span:last-child {
+	transform: translateX(-100%);
+}
+
+.lane {
+	min-height: 30px;
+	padding: 0 4px;
+}
+
+.laneLabel {
+	display: flex;
+	align-items: center;
+	gap: 10px;
+	min-width: 0;
+	color: var(--text-1);
+	font-size: var(--fs-sm);
+}
+
+.track {
+	position: relative;
+	height: 16px;
+	border-radius: 3px;
+	background:
+		linear-gradient(to right, var(--line-1) 1px, transparent 1px) 0 0 / 12.5% 100%,
+		var(--fill-1);
+}
+
+.bar {
+	position: absolute;
+	top: 0;
+	bottom: 0;
+	min-width: 2px;
+	border-radius: 3px;
+	background: rgba(224, 176, 90, 0.75);
+	overflow: hidden;
+}
+
+.bar:hover {
+	background: var(--gold-hi);
+}
+
+.pause {
+	position: absolute;
+	top: 0;
+	bottom: 0;
+}
+
+.pause[data-kind="break"] {
+	background: repeating-linear-gradient(135deg, rgba(0, 0, 0, 0.5) 0 2px, rgba(0, 0, 0, 0.25) 2px 4px);
+}
+
+.pause[data-kind="sleep"] {
+	background: rgba(0, 0, 0, 0.6);
+}
+
+.now {
+	position: absolute;
+	top: -3px;
+	bottom: -3px;
+	z-index: 1;
+	width: 2px;
+	margin-left: -1px;
+	border-radius: 1px;
+	background: var(--text-1);
+}
+
+.timelineLegend {
+	display: flex;
+	align-items: center;
+	justify-content: flex-end;
+	gap: 14px;
+	color: var(--text-3);
+	font-size: var(--fs-micro);
+}
+
+.timelineLegend > span {
+	display: inline-flex;
+	align-items: center;
+	gap: 5px;
+}
+
+.swatch {
+	position: relative;
+	width: 10px;
+	height: 10px;
+	overflow: hidden;
+	border-radius: 2px;
+	background: rgba(224, 176, 90, 0.75);
+}
+
+.swatch .pause {
+	inset: 0;
+}

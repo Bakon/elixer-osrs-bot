@@ -15,6 +15,8 @@ const DAY = 86_400_000
 const WEEKS = 53
 const MONTHS = ["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"]
 const WEEKDAYS = ["Mon", "", "Wed", "", "Fri", "", ""]
+// Runs listed over the whole year before "Show all"
+const RUN_LIMIT = 20
 
 interface Totals {
 	total: number
@@ -65,6 +67,13 @@ function addSpan(t: Totals, s: Session, from: number, to: number) {
 // them: off each time the launcher starts, kept while it runs.
 let namesShown = false
 
+interface Row {
+	session: Session
+	title: string
+	skill: string
+	account: string | null
+}
+
 interface Account {
 	key: string
 	name: string // the name it was last seen under
@@ -80,6 +89,8 @@ export function StatsPage() {
 	const [skill, setSkill] = useState<string | null>(null)
 	const [account, setAccount] = useState<string | null>(null)
 	const [day, setDay] = useState<number | null>(null)
+	const [activity, setActivity] = useState<string | null>(null)
+	const [allRuns, setAllRuns] = useState(false)
 	const [showNames, setShowNamesState] = useState(namesShown)
 	const setShowNames = (on: boolean) => {
 		namesShown = on
@@ -97,7 +108,7 @@ export function StatsPage() {
 	// Current title and skill when the script still exists, else as recorded.
 	const resolved = useMemo(
 		() =>
-			stats.sessions.map((s) => {
+			stats.sessions.map((s): Row => {
 				const script = byId.get(s.script)
 				return {
 					session: s,
@@ -155,9 +166,13 @@ export function StatsPage() {
 	const accountList = [...accountMap.entries()].sort((a, b) => b[1].total - a[1].total)
 
 	const filtered = inRange.filter((r) => (!skill || r.skill === skill) && (!account || r.account === account))
+	// A clicked activity narrows everything but the activity table itself; it
+	// lets go once the skill or account picked no longer has it.
+	const act = activity && filtered.some((r) => r.session.script === activity) ? activity : null
+	const picked = act ? filtered.filter((r) => r.session.script === act) : filtered
 
 	const days = new Map<number, Totals>()
-	for (const r of filtered) {
+	for (const r of picked) {
 		for (let d = startOfDay(Math.max(r.session.start, firstDay)); d < r.session.end; d = nextDay(d)) {
 			const t = days.get(d) ?? emptyTotals()
 			addSpan(t, r.session, d, nextDay(d))
@@ -168,31 +183,39 @@ export function StatsPage() {
 	// A clicked day narrows the tiles and tables down to that day.
 	const from = day ?? firstDay
 	const to = day === null ? rangeEnd : nextDay(day)
-	const shown = filtered.filter((r) => r.session.end > from && r.session.start < to)
+	const inView = (r: Row) => r.session.end > from && r.session.start < to
+	const shown = picked.filter(inView)
 
 	const totals = emptyTotals()
-	const activities = new Map<string, { title: string; skill: string; t: Totals }>()
 	for (const r of shown) {
 		addSpan(totals, r.session, from, to)
 		totals.runs++
+	}
 
-		const a = activities.get(r.session.script) ?? { title: r.title, skill: r.skill, t: emptyTotals() }
-		addSpan(a.t, r.session, from, to)
-		a.t.runs++
+	const activities = new Map<string, { key: string; title: string; skill: string; t: Totals }>()
+	for (const r of filtered) {
+		if (!inView(r) && r.session.script !== act) continue
+		const a = activities.get(r.session.script) ?? { key: r.session.script, title: r.title, skill: r.skill, t: emptyTotals() }
+		if (inView(r)) {
+			addSpan(a.t, r.session, from, to)
+			a.t.runs++
+		}
 		activities.set(r.session.script, a)
 	}
-	const activityList = [...activities.values()].sort((a, b) => b.t.total - a.t.total)
+	// The picked one stays listed on a day it didn't run, so it can be let go.
+	const activityList = [...activities.values()]
+		.filter((a) => a.t.runs > 0 || a.key === act)
+		.sort((a, b) => b.t.total - a.t.total)
 
-	const dayRuns =
-		day === null
-			? []
-			: [...shown]
-					.sort((a, b) => a.session.start - b.session.start)
-					.map((r) => {
-						const t = emptyTotals()
-						addSpan(t, r.session, from, to)
-						return { r, t }
-					})
+	// A day lists its runs in order; the year lists the latest first.
+	const runs = [...shown]
+		.sort((a, b) => (day === null ? b.session.start - a.session.start : a.session.start - b.session.start))
+		.map((r) => {
+			const t = emptyTotals()
+			addSpan(t, r.session, from, to)
+			return { r, t }
+		})
+	const listedRuns = day === null && !allRuns ? runs.slice(0, RUN_LIMIT) : runs
 
 	const columns: { day: number; t?: Totals }[][] = []
 	for (let w = 0, d = firstDay; w < WEEKS; w++) {
@@ -212,7 +235,8 @@ export function StatsPage() {
 	}
 
 	const activeDays = [...days.entries()].filter(([d, t]) => d >= from && d < to && t.total > 0).length
-	const scope = (skill ? (CATEGORIES[skill]?.name ?? "Other") : "All skills") + (account ? ` · ${label(account)}` : "")
+	const what = act ? activities.get(act)!.title : skill ? (CATEGORIES[skill]?.name ?? "Other") : "All skills"
+	const scope = what + (account ? ` · ${label(account)}` : "")
 	const others = [...accounts.values()].filter((a) => a.key !== account).sort((a, b) => a.name.localeCompare(b.name))
 
 	return (
@@ -413,7 +437,13 @@ export function StatsPage() {
 								activityList.map((a) => {
 									const cat = CATEGORIES[a.skill]
 									return (
-										<div key={a.title + a.skill} className={styles.tableRow}>
+										<button
+											key={a.key}
+											className={`${styles.tableRow} ${styles.pick}`}
+											data-selected={act === a.key ? "" : undefined}
+											title={act === a.key ? "Show every activity again" : "Show only this activity"}
+											onClick={() => setActivity(act === a.key ? null : a.key)}
+										>
 											<span className={styles.activity}>
 												<span className={styles.rowIcon}>{cat && <img src={cat.icon} alt="" />}</span>
 												<span className={frame.truncate}>{a.title}</span>
@@ -425,13 +455,17 @@ export function StatsPage() {
 											<span className={styles.strong}>{formatHours(active(a.t))}</span>
 											<span>{formatHours(a.t.breaks)}</span>
 											<span>{formatHours(a.t.sleeps)}</span>
-										</div>
+										</button>
 									)
 								})
 							)}
 						</section>
 
-						{dayRuns.length > 0 && (
+						{day !== null && shown.length > 0 && (
+							<Timeline rows={shown} from={from} to={to} label={label} />
+						)}
+
+						{runs.length > 0 && (
 							<section className={styles.card}>
 								<div className={styles.tableHead}>
 									<span>Runs</span>
@@ -440,7 +474,7 @@ export function StatsPage() {
 									<span>Breaks</span>
 									<span>Sleeps</span>
 								</div>
-								{dayRuns.map(({ r, t }) => {
+								{listedRuns.map(({ r, t }) => {
 									const cat = CATEGORIES[r.skill]
 									return (
 										<div key={`${r.session.start}-${r.session.script}`} className={styles.tableRow}>
@@ -448,8 +482,7 @@ export function StatsPage() {
 												<span className={styles.rowIcon}>{cat && <img src={cat.icon} alt="" />}</span>
 												<span className={frame.truncate}>{r.title}</span>
 												<span className={styles.runs}>
-													{clock(r.session.start, from)}–
-													{stats.isLive(r.session) ? "now" : clock(r.session.end, from)}
+													{runSpan(r.session, day)}
 													{r.account ? ` · ${label(r.account)}` : ""}
 												</span>
 											</span>
@@ -460,6 +493,11 @@ export function StatsPage() {
 										</div>
 									)
 								})}
+								{listedRuns.length < runs.length && (
+									<button className={styles.more} onClick={() => setAllRuns(true)}>
+										Show all {runs.length} runs
+									</button>
+								)}
 							</section>
 						)}
 					</div>
@@ -484,10 +522,118 @@ function longDate(day: number) {
 }
 
 // Time of day; with the date when it falls on another day than the one shown.
-function clock(t: number, day: number) {
+function clock(t: number, day: number | null) {
 	const d = new Date(t)
 	const time = d.toLocaleTimeString("en-GB", { hour: "2-digit", minute: "2-digit" })
 	return startOfDay(t) === day ? time : `${d.getDate()} ${MONTHS[d.getMonth()]} ${time}`
+}
+
+// When a run ran: on a day just the times, over the year with its date.
+function runSpan(s: Session, day: number | null) {
+	const end = stats.isLive(s) ? "now" : clock(s.end, day ?? startOfDay(s.start))
+	return `${clock(s.start, day)}–${end}`
+}
+
+// A row per activity (and account, when more than one ran), each run a bar
+// over the day's 24 hours with its breaks and sleeps in it.
+function Timeline({ rows, from, to, label }: { rows: Row[]; from: number; to: number; label: (key: string) => string }) {
+	const lanes = new Map<string, Row[]>()
+	for (const r of [...rows].sort((a, b) => a.session.start - b.session.start)) {
+		const key = `${r.session.script}|${r.account ?? ""}`
+		lanes.set(key, [...(lanes.get(key) ?? []), r])
+	}
+	const severalAccounts = new Set(rows.map((r) => r.account)).size > 1
+	const x = (t: number) => ((Math.min(Math.max(t, from), to) - from) / (to - from)) * 100
+	const ticks = [0, 3, 6, 9, 12, 15, 18, 21, 24].map((h) => {
+		const d = new Date(from)
+		d.setHours(h, 0, 0, 0)
+		return { h, at: x(d.getTime()) }
+	})
+	const now = Date.now()
+	const nowAt = now > from && now < to ? x(now) : null
+
+	return (
+		<section className={styles.card}>
+			<div className={styles.timelineHead}>
+				<span>Timeline</span>
+				<div className={styles.axis}>
+					{ticks.map(({ h, at }) => (
+						<span key={h} style={{ left: `${at}%` }}>
+							{String(h).padStart(2, "0")}:00
+						</span>
+					))}
+				</div>
+			</div>
+			{[...lanes.entries()].map(([key, lane]) => {
+				const first = lane[0]
+				const cat = CATEGORIES[first.skill]
+				return (
+					<div key={key} className={styles.lane}>
+						<span className={styles.laneLabel}>
+							<span className={styles.rowIcon}>{cat && <img src={cat.icon} alt="" />}</span>
+							<span className={frame.truncate}>
+								{first.title}
+								{severalAccounts && first.account ? ` · ${label(first.account)}` : ""}
+							</span>
+						</span>
+						<div className={styles.track}>
+							{nowAt !== null && <span className={styles.now} style={{ left: `${nowAt}%` }} />}
+							{lane.map((r) => {
+								const s = r.session
+								const start = Math.max(s.start, from)
+								const end = Math.min(s.end, to)
+								const t = emptyTotals()
+								addSpan(t, s, from, to)
+								return (
+									<span
+										key={s.start}
+										className={styles.bar}
+										style={{ left: `${x(start)}%`, width: `${x(end) - x(start)}%` }}
+										title={`${r.title} · ${runSpan(s, from)} · ${formatHours(t.total)} (${formatHours(active(t))} active, ${formatHours(t.breaks)} breaks, ${formatHours(t.sleeps)} sleeps)`}
+									>
+										{s.pauses?.map((p) => {
+											const ps = Math.max(p.start, start)
+											const pe = Math.min(p.end, end)
+											if (pe <= ps) return null
+											return (
+												<span
+													key={p.start}
+													className={styles.pause}
+													data-kind={p.kind}
+													style={{
+														left: `${((ps - start) / (end - start)) * 100}%`,
+														width: `${((pe - ps) / (end - start)) * 100}%`
+													}}
+												/>
+											)
+										})}
+									</span>
+								)
+							})}
+						</div>
+					</div>
+				)
+			})}
+			<div className={styles.timelineLegend}>
+				<span>
+					<i className={styles.swatch} />
+					Active
+				</span>
+				<span>
+					<i className={styles.swatch}>
+						<i className={styles.pause} data-kind="break" />
+					</i>
+					Break
+				</span>
+				<span>
+					<i className={styles.swatch}>
+						<i className={styles.pause} data-kind="sleep" />
+					</i>
+					Sleep
+				</span>
+			</div>
+		</section>
+	)
 }
 
 function percent(part: number, whole: number) {

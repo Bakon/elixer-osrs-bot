@@ -16,6 +16,13 @@ export interface Session {
 	breakMs: number
 	sleepMs: number
 	character?: string // name of the logged-in character, once the script has read it
+	pauses?: Pause[] // when the breaks and sleeps were (runs before this was kept have none)
+}
+
+export interface Pause {
+	kind: "break" | "sleep"
+	start: number
+	end: number
 }
 
 export const STAT_MARKER = "##elixer-stat "
@@ -174,6 +181,12 @@ class Stats extends Store {
 		const ms = Math.max(0, at - open.pauseStart)
 		if (open.pause === "break") open.session.breakMs += ms
 		else open.session.sleepMs += ms
+		// The heartbeat closes and reopens a running pause every minute: those
+		// pieces join up into one.
+		const pauses = (open.session.pauses ??= [])
+		const last = pauses[pauses.length - 1]
+		if (last && last.kind === open.pause && last.end === open.pauseStart) last.end = at
+		else if (at > open.pauseStart) pauses.push({ kind: open.pause, start: open.pauseStart, end: at })
 		open.pause = null
 	}
 

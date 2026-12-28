@@ -46,14 +46,21 @@ function sampleSessions() {
 			const [url, title, skill] = picks[Math.floor(rand() * picks.length)]
 			const start = now - day * 86_400_000 - rand() * 50_000_000 - 3_600_000
 			const length = (0.5 + rand() * 4) * 3_600_000
+			const end = Math.min(now, start + length)
+			const pauses: { kind: string; start: number; end: number }[] = []
+			for (let p = start + (20 + rand() * 40) * 60_000; p < end - 600_000; p += (40 + rand() * 60) * 60_000) {
+				pauses.push({ kind: rand() < 0.15 ? "sleep" : "break", start: p, end: Math.min(end, p + (3 + rand() * 12) * 60_000) })
+			}
+			const pausedMs = (kind: string) => pauses.filter((p) => p.kind === kind).reduce((n, p) => n + p.end - p.start, 0)
 			sessions.push({
 				script: idOf(url),
 				title,
 				skill,
 				start,
-				end: Math.min(now, start + length),
-				breakMs: length * (0.08 + rand() * 0.1),
-				sleepMs: rand() < 0.2 ? length * 0.25 : 0,
+				end,
+				breakMs: pausedMs("break"),
+				sleepMs: pausedMs("sleep"),
+				pauses,
 				character: day > 200 ? "Elix Old" : rand() < 0.75 ? "Elix Iron" : "Elix Alt"
 			})
 		}
