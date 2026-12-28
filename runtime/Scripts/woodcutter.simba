@@ -1,5 +1,5 @@
 {$DEFINE SCRIPT_ID := 'woodcutter'}
-{$DEFINE SCRIPT_REVISION := '2'}
+{$DEFINE SCRIPT_REVISION := '3'}
 {$IFDEF WINDOWS}{$DEFINE SCRIPT_GUI}{$ENDIF}
 {$I SRL-T/main.simba}
 {$I WaspLib/main.simba}
@@ -31,7 +31,7 @@ type
 var
   CurrentTree: ETree := ETree.TEAK_TREE;
   TreeLocation: ETreeLocation := ETreeLocation.PRIFDDINAS;
-  PowerCut: Boolean := True;
+  PowerCut: Boolean := False;
   DoFletch: Boolean := False;
   UseSawmill: Boolean := False;
   PickNests: Boolean := True;
@@ -873,7 +873,7 @@ begin
 
   Self.Config.Put('tree', Self.TreeSelector.GetItemIndex());
   Self.Config.Put('location', Self.LocationSelector.GetItemIndex());
-  Self.Config.Put('powercut', PowerCut);
+  Self.Config.Put('powercut-mode', PowerCut);
   Self.Config.Put('sawmill', UseSawmill);
   Self.Config.Put('fletch', DoFletch);
   Self.Config.Put('nests', PickNests);
@@ -972,8 +972,9 @@ begin
 
   if Self.Config.Has('tree') then
     CurrentTree := ETree(Self.Config.GetInt('tree'));
-  if Self.Config.Has('powercut') then
-    PowerCut := Self.Config.GetBoolean('powercut');
+  // A new key: the old one mostly held the old default (on), and it is off now.
+  if Self.Config.Has('powercut-mode') then
+    PowerCut := Self.Config.GetBoolean('powercut-mode');
   if Self.Config.Has('sawmill') then
     UseSawmill := Self.Config.GetBoolean('sawmill');
   if Self.Config.Has('fletch') then

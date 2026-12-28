@@ -824,13 +824,13 @@
 			"id": "woodcutter",
 			"url": "woodcutter.simba",
 			"title": "Woodcutter",
-			"description": "Local script - revision 2.",
+			"description": "Local script - revision 3.",
 			"content": "",
 			"published": true,
 			"protected": {
 				"username": "local",
 				"avatar": "",
-				"revision": 2,
+				"revision": 3,
 				"updated_at": 0
 			},
 			"metadata": {
