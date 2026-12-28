@@ -3,8 +3,13 @@
 An Old School RuneScape bot for Windows 10/11: a launcher with a library of
 scripts for most skills. Pick a script, pick your RuneLite window, press Run.
 
-- **Works fully offline.** Everything runs on your own PC. No sign-up, and
-  no internet needed to bot.
+- **Sends nothing about you.** No sign-up, no database, no tracking. Your
+  logins, settings and stats stay on your own PC; everything else is in this
+  public repo. Otherwise it only downloads public data, such as updates from
+  GitHub and Grand Exchange prices from the OSRS Wiki. Two optional extras do
+  send data, and only once you set them up yourself: AI chat replies (to
+  Anthropic, with your own API key) and Discord notifications (to your own
+  webhook).
 - **Updates by itself.** New and fixed scripts arrive on their own, but never
   while a script is running. A new launcher version waits for your click on
   Update.
