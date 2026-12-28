@@ -211,6 +211,10 @@
 		"woodcutter": {
 			"category": "woodcutting",
 			"title": "Woodcutting"
+		},
+		"magic": {
+			"category": "magic",
+			"title": "Magic (Normals)"
 		}
 	}
 }

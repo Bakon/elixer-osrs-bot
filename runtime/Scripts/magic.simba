@@ -1,0 +1,777 @@
+{$DEFINE SCRIPT_ID := 'magic'}
+{$DEFINE SCRIPT_REVISION := '1'}
+{$IFNDEF SCRIPT_CHAIN}
+  {$DEFINE SCRIPT_GUI}
+  {$I SRL-T/main.simba}
+  {$I WaspLib/main.simba}
+  {$I WaspLib/optional/handlers/alchhandler.simba}
+{$ENDIF}
+
+(*
+Magic (Normals)
+===============
+Magic training on the standard spellbook. Pick the method with "Method"
+in the Script Settings tab; only the options of that method are shown.
+
+Alching
+-------
+Casts High or Low Level Alchemy on every item in your inventory that is
+on the alch list (noted or unnoted) until none are left.
+- Alch list: edit it in the Alchemy Settings tab. If you clear it, the
+  default list comes back on the next start.
+- Walk to GE (Varrock only): walks to the Grand Exchange booths first.
+  Only works when you start somewhere in Varrock.
+- Alch warning threshold: when the game asks you to confirm an alch,
+  the in-game alchemy value warning is raised to this amount.
+Requirements: Magic 21 (Low Level Alchemy) or 55 (High Level Alchemy),
+nature runes, and fire runes or a fire staff.
+Setup: nature runes and the items to alch in your inventory, the fire
+staff equipped (or fire runes in the inventory).
+
+Enchanting
+----------
+Enchants rings, necklaces, bracelets and amulets from opal to zenyte at
+a bank: withdraws cosmic runes and the jewellery, casts the matching
+enchant spell (Lvl-1 to Lvl-7) on every piece, banks the enchanted
+jewellery and repeats until the bank and the collection box run out.
+- Bank: the bank you are using.
+- Gem type and Jewel type: the jewellery to enchant.
+Requirements: the Magic level for the enchant spell, cosmic runes and
+the jewellery in the bank, and the other runes the spell needs from an
+equipped staff, a rune pouch or a stack in your inventory.
+Setup: start at or next to the selected bank.
+
+Both methods
+------------
+Antiban, breaks, sleep and the stop limits are set in the Antiban
+Manager and General Settings tabs. Your choices are remembered for the
+next run.
+*)
+
+type
+  EMagicMethod = (ALCHING, ENCHANTING);
+
+const
+  GEM_TYPE: TStringArray = [
+    'Opal', 'Jade', 'Red topaz', 'Sapphire', 'Emerald', 'Ruby',
+    'Diamond', 'Dragonstone', 'Onyx', 'Zenyte'
+  ];
+
+  JEWELRY_TYPE: TStringArray = ['Ring', 'Necklace', 'Bracelet', 'Amulet'];
+
+var
+  CurrentMethod: EMagicMethod := EMagicMethod.ALCHING;
+
+  AlchSpell: ESpell := ESpell.HIGH_LEVEL_ALCHEMY;
+  LossProtection: Boolean := True;
+  WalkGE: Boolean := True;
+  AlchWarningThreshold: Int32 := 50000;
+
+  CurrentBank: EBankChunk = EBankChunk.GRAND_EXCHANGE;
+  CurrentJewel: TItem = 'Ruby necklace';
+
+type
+  EMagicState = (
+    LEVEL_UP,
+    CLOSE_CONTEXT,
+
+    OPEN_BANK,
+    WITHDRAW_RUNES,
+    WITHDRAW_COINS,
+    WITHDRAW_JEWELLERY,
+    DEPOSIT_PRODUCT,
+
+    OPEN_COLLECT,
+    HANDLE_COLLECT,
+    CLOSE_INTERFACE,
+
+    WALK_TO_GE,
+    CAST_ALCHEMY,
+    WAIT_ALCH,
+
+    OPEN_MAGIC,
+    OPEN_INVENTORY,
+    CAST_ENCHANT,
+    ENCHANT_JEWELLERY,
+    CANCEL_SPELL,
+    WAIT_ENCHANT,
+
+    OUT_OF_ITEMS,
+    OUT_OF_SUPPLIES,
+    END_SCRIPT
+  );
+
+  TMagicScript = record(TBaseBankScript)
+    State: EMagicState;
+
+    Runes, Coins, RegularJewel, EnchantedJewel: TBankItem;
+    CollectItems: TItemArray;
+
+    GEObj: TGameObjectV2;
+    InGE: Boolean;
+
+    EnchantSpell: ESpell;
+    IsEnchanting: Boolean;
+  end;
+
+procedure TAntiban.Setup(); override;
+begin
+  Self.Skills := [ESkill.MAGIC, ESkill.TOTAL];
+
+  case CurrentMethod of
+    EMagicMethod.ALCHING:
+      begin
+        Self.MinZoom := 10;
+        Self.MaxZoom := 90;
+      end;
+
+    EMagicMethod.ENCHANTING:
+      begin
+        Self.MinZoom := 15;
+        Self.MaxZoom := 85;
+      end;
+  end;
+
+  inherited;
+end;
+
+
+procedure TMagicScript.SetupAlching();
+begin
+  if WalkGE then
+  begin
+    Map.SetupChunk(EChunk.VARROCK);
+    Objects.Setup(Map.Objects(), @Map.Walker);
+    Self.GEObj := Objects.Get('Grand Exchange booth');
+  end;
+
+  Self.Runes := TBankItem.Setup('Nature rune', Bank.QUANTITY_ALL, False);
+  Self.Coins := TBankItem.Setup('Coins', Bank.QUANTITY_ALL, False);
+  Self.CollectItems := ['Coins', 'Nature rune'];
+end;
+
+procedure TMagicScript.SetEnchantSpell();
+var
+  itemStr: String;
+begin
+  itemStr := ToStr(CurrentJewel);
+
+  if itemStr.ContainsAny(['Opal', 'Sapphire']) then
+    Self.EnchantSpell := ESpell.LVL1_ENCHANT
+  else if itemStr.ContainsAny(['Jade', 'Emerald']) then
+    Self.EnchantSpell := ESpell.LVL2_ENCHANT
+  else if itemStr.ContainsAny(['Topaz', 'Ruby']) then
+    Self.EnchantSpell := ESpell.LVL3_ENCHANT
+  else if itemStr.Contains('Diamond') then
+    Self.EnchantSpell := ESpell.LVL4_ENCHANT
+  else if itemStr.Contains('Dragon') then
+    Self.EnchantSpell := ESpell.LVL5_ENCHANT
+  else if itemStr.Contains('Onyx') then
+    Self.EnchantSpell := ESpell.LVL6_ENCHANT
+  else if itemStr.Contains('Zenyte') then
+    Self.EnchantSpell := ESpell.LVL7_ENCHANT;
+end;
+
+procedure TMagicScript.SetupJewels();
+var
+  itemStr: String;
+  enchantedItem: TItem;
+begin
+  itemStr := ToStr(CurrentJewel);
+
+  if itemStr.Contains('Opal') then
+  begin
+    if itemStr.Contains('ring') then
+      enchantedItem := 'Ring of pursuit'
+    else if itemStr.Contains('necklace') then
+      enchantedItem := 'Dodgy necklace'
+    else if itemStr.Contains('bracelet') then
+      enchantedItem := 'Expeditious bracelet'
+    else if itemStr.Contains('amulet') then
+      enchantedItem := 'Amulet of bounty';
+  end
+
+  else if itemStr.Contains('Jade') then
+  begin
+    if itemStr.Contains('ring') then
+      enchantedItem := 'Ring of returning(5)'
+    else if itemStr.Contains('necklace') then
+      enchantedItem := 'Necklace of passage(5)'
+    else if itemStr.Contains('bracelet') then
+      enchantedItem := 'Flamtaer bracelet'
+    else if itemStr.Contains('amulet') then
+      enchantedItem := 'Amulet of Chemistry';
+  end
+
+  else if itemStr.Contains('Topaz') then
+  begin
+    if itemStr.Contains('ring') then
+      enchantedItem := 'Efaritay''s aid'
+    else if itemStr.Contains('necklace') then
+      enchantedItem := 'Necklace of faith'
+    else if itemStr.Contains('bracelet') then
+      enchantedItem := 'Bracelet of slaughter'
+    else if itemStr.Contains('amulet') then
+      enchantedItem := 'Burning amulet(5)';
+  end
+
+  else if itemStr.Contains('Sapphire') then
+  begin
+    if itemStr.Contains('ring') then
+      enchantedItem := 'Ring of recoil'
+    else if itemStr.Contains('necklace') then
+      enchantedItem := 'Games necklace(8)'
+    else if itemStr.Contains('bracelet') then
+      enchantedItem := 'Bracelet of clay'
+    else if itemStr.Contains('amulet') then
+      enchantedItem := 'Amulet of magic';
+  end
+
+  else if itemStr.Contains('Emerald') then
+  begin
+    if itemStr.Contains('ring') then
+      enchantedItem := 'Ring of dueling(8)'
+    else if itemStr.Contains('necklace') then
+      enchantedItem := 'Binding necklace'
+    else if itemStr.Contains('bracelet') then
+      enchantedItem := 'Castle wars bracelet(3)'
+    else if itemStr.Contains('amulet') then
+      enchantedItem := 'Amulet of defence';
+  end
+
+  else if itemStr.Contains('Ruby') then
+  begin
+    if itemStr.Contains('ring') then
+      enchantedItem := 'Ring of forging'
+    else if itemStr.Contains('necklace') then
+      enchantedItem := 'Digsite pendant (5)'
+    else if itemStr.Contains('bracelet') then
+      enchantedItem := 'Inoculation bracelet'
+    else if itemStr.Contains('amulet') then
+      enchantedItem := 'Amulet of strength';
+  end
+
+  else if itemStr.Contains('Diamond') then
+  begin
+    if itemStr.Contains('ring') then
+      enchantedItem := 'Ring of life'
+    else if itemStr.Contains('necklace') then
+      enchantedItem := 'Phoenix necklace'
+    else if itemStr.Contains('bracelet') then
+      enchantedItem := 'Abyssal bracelet(5)'
+    else if itemStr.Contains('amulet') then
+      enchantedItem := 'Amulet of power';
+  end
+
+  else if itemStr.Contains('Dragon') then
+  begin
+    if itemStr.Contains('ring') then
+      enchantedItem := 'Ring of wealth'
+    else if itemStr.Contains('necklace') then
+      enchantedItem := 'Skills necklace'
+    else if itemStr.Contains('bracelet') then
+      enchantedItem := 'Combat bracelet'
+    else if itemStr.Contains('amulet') then
+      enchantedItem := 'Amulet of glory';
+  end
+
+  else if itemStr.Contains('Onyx') then
+  begin
+    if itemStr.Contains('ring') then
+      enchantedItem := 'Ring of stone'
+    else if itemStr.Contains('necklace') then
+      enchantedItem := 'Berserker necklace'
+    else if itemStr.Contains('bracelet') then
+      enchantedItem := 'Regen bracelet'
+    else if itemStr.Contains('amulet') then
+      enchantedItem := 'Amulet of fury';
+  end
+
+  else if itemStr.Contains('Zenyte') then
+  begin
+    if itemStr.Contains('ring') then
+      enchantedItem := 'Ring of suffering'
+    else if itemStr.Contains('necklace') then
+      enchantedItem := 'Necklace of anguish'
+    else if itemStr.Contains('bracelet') then
+      enchantedItem := 'Tormented bracelet'
+    else if itemStr.Contains('amulet') then
+      enchantedItem := 'Amulet of torture';
+  end;
+
+  Self.RegularJewel := TBankItem.Setup(CurrentJewel, Bank.QUANTITY_ALL, False);
+  Self.EnchantedJewel := TBankItem.Setup(enchantedItem, Bank.QUANTITY_ALL, False);
+end;
+
+procedure TMagicScript.SetupEnchanting();
+begin
+  Map.SetupChunk(CurrentBank.Get());
+  Objects.Setup(Map.Objects(), @Map.Walker);
+  NPCs.Setup(Map.NPCs(), @Map.Walker);
+
+  Self.Runes := TBankItem.Setup('Cosmic rune', Bank.QUANTITY_ALL, False);
+  Self.SetEnchantSpell();
+  Self.SetupJewels();
+  Self.CollectItems := [Self.RegularJewel.Item, Self.Runes.Item];
+
+  Self.ActionProfit :=
+    ItemData.GetAverage(Self.EnchantedJewel.Item) -
+    (ItemData.GetAverage(Self.Runes.Item) +
+     ItemData.GetAverage(Self.RegularJewel.Item));
+end;
+
+procedure TMagicScript.Init(maxActions: UInt32; maxTime: UInt64); override;
+begin
+  Self.Name := 'Magic';
+
+  inherited;
+
+  if not Magic.IsSpellBook(ESpellBook.STANDARD) then
+    Self.Fatal('Not on the standard spellbook.');
+
+  case CurrentMethod of
+    EMagicMethod.ALCHING:    Self.SetupAlching();
+    EMagicMethod.ENCHANTING: Self.SetupEnchanting();
+  end;
+end;
+
+
+function TMagicScript.HandleAlchWarning(): Boolean;
+begin
+  if Chat.HasContinue() then
+    Chat.ClickContinue();
+  Chat.ClickOption('Cancel the', False);
+
+  if not Magic.Open() then
+    Exit;
+
+  if Magic.ClickSpell(AlchSpell) and ChooseOption.IsOpen() then
+    ChooseOption.Select('Warnings');
+
+  WaitUntil(Chat.HasContinue(), 50, 2000);
+  Chat.ClickContinue();
+  WaitUntil(Chat.ClickOption('Set value', False), 50, 3000);
+  Wait(2000);
+  Result := Chat.AnswerQuery('Set value threshold for', ToStr(AlchWarningThreshold), 1000);
+  WaitUntil(Chat.HasContinue(), 50, 2000);
+  Chat.ClickContinue();
+  WaitUntil(Chat.ClickOption('Cancel', False), 50, 3000);
+  Wait(2000);
+end;
+
+function TMagicScript.CastAlchemy(attempts: Int32 = 0): Boolean;
+begin
+  Result := RSAlchHandler.CastAlchemy(AlchSpell = ESpell.HIGH_LEVEL_ALCHEMY, True);
+
+  if Chat.HasContinue() then
+    Self.HandleAlchWarning();
+
+  if attempts > 5 then
+    TerminateScript('Can''t cast alchemy for some reason.');
+  if not Result and GameClient.IsLoggedIn() then
+    Self.CastAlchemy(Inc(attempts));
+
+  if Result then
+  begin
+    Self.TotalActions += 1;
+    Self.TotalProfit := RSAlchHandler.TotalProfit;
+  end;
+end;
+
+
+function TMagicScript.EnchantJewel(): Boolean;
+begin
+  XPBar.EarnedXP();
+  if Inventory.ClickItem(Self.RegularJewel.Item, '>') then
+    Result := WaitUntil(Magic.IsOpen() or XPBar.EarnedXP(), 300, 6000);
+
+  Self.IsEnchanting := Result;
+end;
+
+function TMagicScript.DepositJewellery(): Boolean;
+var
+  itemCount: Int32;
+begin
+  itemCount := Inventory.CountItem(Self.EnchantedJewel.Item);
+
+  if Bank.DepositItem(Self.EnchantedJewel, True) then
+    Result := WaitUntil(Inventory.CountItem(Self.EnchantedJewel.Item) = 0, 100, 3000);
+
+  if Result then
+  begin
+    Self.TotalActions += itemCount;
+    Self.TotalProfit := Self.TotalActions * Self.ActionProfit;
+  end;
+end;
+
+
+function TMagicScript.GetAlchState(): EMagicState;
+begin
+  if RSAlchHandler.Disabled then
+    Exit(EMagicState.OUT_OF_ITEMS);
+
+  if ChooseOption.IsOpen() then
+    Exit(EMagicState.CLOSE_CONTEXT);
+
+  if GameInterface.IsOpen() then
+  begin
+    if Bank.IsOpen() then
+    begin
+      if not Inventory.ContainsItem(Self.Runes.Item) then
+        Exit(EMagicState.WITHDRAW_RUNES);
+
+      if not Inventory.ContainsItem(Self.Coins.Item) then
+        Exit(EMagicState.WITHDRAW_COINS);
+
+      Exit(EMagicState.CLOSE_INTERFACE);
+    end;
+
+    if CollectBox.IsOpen() then
+    begin
+      if Self.CollectEmpty then
+        Exit(EMagicState.CLOSE_INTERFACE);
+      Exit(EMagicState.HANDLE_COLLECT);
+    end;
+
+    Exit(EMagicState.CLOSE_INTERFACE);
+  end;
+
+  if WalkGE and not Self.InGE then
+  begin
+    Self.InGE := Map.InRange(Self.GEObj.Coordinates, 30);
+    if not Self.InGE then
+      Exit(EMagicState.WALK_TO_GE);
+  end;
+
+  if RSAlchHandler.Timer.TimeRemaining() >= Random(300, 1800) then
+    Exit(EMagicState.WAIT_ALCH);
+
+  Result := EMagicState.CAST_ALCHEMY;
+end;
+
+function TMagicScript.GetEnchantState(): EMagicState;
+begin
+  if Chat.LeveledUp() then
+  begin
+    Self.IsEnchanting := False;
+    Exit(EMagicState.LEVEL_UP);
+  end;
+
+  if GameInterface.IsOpen() then
+  begin
+    Self.IsEnchanting := False;
+    Self.HoveringBank := False;
+
+    if Bank.IsOpen() then
+    begin
+      if Inventory.ContainsItem(Self.EnchantedJewel.Item) then
+        Exit(EMagicState.DEPOSIT_PRODUCT);
+
+      if Self.BankEmpty or Inventory.ContainsAll([Self.Runes.Item, Self.RegularJewel.Item]) then
+        Exit(EMagicState.CLOSE_INTERFACE);
+
+      if not Inventory.ContainsItem(Self.Runes.Item) then
+        Exit(EMagicState.WITHDRAW_RUNES);
+
+      if not Inventory.ContainsItem(Self.RegularJewel.Item) then
+        Exit(EMagicState.WITHDRAW_JEWELLERY);
+    end;
+
+    if CollectBox.IsOpen() then
+    begin
+      if Self.CollectEmpty or Inventory.ContainsAll([Self.Runes.Item, Self.RegularJewel.Item]) then
+        Exit(EMagicState.CLOSE_INTERFACE);
+      Exit(EMagicState.HANDLE_COLLECT);
+    end;
+
+    Exit(EMagicState.CLOSE_INTERFACE);
+  end;
+
+  if Inventory.IsOpen() then
+  begin
+    if Inventory.ContainsAll([Self.Runes.Item, Self.RegularJewel.Item]) then
+    begin
+      if MainScreen.IsUpText('>') then
+        Exit(EMagicState.ENCHANT_JEWELLERY);
+      if Self.IsEnchanting then
+        Exit(EMagicState.WAIT_ENCHANT);
+      Exit(EMagicState.OPEN_MAGIC);
+    end;
+
+    if MainScreen.IsUpText('>') then
+      Exit(EMagicState.CANCEL_SPELL);
+
+    if Self.BankEmpty and Self.CollectEmpty then
+      Exit(EMagicState.OUT_OF_SUPPLIES);
+
+    if Self.BankEmpty then
+      Exit(EMagicState.OPEN_COLLECT);
+
+    Exit(EMagicState.OPEN_BANK);
+  end;
+
+  if Magic.IsOpen() then
+  begin
+    if Self.IsEnchanting or Magic.IsSelected(Self.EnchantSpell) then
+      Exit(EMagicState.OPEN_INVENTORY);
+    Exit(EMagicState.CAST_ENCHANT);
+  end;
+
+  Result := EMagicState.OPEN_MAGIC;
+end;
+
+function TMagicScript.GetState(): EMagicState;
+begin
+  if WL.Activity.IsFinished() then
+    Exit(EMagicState.END_SCRIPT);
+
+  case CurrentMethod of
+    EMagicMethod.ALCHING:    Result := Self.GetAlchState();
+    EMagicMethod.ENCHANTING: Result := Self.GetEnchantState();
+  end;
+end;
+
+
+function TMagicScript.Terminate(): Boolean; override;
+begin
+  if CurrentMethod = EMagicMethod.ALCHING then
+    Exit(True);
+
+  if inherited then
+    for 0 to 5 do
+      if Result := Bank.WithdrawItem(Self.EnchantedJewel, True) then
+        Break;
+end;
+
+procedure TMagicScript.Run(maxActions: UInt32; maxTime: UInt64);
+begin
+  Self.Init(maxActions, maxTime);
+
+  repeat
+    Self.State := Self.GetState();
+    Self.SetAction(ToStr(Self.State));
+
+    case Self.State of
+      EMagicState.LEVEL_UP: Chat.HandleLevelUp();
+      EMagicState.CLOSE_CONTEXT: ChooseOption.Close();
+
+      EMagicState.OPEN_BANK: Banks.WalkOpen();
+      EMagicState.WITHDRAW_RUNES: Self.Withdraw(Self.Runes);
+      EMagicState.WITHDRAW_COINS: Self.Withdraw(Self.Coins);
+      EMagicState.WITHDRAW_JEWELLERY: Self.Withdraw(Self.RegularJewel);
+      EMagicState.DEPOSIT_PRODUCT: Self.DepositJewellery();
+
+      EMagicState.OPEN_COLLECT: CollectBoxes.WalkOpen();
+      EMagicState.HANDLE_COLLECT: Self.HandleCollectBox(Self.CollectItems);
+      EMagicState.CLOSE_INTERFACE: GameInterface.Close();
+
+      EMagicState.WALK_TO_GE: Self.InGE := Map.Walker.WebWalk(Self.GEObj.Coordinates, 10, 0.2);
+      EMagicState.WAIT_ALCH: Wait(100);
+      EMagicState.CAST_ALCHEMY: Self.CastAlchemy();
+
+      EMagicState.OPEN_MAGIC: Magic.Open();
+      EMagicState.OPEN_INVENTORY: Inventory.Open();
+      EMagicState.CAST_ENCHANT: Magic.CastSpell(Self.EnchantSpell);
+      EMagicState.ENCHANT_JEWELLERY: Self.EnchantJewel();
+      EMagicState.CANCEL_SPELL: Magic.Deselect();
+      EMagicState.WAIT_ENCHANT: Self.IsEnchanting := XPBar.WaitXP(5000);
+
+      EMagicState.OUT_OF_ITEMS, EMagicState.OUT_OF_SUPPLIES, EMagicState.END_SCRIPT: Break;
+    end;
+
+    Self.DoAntiban();
+  until Self.ShouldStop();
+
+  if not Self.Terminate() then
+    Self.Fatal('Didn''t terminate properly. Stopping execution.');
+end;
+
+var
+  MagicScript: TMagicScript;
+
+{$IFNDEF SCRIPT_CHAIN}
+{$IFDEF SCRIPT_GUI}
+type
+  TMagicConfig = record(TScriptForm)
+    MethodSelector: TLabeledCombobox;
+
+    AlchSpellSelector: TLabeledCombobox;
+    PreventLossCheckbox: TLabeledCheckbox;
+    WalkGECheckbox: TLabeledCheckbox;
+    WarningThresholdEdit: TLabeledEdit;
+    AlchemyTab: TTabSheet;
+
+    BankSelector: TLabeledCombobox;
+    GemSelector: TLabeledCombobox;
+    JewelSelector: TLabeledCombobox;
+
+    Config: TConfigJSON;
+  end;
+
+procedure TMagicConfig.StartScript(sender: TObject); override;
+begin
+  CurrentMethod := EMagicMethod(Self.MethodSelector.GetItemIndex());
+
+  case Self.AlchSpellSelector.GetItemIndex() of
+    0: AlchSpell := ESpell.HIGH_LEVEL_ALCHEMY;
+    1: AlchSpell := ESpell.LOW_LEVEL_ALCHEMY;
+  end;
+
+  LossProtection := Self.PreventLossCheckbox.IsChecked();
+  WalkGE := Self.WalkGECheckbox.IsChecked();
+  AlchWarningThreshold := StrToIntDef(Self.WarningThresholdEdit.GetText(), AlchWarningThreshold);
+
+  CurrentBank := EBankChunk(Self.BankSelector.GetItemIndex());
+  CurrentJewel := Self.GemSelector.GetText().Replace('Red t', 'T') + ' ' + Self.JewelSelector.GetText().ToLower();
+  if CurrentJewel = 'Dragonstone necklace' then
+    CurrentJewel := 'Dragon necklace';
+
+  Self.Config.Put('method', Ord(CurrentMethod));
+  Self.Config.Put('alch_spell', Self.AlchSpellSelector.GetItemIndex());
+  Self.Config.Put('prevent_loss', LossProtection);
+  Self.Config.Put('walk_ge', WalkGE);
+  Self.Config.Put('alch_warning_threshold', AlchWarningThreshold);
+  Self.Config.Put('gem', Self.GemSelector.GetItemIndex());
+  Self.Config.Put('jewel', Self.JewelSelector.GetItemIndex());
+
+  inherited;
+end;
+
+procedure TMagicConfig.MethodSelectorOnChange({$H-}sender: TObject);{$H+}
+var
+  isAlching: Boolean;
+begin
+  isAlching := Self.MethodSelector.GetItemIndex() = Ord(EMagicMethod.ALCHING);
+
+  Self.AlchSpellSelector.SetVisible(isAlching);
+  Self.PreventLossCheckbox.SetVisible(isAlching);
+  Self.WalkGECheckbox.SetVisible(isAlching);
+  Self.WarningThresholdEdit.SetVisible(isAlching);
+  Self.AlchemyTab.SetTabVisible(isAlching);
+
+  Self.BankSelector.SetVisible(not isAlching);
+  Self.GemSelector.SetVisible(not isAlching);
+  Self.JewelSelector.SetVisible(not isAlching);
+end;
+
+procedure TMagicConfig.Run(); override;
+var
+  tab: TTabSheet;
+begin
+  Self.Setup('Magic');
+  Self.Config.Setup('elixer-magic');
+  Self.Start.SetOnClick(@Self.StartScript);
+
+  if Self.Config.Has('method') then
+    CurrentMethod := EMagicMethod(Self.Config.GetInt('method'));
+  if Self.Config.Has('alch_spell') and (Self.Config.GetInt('alch_spell') = 1) then
+    AlchSpell := ESpell.LOW_LEVEL_ALCHEMY;
+  if Self.Config.Has('prevent_loss') then
+    LossProtection := Self.Config.GetBoolean('prevent_loss');
+  if Self.Config.Has('walk_ge') then
+    WalkGE := Self.Config.GetBoolean('walk_ge');
+  if Self.Config.Has('alch_warning_threshold') then
+    AlchWarningThreshold := Self.Config.GetInt('alch_warning_threshold');
+
+  Self.AddTab('Script Settings');
+  tab := Self.Tabs[High(Self.Tabs)];
+
+  Self.CreateAccountManager(tab);
+
+  with Self.MethodSelector do
+  begin
+    Create(tab);
+    SetCaption('Method:');
+    SetLeft(TControl.AdjustToDPI(20));
+    SetTop(TControl.AdjustToDPI(200));
+    SetWidth(TControl.AdjustToDPI(150));
+    SetStyle(csDropDownList);
+    AddItemArray(['Alching', 'Enchanting']);
+    SetItemIndex(Ord(CurrentMethod));
+    Combobox.SetOnChange(@Self.MethodSelectorOnChange);
+  end;
+
+  with Self.AlchSpellSelector do
+  begin
+    Create(tab);
+    SetCaption('Alchemy spell:');
+    SetLeft(Self.MethodSelector.GetRight() + TControl.AdjustToDPI(20));
+    SetTop(Self.MethodSelector.GetTop());
+    SetStyle(csDropDownList);
+    AddItemArray(['High alchemy', 'Low alchemy']);
+    if AlchSpell = ESpell.LOW_LEVEL_ALCHEMY then
+      SetItemIndex(1)
+    else
+      SetItemIndex(0);
+  end;
+
+  with Self.PreventLossCheckbox do
+  begin
+    Create(tab);
+    SetCaption('Prevent loss');
+    SetLeft(Self.AlchSpellSelector.GetRight() + TControl.AdjustToDPI(20));
+    SetTop(Self.AlchSpellSelector.GetTop() + TControl.AdjustToDPI(17));
+    SetChecked(LossProtection);
+  end;
+
+  with Self.WalkGECheckbox do
+  begin
+    Create(tab);
+    SetCaption('Walk to GE (Varrock only)');
+    SetLeft(Self.PreventLossCheckbox.GetRight() + TControl.AdjustToDPI(20));
+    SetTop(Self.PreventLossCheckbox.GetTop());
+    SetChecked(WalkGE);
+  end;
+
+  with Self.WarningThresholdEdit do
+  begin
+    Create(tab);
+    SetCaption('Alch warning threshold (gp):');
+    SetTooltip('When the game asks you to confirm an alch, the in-game alchemy value warning is raised to this amount.');
+    SetLeft(Self.AlchSpellSelector.GetLeft());
+    SetTop(Self.AlchSpellSelector.GetBottom() + TControl.AdjustToDPI(15));
+    SetWidth(TControl.AdjustToDPI(170));
+    SetText(ToStr(AlchWarningThreshold));
+    Edit.SetOnKeyPress(@Edit.NumberField);
+  end;
+
+  Self.BankSelector := Self.CreateBankSettingsV2(tab, [0, 0], [Self.MethodSelector.GetRight() + TControl.AdjustToDPI(20), Self.MethodSelector.GetTop()]);
+
+  Self.GemSelector.Create(tab, 'Gem type:', 'Pick your type of gem.', [0, 15], [0, 0], [Self.BankSelector.GetLeft(), Self.BankSelector.GetBottom()], True);
+  Self.GemSelector.SetStyle(csDropDownList);
+  Self.GemSelector.AddItemArray(GEM_TYPE);
+  if Self.Config.Has('gem') then
+    Self.GemSelector.SetItemIndex(Self.Config.GetInt('gem'))
+  else
+    Self.GemSelector.SetItemIndex(3);
+
+  Self.JewelSelector.Create(tab, 'Jewel type:', 'Pick your type of jewellery.', [20, 0], [200, 0], [Self.GemSelector.GetRight(), Self.GemSelector.GetTop()], True);
+  Self.JewelSelector.SetStyle(csDropDownList);
+  Self.JewelSelector.AddItemArray(JEWELRY_TYPE);
+  if Self.Config.Has('jewel') then
+    Self.JewelSelector.SetItemIndex(Self.Config.GetInt('jewel'))
+  else
+    Self.JewelSelector.SetItemIndex(0);
+
+  Self.AlchemyTab := Self.CreateAlchemyPanel();
+  Self.CreateAntibanManager();
+  Self.CreateGeneralSettings();
+
+  Self.MethodSelectorOnChange(Self.MethodSelector.ComboBox);
+
+  inherited;
+end;
+
+var
+  MagicConfig: TMagicConfig;
+{$ENDIF}
+{$ENDIF}
+
+{$IFNDEF SCRIPT_CHAIN}
+begin
+  {$IFDEF SCRIPT_GUI}
+  MagicConfig.Run();
+  {$ENDIF}
+  MagicScript.Run(WLSettings.MaxActions, WLSettings.MaxTime);
+end.
+{$ENDIF}
