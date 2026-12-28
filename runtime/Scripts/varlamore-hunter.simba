@@ -1,5 +1,5 @@
 {$DEFINE SCRIPT_ID := 'a3626cb3-395a-4b68-a793-921c8f3c20f0'}
-{$DEFINE SCRIPT_REVISION := '8'}
+{$DEFINE SCRIPT_REVISION := '9'}
 {$DEFINE SCRIPT_GUI}
 {$I WaspLib/main.simba}
 
@@ -2066,7 +2066,7 @@ begin
       UseFurPouch := False;
   end;
 
-  // Drop the antelope furs unless the user chose to bank them (default Drop).
+  // Drop the antelope furs only if the user chose Drop (default Bank).
   DropFurs := (not Self.combo_Furs.GetVisible()) or (Self.combo_Furs.GetText() = 'Drop');
 
   FoodAmount := Self.combo_FoodAmount.GetText().ExtractInteger();
@@ -2085,7 +2085,7 @@ begin
   WriteINI('Hunter', 'Whistle', ToStr(Self.combo_Whistle.GetItemIndex()), PATH);
   WriteINI('Hunter', 'Pouch', ToStr(Self.combo_Pouch.GetItemIndex()), PATH);
   WriteINI('Hunter', 'FurPouch', ToStr(Self.combo_FurPouch.GetItemIndex()), PATH);
-  WriteINI('Hunter', 'Furs', ToStr(Self.combo_Furs.GetItemIndex()), PATH);
+  WriteINI('Hunter', 'AntelopeFurs', ToStr(Self.combo_Furs.GetItemIndex()), PATH);
   WriteINI('Hunter', 'BuryBones', BoolToStr(Self.cb_BuryBones.IsChecked(), 'true', 'false'), PATH);
   WriteINI('Hunter', 'Food', ToStr(Self.combo_Food.GetItemIndex()), PATH);
   WriteINI('Hunter', 'FoodAmount', ToStr(Self.combo_FoodAmount.GetItemIndex()), PATH);
@@ -2251,7 +2251,8 @@ begin
   SavedWhistle := StrToIntDef(ReadINI('Hunter', 'Whistle', PATH), 0);
   SavedPouch := StrToIntDef(ReadINI('Hunter', 'Pouch', PATH), 0);
   SavedFurPouch := StrToIntDef(ReadINI('Hunter', 'FurPouch', PATH), 0);
-  SavedFurs := StrToIntDef(ReadINI('Hunter', 'Furs', PATH), 1); // default Drop (index 1)
+  // Default Bank (index 0), under a new key: the old one mostly held the old default (Drop).
+  SavedFurs := StrToIntDef(ReadINI('Hunter', 'AntelopeFurs', PATH), 0);
   SavedBuryBones := StrToBoolDef(ReadINI('Hunter', 'BuryBones', PATH), False);
   SavedFood := StrToIntDef(ReadINI('Hunter', 'Food', PATH), 2);
   SavedFoodAmount := StrToIntDef(ReadINI('Hunter', 'FoodAmount', PATH), 3);
@@ -2905,7 +2906,7 @@ begin
 
   Junk += ['Bones', 'Raw bird meat'];
 
-  // Furs: dropped only if the user chose Drop (default). With Bank / a fur pouch
+  // Furs: dropped only if the user chose Drop (default Bank). With Bank / a fur pouch
   // they're kept and deposited at the bank instead.
   if DropFurs then
     Junk += ['Moonlight antelope fur', 'Sunlight antelope fur'];

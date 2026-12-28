@@ -1,5 +1,5 @@
 {$DEFINE SCRIPT_ID := 'fishing'}
-{$UNDEF SCRIPT_REVISION}{$DEFINE SCRIPT_REVISION := '2'}
+{$UNDEF SCRIPT_REVISION}{$DEFINE SCRIPT_REVISION := '3'}
 program ElixerFishing;
 {$DEFINE SCRIPT_GUI}
 {$I WaspLib/main.simba}
@@ -489,6 +489,7 @@ function TScriptForm.CreateSettingsTab(): TTabSheet;
   var
     S,Loc,Fish,Mode: TComboBox;
     Cook,Barehanded: TPanel;
+    CookBox: TCheckBox;
   begin
     S       := Sender;
     Loc     := Self.Form.GetChild('lcb_loc_combobox');
@@ -496,6 +497,7 @@ function TScriptForm.CreateSettingsTab(): TTabSheet;
     Mode    := Self.Form.GetChild('lcb_mode_combobox');
     Cook    := Self.Form.GetChild('cb_cook_panel');
     Barehanded := Self.Form.GetChild('cb_bhanded_panel');
+    CookBox := Self.Form.GetChild('cb_cook_checkbox');
 
     Loc.SetFontColor(0);
     Fish.SetFontColor(0);
@@ -511,11 +513,18 @@ function TScriptForm.CreateSettingsTab(): TTabSheet;
       else Cook.SetVisible(False);
     end;
 
-    // Molch Island reuses the cook checkbox as "cut fish for bait".
+    // Molch Island reuses the cook checkbox as "cut fish for bait", on by
+    // default: the cut fish become bait instead of being dropped.
     if Loc.getItemIndex = 16 then
-      TCheckBox(Self.Form.GetChild('cb_cook_checkbox')).SetCaption('Cut fish for bait')
-    else
-      TCheckBox(Self.Form.GetChild('cb_cook_checkbox')).SetCaption('Cook fish');
+    begin
+      CookBox.SetCaption('Cut fish for bait');
+      CookBox.SetChecked(True);
+    end
+    else if CookBox.GetCaption() = 'Cut fish for bait' then
+    begin
+      CookBox.SetCaption('Cook fish');
+      CookBox.SetChecked(False);
+    end;
 
     case Loc.getItemIndex of
       5,6,11: Barehanded.SetVisible(True);

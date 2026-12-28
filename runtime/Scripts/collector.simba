@@ -1,5 +1,5 @@
 {$DEFINE SCRIPT_ID := 'b38bc44b-b24e-465c-9200-84259e223052'}
-{$DEFINE SCRIPT_REVISION := '171'}
+{$DEFINE SCRIPT_REVISION := '172'}
 program Collector;
 {$DEFINE SCRIPT_GUI}
 {$I SRL-T/main.simba}
@@ -263,8 +263,9 @@ begin
    brun := ReadINI('Collector General', 'BH runs', AppPath+'Configs/StudentsSettings');
    self.brunEnabled := StrToBoolDef(brun, False);
 
-   hcmode := ReadINI('Collector General', 'HC mode', AppPath+'Configs/StudentsSettings');
-   self.hcEnabled := StrToBoolDef(hcmode, False);
+   // A new key: the old one mostly held the old default (off), and it is on now.
+   hcmode := ReadINI('Collector General', 'Hardcore mode', AppPath+'Configs/StudentsSettings');
+   self.hcEnabled := StrToBoolDef(hcmode, True);
 
    SCConfig.runepouchint := StrToIntDef(ReadINI('Collector General', 'RPouch', AppPath+'Configs/StudentsSettings'), 0);
    SCConfig.collectforint := StrToIntDef(ReadINI('Collector General', 'Collect for', AppPath+'Configs/StudentsSettings'), 0);
@@ -297,7 +298,7 @@ procedure TIniConfig.Write();
 begin
   WriteIni('Collector General', 'Farm runs', ToStr(self.frunEnabled), AppPath+'Configs/StudentsSettings');
   WriteIni('Collector General', 'BH runs', ToStr(self.brunEnabled), AppPath+'Configs/StudentsSettings');
-  WriteIni('Collector General', 'HC mode', ToStr(self.hcEnabled), AppPath+'Configs/StudentsSettings');
+  WriteIni('Collector General', 'Hardcore mode', ToStr(self.hcEnabled), AppPath+'Configs/StudentsSettings');
   WriteIni('Collector General', 'Collect for', ToStr(Self.collectforint), AppPath+'Configs/StudentsSettings');
   WriteIni('Collector General', 'Method', ToStr(self.methodint), AppPath+'Configs/StudentsSettings');
   WriteIni('Collector General', 'Bloom tool', ToStr(self.bloomtoolint), AppPath+'Configs/StudentsSettings');

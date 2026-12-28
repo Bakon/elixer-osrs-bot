@@ -1,5 +1,5 @@
 {$DEFINE SCRIPT_ID := 'crafting'}
-{$DEFINE SCRIPT_REVISION := '1'}
+{$DEFINE SCRIPT_REVISION := '2'}
 {$IFNDEF SCRIPT_CHAIN}
   {$DEFINE SCRIPT_GUI}
   {$I SRL-T/main.simba}
@@ -100,7 +100,7 @@ var
   CurrentBank: EBankChunk = EBankChunk.GRAND_EXCHANGE;
 
   CurrentGem: EGemType = EGemType.SAPPHIRE;
-  CurrentCutMode: ECutterMode = ECutterMode.UNCUT_TO_TIPS;
+  CurrentCutMode: ECutterMode = ECutterMode.UNCUT_TO_CUT;
 
   CurrentGlass: EGlassItem = EGlassItem.BEST;
 
@@ -1534,7 +1534,7 @@ begin
 
   Self.Config.Put('method', Ord(CurrentMethod));
   Self.Config.Put('gem', Ord(CurrentGem));
-  Self.Config.Put('gem_mode', Ord(CurrentCutMode));
+  Self.Config.Put('gem-cut-mode', Ord(CurrentCutMode));
   Self.Config.Put('glass', Ord(CurrentGlass));
   Self.Config.Put('leather', Ord(CurrentLeather));
   Self.Config.Put('armour', Ord(CurrentArmour));
@@ -1637,7 +1637,8 @@ begin
 
   CurrentMethod  := ECraftMethod(Self.Saved('method', Ord(CurrentMethod)));
   CurrentGem     := EGemType(Self.Saved('gem', Ord(CurrentGem)));
-  CurrentCutMode := ECutterMode(Self.Saved('gem_mode', Ord(CurrentCutMode)));
+  // A new key: the old one mostly held the old default (bolt tips), and it is cut gems now.
+  CurrentCutMode := ECutterMode(Self.Saved('gem-cut-mode', Ord(CurrentCutMode)));
   CurrentGlass   := EGlassItem(Self.Saved('glass', Ord(CurrentGlass)));
   CurrentLeather := ELeatherColour(Self.Saved('leather', Ord(CurrentLeather)));
   CurrentArmour  := EArmourPiece(Self.Saved('armour', Ord(CurrentArmour)));

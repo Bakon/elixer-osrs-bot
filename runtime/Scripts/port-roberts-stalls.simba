@@ -1,5 +1,5 @@
 {$DEFINE SCRIPT_ID := '50223476-286c-49c5-b29f-36ed5bf6dae6'}
-{$DEFINE SCRIPT_REVISION := '17'}
+{$DEFINE SCRIPT_REVISION := '18'}
 program PortRobert;
 {$DEFINE SCRIPT_GUI}
 {$I SRL-T/main.simba}
@@ -186,14 +186,17 @@ var
 begin
   SetLength(State, Length(TotalList));
   // <-- allocate the array
+  // Everything is kept (banked) by default.
   for i := 0 to High(TotalList) do
   begin
-    state[i] := false;
-    if ((i >= 0) and (i <= 6)) then
-      state[i] := True;
+    state[i] := True;
     Self.TotalList += [TotalList[i], state[i]];
   end;
-  Self.LoadConfig();
+  // Lists saved before that held the old default, which dropped most items:
+  // those start over.
+  if Self.Config.Has('KeepListVersion') then
+    Self.LoadConfig();
+  Self.Config.Put('KeepListVersion', 2);
   Self.UpdateSelectedTotalList();
   // Save initial configuration to ensure it persists
   for i := 0 to High(Self.TotalList) do
@@ -218,9 +221,7 @@ begin
 
   for i := 0 to High(Self.TotalList) do
   begin
-    state[i] := false;
-    if ((i >= 0) and (i <= 6)) then
-      state[i] := True;
+    state[i] := True;
     Self.TotalList[i].Selected := state[i];
     Self.Config.Put(Self.TotalList[i].Name, state[i]);
   end;

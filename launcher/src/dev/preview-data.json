@@ -4,13 +4,13 @@
 			"id": "f2a05a97-631a-4283-81c0-690b828402ca",
 			"url": "agility.simba",
 			"title": "Agility",
-			"description": "Local script - revision 96.",
+			"description": "Local script - revision 97.",
 			"content": "",
 			"published": true,
 			"protected": {
 				"username": "local",
 				"avatar": "",
-				"revision": 96,
+				"revision": 97,
 				"updated_at": 0
 			},
 			"metadata": {
@@ -124,13 +124,13 @@
 			"id": "b38bc44b-b24e-465c-9200-84259e223052",
 			"url": "collector.simba",
 			"title": "Collector",
-			"description": "Local script - revision 171.",
+			"description": "Local script - revision 172.",
 			"content": "",
 			"published": true,
 			"protected": {
 				"username": "local",
 				"avatar": "",
-				"revision": 171,
+				"revision": 172,
 				"updated_at": 0
 			},
 			"metadata": {
@@ -184,13 +184,13 @@
 			"id": "crafting",
 			"url": "crafting.simba",
 			"title": "Crafting",
-			"description": "Local script - revision 1.",
+			"description": "Local script - revision 2.",
 			"content": "",
 			"published": true,
 			"protected": {
 				"username": "local",
 				"avatar": "",
-				"revision": 1,
+				"revision": 2,
 				"updated_at": 0
 			},
 			"metadata": {
@@ -224,13 +224,13 @@
 			"id": "fishing",
 			"url": "fishing.simba",
 			"title": "Fishing",
-			"description": "Local script - revision 2.",
+			"description": "Local script - revision 3.",
 			"content": "",
 			"published": true,
 			"protected": {
 				"username": "local",
 				"avatar": "",
-				"revision": 2,
+				"revision": 3,
 				"updated_at": 0
 			},
 			"metadata": {
@@ -264,13 +264,13 @@
 			"id": "f4e5d8e1-468c-496c-ac9c-504331e0ea4e",
 			"url": "fossil-island-chopper.simba",
 			"title": "Fossil Island Chopper",
-			"description": "Local script - revision 53.",
+			"description": "Local script - revision 54.",
 			"content": "",
 			"published": true,
 			"protected": {
 				"username": "local",
 				"avatar": "",
-				"revision": 53,
+				"revision": 54,
 				"updated_at": 0
 			},
 			"metadata": {
@@ -464,13 +464,13 @@
 			"id": "mining",
 			"url": "mining.simba",
 			"title": "Mining",
-			"description": "Local script - revision 4.",
+			"description": "Local script - revision 5.",
 			"content": "",
 			"published": true,
 			"protected": {
 				"username": "local",
 				"avatar": "",
-				"revision": 4,
+				"revision": 5,
 				"updated_at": 0
 			},
 			"metadata": {
@@ -484,13 +484,13 @@
 			"id": "7bc987a4-3f39-4dd1-840a-6c298132db22",
 			"url": "motherlode-mine.simba",
 			"title": "Motherlode Mine",
-			"description": "Local script - revision 30.",
+			"description": "Local script - revision 31.",
 			"content": "",
 			"published": true,
 			"protected": {
 				"username": "local",
 				"avatar": "",
-				"revision": 30,
+				"revision": 31,
 				"updated_at": 0
 			},
 			"metadata": {
@@ -584,13 +584,13 @@
 			"id": "50223476-286c-49c5-b29f-36ed5bf6dae6",
 			"url": "port-roberts-stalls.simba",
 			"title": "Port Roberts Stalls",
-			"description": "Local script - revision 17.",
+			"description": "Local script - revision 18.",
 			"content": "",
 			"published": true,
 			"protected": {
 				"username": "local",
 				"avatar": "",
-				"revision": 17,
+				"revision": 18,
 				"updated_at": 0
 			},
 			"metadata": {
@@ -604,13 +604,13 @@
 			"id": "4fe28030-d2b2-4f24-b805-d613acd57985",
 			"url": "redwoods.simba",
 			"title": "Redwoods",
-			"description": "Local script - revision 139.",
+			"description": "Local script - revision 140.",
 			"content": "",
 			"published": true,
 			"protected": {
 				"username": "local",
 				"avatar": "",
-				"revision": 139,
+				"revision": 140,
 				"updated_at": 0
 			},
 			"metadata": {
@@ -784,13 +784,13 @@
 			"id": "a3626cb3-395a-4b68-a793-921c8f3c20f0",
 			"url": "varlamore-hunter.simba",
 			"title": "Varlamore Hunter",
-			"description": "Local script - revision 8.",
+			"description": "Local script - revision 9.",
 			"content": "",
 			"published": true,
 			"protected": {
 				"username": "local",
 				"avatar": "",
-				"revision": 8,
+				"revision": 9,
 				"updated_at": 0
 			},
 			"metadata": {

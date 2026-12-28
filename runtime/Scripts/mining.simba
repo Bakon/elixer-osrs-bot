@@ -1,5 +1,5 @@
 {$DEFINE SCRIPT_ID := 'mining'}
-{$DEFINE SCRIPT_REVISION := '4'}
+{$DEFINE SCRIPT_REVISION := '5'}
 {$IFDEF WINDOWS}{$DEFINE SCRIPT_GUI}{$ENDIF}
 {$I SRL-T/main.simba}
 {$I WaspLib/main.simba}
@@ -2164,7 +2164,7 @@ begin
   TargetAmount := StrToIntDef(Self.TargetEdit.GetText(), 0);
 
   Self.Config.Put('ore', Self.OreSelector.GetItemIndex());
-  Self.Config.Put('location', Self.LocationSelector.GetItemIndex());
+  Self.Config.Put('mine-location', Self.LocationSelector.GetItemIndex());
   Self.Config.Put('powermine', PowerMine);
   Self.Config.Put('wetrocks', PreferWetRocks);
   Self.Config.Put('humidify', UseHumidify);
@@ -2218,23 +2218,23 @@ begin
 
   case ore of
     EOreType.CLAY:
-      Self.LocationSelector.AddItemArray(['Power mine (mine & drop)',
-        'Crafting Guild', 'Varrock west']);
+      Self.LocationSelector.AddItemArray(['Crafting Guild', 'Varrock west',
+        'Power mine (mine & drop)']);
     EOreType.TIN:
-      Self.LocationSelector.AddItemArray(['Power mine (mine & drop)',
-        'Varrock east', 'Varrock west']);
+      Self.LocationSelector.AddItemArray(['Varrock east', 'Varrock west',
+        'Power mine (mine & drop)']);
     EOreType.COPPER:
-      Self.LocationSelector.AddItemArray(['Power mine (mine & drop)',
-        'Varrock east']);
+      Self.LocationSelector.AddItemArray(['Varrock east',
+        'Power mine (mine & drop)']);
     EOreType.IRON:
-      Self.LocationSelector.AddItemArray(['Power mine (mine & drop)',
-        'Mining Guild', 'Varrock east', 'Varrock west']);
+      Self.LocationSelector.AddItemArray(['Varrock east', 'Varrock west', 'Mining Guild',
+        'Power mine (mine & drop)']);
     EOreType.SILVER:
-      Self.LocationSelector.AddItemArray(['Power mine (mine & drop)',
-        'Crafting Guild', 'Varrock west']);
+      Self.LocationSelector.AddItemArray(['Crafting Guild', 'Varrock west',
+        'Power mine (mine & drop)']);
     EOreType.GOLD:
-      Self.LocationSelector.AddItemArray(['Power mine (mine & drop)',
-        'Crafting Guild']);
+      Self.LocationSelector.AddItemArray(['Crafting Guild',
+        'Power mine (mine & drop)']);
     EOreType.COAL, EOreType.MITHRIL, EOreType.ADAMANTITE, EOreType.RUNITE,
     EOreType.AMETHYST:
       Self.LocationSelector.AddItem('Mining Guild');
@@ -2409,8 +2409,10 @@ begin
 
   Self.OreSelectorOnChange(nil);
 
-  if Self.Config.Has('location') then
-    Self.LocationSelector.SetItemIndex(Self.Config.GetInt('location'));
+  // A new key: power mine moved from first to last in the list, so the old
+  // index means something else now (and mostly held the old default anyway).
+  if Self.Config.Has('mine-location') then
+    Self.LocationSelector.SetItemIndex(Self.Config.GetInt('mine-location'));
 
   inherited;
 end;

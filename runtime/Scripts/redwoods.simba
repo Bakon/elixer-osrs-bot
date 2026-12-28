@@ -1,5 +1,5 @@
 {$DEFINE SCRIPT_ID := '4fe28030-d2b2-4f24-b805-d613acd57985'}
-{$DEFINE SCRIPT_REVISION := '139'}
+{$DEFINE SCRIPT_REVISION := '140'}
 program Redwoods;
 {$DEFINE SCRIPT_GUI}
 {$I SRL-T/main.simba}
@@ -213,8 +213,9 @@ begin
    brun := ReadINI('Redwoods General', 'BH runs', AppPath+'Configs/StudentsSettings');
    self.brunEnabled := StrToBoolDef(brun, False);
 
-   bankmode := ReadINI('Redwoods General', 'Bank mode', AppPath+'Configs/StudentsSettings');
-   self.bankmodeEnabled := StrToBoolDef(bankmode, False);
+   // A new key: the old one mostly held the old default (drop), and banking is the default now.
+   bankmode := ReadINI('Redwoods General', 'Bank logs', AppPath+'Configs/StudentsSettings');
+   self.bankmodeEnabled := StrToBoolDef(bankmode, True);
 
    fletchmode := ReadINI('Redwoods General', 'Fletch mode', AppPath+'Configs/StudentsSettings');
    self.fletchmodeEnabled := StrToBoolDef(fletchmode, False);
@@ -251,7 +252,7 @@ procedure TIniConfig.Write();
 begin
   WriteIni('Redwoods General', 'Farm runs', ToStr(self.frunEnabled), AppPath+'Configs/StudentsSettings');
   WriteIni('Redwoods General', 'BH runs', ToStr(self.brunEnabled), AppPath+'Configs/StudentsSettings');
-  WriteIni('Redwoods General', 'Bank mode', ToStr(self.bankmodeEnabled), AppPath+'Configs/StudentsSettings');
+  WriteIni('Redwoods General', 'Bank logs', ToStr(self.bankmodeEnabled), AppPath+'Configs/StudentsSettings');
   WriteIni('Redwoods General', 'Fletch mode', ToStr(self.fletchmodeEnabled), AppPath+'Configs/StudentsSettings');
   WriteIni('Redwoods General', 'Alch mode', ToStr(self.alchshieldsEnabled), AppPath+'Configs/StudentsSettings');
 

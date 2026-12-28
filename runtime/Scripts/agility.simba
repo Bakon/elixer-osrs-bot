@@ -1,5 +1,5 @@
 {$DEFINE SCRIPT_ID := 'f2a05a97-631a-4283-81c0-690b828402ca'}
-{$DEFINE SCRIPT_REVISION := '96'}
+{$DEFINE SCRIPT_REVISION := '97'}
 {$DEFINE SCRIPT_GUI}
 {$I SRL-T/main.simba}
 {$I WaspLib/main.simba}
@@ -13,7 +13,7 @@ type
 
 var
   CurrentCourse := ECourse.ARDOUGNE_ROOF;
-  DoAlchemy := True;
+  DoAlchemy := False;
 
 const
   GnomeVillageATPA: T2DPointArray := [
@@ -1636,7 +1636,7 @@ begin
   DoAlchemy := Self.AlchState.IsChecked();
 
   Self.Config.Put('course', Ord(CurrentCourse));
-  Self.Config.Put('alchemy', DoAlchemy);
+  Self.Config.Put('high-alchemy', DoAlchemy);
   inherited;
 end;
 
@@ -1650,8 +1650,9 @@ begin
 
   if Self.Config.Has('course') then
     CurrentCourse := ECourse(Self.Config.GetInt('course'));
-  if Self.Config.Has('alchemy') then
-    DoAlchemy := Self.Config.GetBoolean('alchemy');
+  // A new key: the old one mostly held the old default (on), and it is off now.
+  if Self.Config.Has('high-alchemy') then
+    DoAlchemy := Self.Config.GetBoolean('high-alchemy');
 
   Self.AddTab('Script Settings');
   tab := Self.Tabs[High(Self.Tabs)];

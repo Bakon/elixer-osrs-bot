@@ -1,5 +1,5 @@
 {$DEFINE SCRIPT_ID := 'f4e5d8e1-468c-496c-ac9c-504331e0ea4e'}
-{$DEFINE SCRIPT_REVISION := '53'}
+{$DEFINE SCRIPT_REVISION := '54'}
 {$DEFINE SCRIPT_GUI}
 {$I SRL-T/main.simba}
 {$I WaspLib/main.simba}
@@ -213,7 +213,8 @@ begin
    tsleep := ReadINI('SXJFIL General', 'Take sleeps', AppPath+'Configs/StudentsSettings');
    self.tsleepenabled := StrToBoolDef(tsleep, False);
 
-   SXJFIL.methodint := StrToIntDef(ReadINI('SXJFIL General', 'Chop method', AppPath+'Configs/StudentsSettings'), 0);
+   // A new key and Bank (2) as the default: Make planks, the old default, drops clue scroll boxes.
+   SXJFIL.methodint := StrToIntDef(ReadINI('SXJFIL General', 'Method', AppPath+'Configs/StudentsSettings'), 2);
    SXJFIL.ttypeint := StrToIntDef(ReadINI('SXJFIL General', 'Tree type', AppPath+'Configs/StudentsSettings'), 0);
    SXJFIL.planklimitint := StrToIntDef(ReadINI('SXJFIL General', 'Plank limit', AppPath+'Configs/StudentsSettings'), 0);
 
@@ -253,7 +254,7 @@ begin
   WriteIni('SXJFIL General', 'Break length', ToStr(self.breaklengthint), AppPath+'Configs/StudentsSettings');
   WriteIni('SXJFIL General', 'Sleep interval', Self.sleepintervalstr, AppPath+'Configs/StudentsSettings');
   WriteIni('SXJFIL General', 'Sleep length', ToStr(self.sleeplengthint), AppPath+'Configs/StudentsSettings');
-  WriteIni('SXJFIL General', 'Chop method', ToStr(self.methodint), AppPath+'Configs/StudentsSettings');
+  WriteIni('SXJFIL General', 'Method', ToStr(self.methodint), AppPath+'Configs/StudentsSettings');
   WriteIni('SXJFIL General', 'Tree type', ToStr(self.ttypeint), AppPath+'Configs/StudentsSettings');
   WriteIni('SXJFIL General', 'Plank limit', ToStr(self.planklimitint), AppPath+'Configs/StudentsSettings');
 
@@ -396,7 +397,7 @@ begin
     SetFontColor($000000);
     SetStyle(csDropDownList);
     AddItemArray(['Make planks', 'Powerchop', 'Bank']);
-    SetItemIndex(0);
+    SetItemIndex(2);
     SetHint('What are we doing');
     ComboBox.SetFontColor(0);
     ComboBox.setItemIndex(SXJFIL.methodint);
