@@ -8,7 +8,7 @@
 {$ENDIF}
 
 (*
-Magic (Normals)
+Magic (Normal Spells)
 ===============
 Magic training on the standard spellbook. Pick the method with "Method"
 in the Script Settings tab; only the options of that method are shown.
