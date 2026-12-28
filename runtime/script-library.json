@@ -1,9 +1,9 @@
 {
 	"verdicts": {
 		"3d175960-582c-4781-86b6-32bf7e84064d": "works",
-		"43fb935e-03f8-4738-aa49-834ac2b8a7ed": "works",
 		"50223476-286c-49c5-b29f-36ed5bf6dae6": "works",
 		"6b89f2d1-3fea-42dd-955e-0184c4487646": "works",
+		"750f56af-2d56-4be5-8028-da12f9abd28d": "works",
 		"76a32464-6be0-40df-8ee7-4d1d9c05be6c": "works",
 		"7ab2acdb-3272-4006-aa1b-e5ab8c6eed18": "works",
 		"7bc987a4-3f39-4dd1-840a-6c298132db22": "works",
@@ -12,16 +12,13 @@
 		"a3626cb3-395a-4b68-a793-921c8f3c20f0": "works",
 		"ardy-knights": "works",
 		"b97a7bdf-4d8b-4cfb-ae20-736a5f238c1e": "broken",
-		"chompy": "works",
 		"cooking": "works",
-		"e8df872a-afaf-44b8-9fc5-eef079ada50b": "works",
 		"f2a05a97-631a-4283-81c0-690b828402ca": "works",
 		"f4e5d8e1-468c-496c-ac9c-504331e0ea4e": "works",
 		"f8daec32-1d6f-4465-9634-ff12604b60ad": "works",
 		"fishing": "works",
 		"hcim-helper-v2": "works",
 		"mining": "works",
-		"run-manager": "works",
 		"runecrafter": "works",
 		"woodcutter": "works"
 	},
@@ -159,7 +156,11 @@
 		},
 		"hcim-helper-v2": {
 			"category": "misc",
-			"title": "HCIM Helper (v2)"
+			"title": "HCIM Helper"
+		},
+		"magic": {
+			"category": "magic",
+			"title": "Magic (Normals)"
 		},
 		"mining": {
 			"category": "mining",
@@ -176,10 +177,6 @@
 		"woodcutter": {
 			"category": "woodcutting",
 			"title": "Woodcutting"
-		},
-		"magic": {
-			"category": "magic",
-			"title": "Magic (Normals)"
 		}
 	}
 }

@@ -1,5 +1,5 @@
 {$DEFINE SCRIPT_ID := 'hcim-helper-v2'}
-{$DEFINE SCRIPT_REVISION := '3'}
+{$DEFINE SCRIPT_REVISION := '4'}
 {$IFNDEF SCRIPT_CHAIN}
   {$DEFINE SCRIPT_GUI}
   {$I SRL-T/main.simba}
@@ -209,7 +209,7 @@ begin
   savedSlot    := StrToIntDef(ReadINI('EmergencyTeleport', 'Slot', AppPath + CONFIG_FILE), 24);
   savedFocus   := ReadINI('EmergencyTeleport', 'RequireFocus', AppPath + CONFIG_FILE);
 
-  Self.Setup('HCIM Helper v2');
+  Self.Setup('HCIM Helper');
   Self.Start.setOnClick(@Self.StartScript);
 
   // Standard account tab.
