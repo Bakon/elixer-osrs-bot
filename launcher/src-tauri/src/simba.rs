@@ -1,9 +1,12 @@
 use std::{
-    fs::create_dir_all,
-    io::{self, BufRead, BufReader},
+    fs::{create_dir_all, File},
+    io::{BufRead, BufReader},
     path::{Path, PathBuf},
     process::Stdio,
-    sync::{Arc, Mutex},
+    sync::{
+        atomic::{AtomicBool, AtomicU32, Ordering},
+        Arc, Mutex,
+    },
     thread,
     time::{Duration, Instant},
 };
@@ -220,14 +223,95 @@ pub fn releases_running() -> bool {
     !RELEASING.lock().unwrap().is_empty()
 }
 
-// A launcher that closed during a release leaves its marker behind.
+// A launcher that closed during a release leaves its marker behind, and one
+// that closed while scripts ran leaves their output files. Simba keeps writing
+// into a deleted output file without trouble.
 pub fn clear_release_markers() {
     let Ok(entries) = std::fs::read_dir(std::env::temp_dir()) else {
         return;
     };
     for entry in entries.flatten() {
-        if entry.file_name().to_string_lossy().starts_with("elixer-release-") {
+        let name = entry.file_name().to_string_lossy().to_string();
+        if name.starts_with("elixer-release-") || name.starts_with(OUTPUT_PREFIX) {
             let _ = std::fs::remove_file(entry.path());
+        }
+    }
+}
+
+// osrs-bot: Simba writes its output into a file, never into a pipe to the
+// launcher. A pipe breaks when the launcher closes while a script runs, and
+// Simba then stops on a "Disk Full" error at its next log line. A file keeps
+// working whatever the launcher does; the launcher reads along.
+const OUTPUT_PREFIX: &str = "elixer-output-";
+static OUTPUT_COUNT: AtomicU32 = AtomicU32::new(0);
+
+fn output_file(kind: &str) -> PathBuf {
+    let n = OUTPUT_COUNT.fetch_add(1, Ordering::SeqCst);
+    std::env::temp_dir().join(format!("{}{}-{}-{}.log", OUTPUT_PREFIX, std::process::id(), n, kind))
+}
+
+fn decode_line(buf: &[u8]) -> String {
+    String::from_utf8_lossy(buf)
+        .trim_end_matches(['\r', '\n'])
+        .to_string()
+}
+
+// Reads a file Simba writes to, line by line as it grows, until `done` is set
+// (Simba has exited) and everything in it is read.
+fn follow_output(
+    path: PathBuf,
+    done: Arc<AtomicBool>,
+    mut on_line: impl FnMut(String) + Send + 'static,
+) -> thread::JoinHandle<()> {
+    thread::spawn(move || {
+        let Ok(file) = File::open(&path) else {
+            return;
+        };
+        let mut reader = BufReader::new(file);
+        let mut buf: Vec<u8> = Vec::new();
+        let mut last_pass = false;
+        loop {
+            let read = reader.read_until(b'\n', &mut buf).unwrap_or(0);
+            if buf.ends_with(b"\n") {
+                on_line(decode_line(&buf));
+                buf.clear();
+                continue;
+            }
+            if read > 0 {
+                continue;
+            }
+            // At the end of what's written so far (maybe half a line).
+            if last_pass {
+                if !buf.is_empty() {
+                    on_line(decode_line(&buf));
+                }
+                break;
+            }
+            // Once Simba is gone, one more pass reads what it wrote last.
+            last_pass = done.load(Ordering::SeqCst);
+            if !last_pass {
+                thread::sleep(Duration::from_millis(50));
+            }
+        }
+    })
+}
+
+// The readers of a running script's output. Dropping it, once Simba has
+// exited, reads the last lines and removes the files.
+pub struct ScriptOutput {
+    done: Arc<AtomicBool>,
+    readers: Vec<thread::JoinHandle<()>>,
+    files: Vec<PathBuf>,
+}
+
+impl Drop for ScriptOutput {
+    fn drop(&mut self) {
+        self.done.store(true, Ordering::SeqCst);
+        for reader in self.readers.drain(..) {
+            let _ = reader.join();
+        }
+        for file in &self.files {
+            let _ = std::fs::remove_file(file);
         }
     }
 }
@@ -250,13 +334,18 @@ pub fn release_client(path: &Path, client_pid: u32) {
     let turn = client_turn(client_pid);
     let _turn = turn.lock().unwrap_or_else(|e| e.into_inner());
 
+    let out_path = output_file("release");
+    let Ok(out) = File::create(&out_path) else {
+        return;
+    };
+
     let mut cmd = std::process::Command::new(exe);
     cmd.current_dir(path)
         .arg("--run")
         .arg(&script)
         .env("TARGET_PID", client_pid.to_string())
         .env_remove("CLIENT_RELEASE_FILE")
-        .stdout(Stdio::piped())
+        .stdout(Stdio::from(out))
         .stderr(Stdio::null());
     no_window(&mut cmd);
 
@@ -264,6 +353,7 @@ pub fn release_client(path: &Path, client_pid: u32) {
         Ok(child) => child,
         Err(e) => {
             println!("osrs-bot: release-client failed to start: {}", e);
+            let _ = std::fs::remove_file(&out_path);
             return;
         }
     };
@@ -277,18 +367,18 @@ pub fn release_client(path: &Path, client_pid: u32) {
                 let _ = child.kill();
                 let _ = child.wait();
                 println!("osrs-bot: release-client gave up on client {}", client_pid);
+                let _ = std::fs::remove_file(&out_path);
                 return;
             }
         }
     }
 
-    if let Some(mut out) = child.stdout.take() {
-        let mut text = String::new();
-        let _ = io::Read::read_to_string(&mut out, &mut text);
-        for line in text.lines() {
+    if let Ok(bytes) = std::fs::read(&out_path) {
+        for line in String::from_utf8_lossy(&bytes).lines() {
             println!("[RELEASE] {}", line);
         }
     }
+    let _ = std::fs::remove_file(&out_path);
 }
 
 pub fn kill_simba_pid(pid: u32) -> Result<(), String> {
@@ -315,7 +405,7 @@ pub async fn run_simba_script(
     pid: u32,
     args: Vec<String>,
     channel: Channel<String>,
-) -> Result<std::process::Child, String> {
+) -> Result<(std::process::Child, ScriptOutput), String> {
     println!("Attempt to run Simba from: {:?}", path);
 
     if args.len() != 6 {
@@ -360,14 +450,22 @@ pub async fn run_simba_script(
         cmd.env("SCRIPT_SIMBA_VERSION", &args[1]);
     }
 
-    cmd.stdout(Stdio::piped()).stderr(Stdio::piped());
+    let out_path = output_file("out");
+    let err_path = output_file("err");
+    let out = File::create(&out_path).map_err(|e| e.to_string())?;
+    let err = File::create(&err_path).map_err(|e| e.to_string())?;
+    cmd.stdout(Stdio::from(out)).stderr(Stdio::from(err));
     no_window(&mut cmd);
 
-    let mut child = cmd.spawn().map_err(|e| e.to_string())?;
+    let child = match cmd.spawn() {
+        Ok(child) => child,
+        Err(e) => {
+            let _ = std::fs::remove_file(&out_path);
+            let _ = std::fs::remove_file(&err_path);
+            return Err(e.to_string());
+        }
+    };
     println!("Sending messages to channel: {}", channel.id());
-
-    let stdout = child.stdout.take().ok_or("Failed to capture stdout")?;
-    let stderr = child.stderr.take().ok_or("Failed to capture stderr")?;
 
     // osrs-bot: persist every console line to runtime/Logs/<script>.log so
     // runs can be analyzed per script afterwards (timings, attention modes,
@@ -383,66 +481,43 @@ pub async fn run_simba_script(
         let log_path = log_dir.join(format!("{}.log", stem));
         let prev_path = log_dir.join(format!("{}.prev.log", stem));
         let _ = std::fs::rename(&log_path, &prev_path);
-        std::fs::File::create(&log_path)
+        File::create(&log_path)
             .ok()
             .map(|f| std::sync::Arc::new(std::sync::Mutex::new(f)))
     };
 
-    // Read lines as raw bytes and decode lossily: Simba re-encodes non-ASCII
-    // characters through the console codepage, producing bytes that are not
-    // valid UTF-8. `.lines().flatten()` silently DROPPED those lines entirely,
-    // which made every log line containing e.g. an em-dash vanish without a
-    // trace.
+    // Lines are decoded lossily: Simba re-encodes non-ASCII characters through
+    // the console codepage, producing bytes that are not valid UTF-8.
+    let done = Arc::new(AtomicBool::new(false));
     let process_stdout = channel.clone();
     let stdout_log = log_file.clone();
-    thread::spawn(move || {
+    let stdout_reader = follow_output(out_path.clone(), done.clone(), move |line| {
         use std::io::Write;
-        let mut reader = BufReader::new(stdout);
-        let mut buf: Vec<u8> = Vec::new();
-        loop {
-            buf.clear();
-            match reader.read_until(b'\n', &mut buf) {
-                Ok(0) | Err(_) => break,
-                Ok(_) => {
-                    let line = String::from_utf8_lossy(&buf)
-                        .trim_end_matches(['\r', '\n'])
-                        .to_string();
-                    println!("[SIMBA] {}", line); // osrs-bot: echo to launcher stdout for debugging
-                    if let Some(log) = &stdout_log {
-                        if let Ok(mut f) = log.lock() {
-                            let _ = writeln!(f, "{}", line);
-                        }
-                    }
-                    let _ = process_stdout.send(line);
-                }
+        println!("[SIMBA] {}", line); // osrs-bot: echo to launcher stdout for debugging
+        if let Some(log) = &stdout_log {
+            if let Ok(mut f) = log.lock() {
+                let _ = writeln!(f, "{}", line);
             }
         }
+        let _ = process_stdout.send(line);
     });
 
     let stderr_log = log_file;
-    thread::spawn(move || {
+    let stderr_reader = follow_output(err_path.clone(), done.clone(), move |line| {
         use std::io::Write;
-        let mut reader = BufReader::new(stderr);
-        let mut buf: Vec<u8> = Vec::new();
-        loop {
-            buf.clear();
-            match reader.read_until(b'\n', &mut buf) {
-                Ok(0) | Err(_) => break,
-                Ok(_) => {
-                    let line = String::from_utf8_lossy(&buf)
-                        .trim_end_matches(['\r', '\n'])
-                        .to_string();
-                    println!("[SIMBA-ERR] {}", line); // osrs-bot: echo to launcher stdout for debugging
-                    if let Some(log) = &stderr_log {
-                        if let Ok(mut f) = log.lock() {
-                            let _ = writeln!(f, "ERROR: {}", line);
-                        }
-                    }
-                    let _ = channel.send(format!("ERROR: {}", line));
-                }
+        println!("[SIMBA-ERR] {}", line); // osrs-bot: echo to launcher stdout for debugging
+        if let Some(log) = &stderr_log {
+            if let Ok(mut f) = log.lock() {
+                let _ = writeln!(f, "ERROR: {}", line);
             }
         }
+        let _ = channel.send(format!("ERROR: {}", line));
     });
 
-    Ok(child)
+    let output = ScriptOutput {
+        done,
+        readers: vec![stdout_reader, stderr_reader],
+        files: vec![out_path, err_path],
+    };
+    Ok((child, output))
 }

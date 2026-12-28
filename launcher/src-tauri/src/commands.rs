@@ -195,7 +195,7 @@ pub async fn run_script(
         .first()
         .map_or(true, |s| !s.ends_with(crate::simba::RELEASE_CLIENT_SCRIPT));
 
-    let process = run_simba_script(simba_path, hwnd, pid, args, channel).await?;
+    let (process, output) = run_simba_script(simba_path, hwnd, pid, args, channel).await?;
 
     let shared_process = Arc::new(Mutex::new(Some(process)));
 
@@ -214,6 +214,7 @@ pub async fn run_script(
             if let Some(child) = inner_guard.as_mut() {
                 child.try_wait()
             } else {
+                drop(output);
                 return;
             }
         };
@@ -223,6 +224,8 @@ pub async fn run_script(
                 println!("Process {} exited with status: {}", id, exit_status);
 
                 shared_process.lock().unwrap().take();
+                // Its last lines reach the log before it counts as finished.
+                drop(output);
 
                 if let Some(launcher_state) = app_clone.try_state::<Mutex<LauncherVariables>>() {
                     let guard = launcher_state.lock().unwrap();
@@ -247,6 +250,7 @@ pub async fn run_script(
             }
             Err(e) => {
                 println!("Error checking process status: {}", e);
+                drop(output);
                 break;
             }
         }
@@ -300,7 +304,7 @@ fn tracked_script_pids(launcher: &State<'_, Mutex<LauncherVariables>>) -> Vec<u3
 
 // osrs-bot: scripts started by a previous launcher session keep running when
 // the launcher restarts. List them so the Running tab can show them (without
-// logs — the pipes died with the old launcher) and offer a kill switch.
+// logs: the old launcher was reading those) and offer a kill switch.
 #[tauri::command]
 pub async fn list_orphan_scripts(
     launcher: State<'_, Mutex<LauncherVariables>>,
