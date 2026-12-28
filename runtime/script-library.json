@@ -6,7 +6,6 @@
 		"6d485ebc-eada-41ef-8e93-7226809321b0": "works",
 		"750f56af-2d56-4be5-8028-da12f9abd28d": "works",
 		"76a32464-6be0-40df-8ee7-4d1d9c05be6c": "works",
-		"7ab2acdb-3272-4006-aa1b-e5ab8c6eed18": "works",
 		"7bc987a4-3f39-4dd1-840a-6c298132db22": "works",
 		"9bc73a97-4b58-47c9-a43a-f20c182fcd86": "works",
 		"a17eeda7-b3e7-4aba-9d9a-cc2d338e41ba": "broken",
@@ -87,10 +86,6 @@
 		},
 		"7a0de596-7eab-4405-b836-2f0af108491b": {
 			"title": "Smithing (Anvil)"
-		},
-		"7ab2acdb-3272-4006-aa1b-e5ab8c6eed18": {
-			"category": "mining",
-			"title": "Mining (Gems)"
 		},
 		"7bc987a4-3f39-4dd1-840a-6c298132db22": {
 			"category": "mining",

@@ -1,8 +1,11 @@
 {$DEFINE SCRIPT_ID := 'mining'}
-{$DEFINE SCRIPT_REVISION := '3'}
+{$DEFINE SCRIPT_REVISION := '4'}
 {$IFDEF WINDOWS}{$DEFINE SCRIPT_GUI}{$ENDIF}
 {$I SRL-T/main.simba}
 {$I WaspLib/main.simba}
+{$I WaspLib/optional/handlers/teleports/transport.simba}
+{$I WaspLib/optional/handlers/farmrunnerupdate.simba}
+{$I WaspLib/optional/handlers/birdhouserunner.simba}
 
 (*
 Elixer Miner
@@ -21,6 +24,8 @@ banks and power mine spots, plus the special mines:
   Humidify spell, optional bucket limit read from Drew).
 - Volcanic ash on Fossil Island (stackable, optional world hopping when
   players are nearby).
+- Gem rocks in the underground Shilo Village gem mine (deposit chest in
+  the mine, optional farm and birdhouse runs between trips).
 *)
 
 type
@@ -30,12 +35,14 @@ type
     BARRONITE, CALCIFIED,
     BASALT, TE_SALT, EFH_SALT, URT_SALT,
     SANDSTONE, GRANITE,
-    VOLCANIC_ASH
+    VOLCANIC_ASH,
+    GEM_ROCKS
   );
 
   EMineLocation = (
     POWER_MINE, VARROCK_EAST, VARROCK_WEST, MINING_GUILD, CRAFTING_GUILD,
-    CAMDOZAAL, CAM_TORUM, WEISS, QUARRY_SOUTH, QUARRY_NORTH, FOSSIL_ISLAND
+    CAMDOZAAL, CAM_TORUM, WEISS, QUARRY_SOUTH, QUARRY_NORTH, FOSSIL_ISLAND,
+    SHILO_GEM_MINE
   );
 
 var
@@ -46,6 +53,8 @@ var
   UseHumidify: Boolean := False;
   HopOnPlayers: Boolean := True;
   TargetAmount: Int32 := 0;
+  GemFarmRuns: Boolean := False;
+  GemBirdhouseRuns: Boolean := False;
 
 const
   ASH_WORLDS: TIntegerArray = [
@@ -58,10 +67,26 @@ const
     609..617, 619..622, 624..626, 629..638
   ];
 
+  GEM_WORLDS: TIntegerArray = [
+    303..307, 309..315, 317, 320..325, 327..329, 331..334, 336..344,
+    346..347, 350..352, 354..360, 362, 367, 368, 370, 371, 374..378,
+    385, 386, 394, 395, 402..411, 421, 422, 438..443, 445, 446,
+    457..459, 461..464, 466, 470..473, 475..478, 480..482, 484..496,
+    500, 501, 503..505, 507..511, 513..525, 538, 541..547
+  ];
+
+  // Chunk map: the underground gem mine and the Shilo Village surface.
+  GEM_MINE_AREA: TBox = [7100, 12750, 7500, 13100];
+  SHILO_AREA: TBox = [7100, 38350, 7500, 38950];
+
+  // World walker: where the Ardougne cloak and Captain Barnaby leave you.
+  MONASTERY_AREA: TBox = [5392, 2984, 6418, 3760];
+  BRIMHAVEN_AREA: TBox = [6268, 3333, 6735, 3811];
+
 type
   EMineMode = (
     MODE_STANDARD, MODE_BARRONITE, MODE_CALCIFIED,
-    MODE_WEISS, MODE_QUARRY, MODE_ASH
+    MODE_WEISS, MODE_QUARRY, MODE_ASH, MODE_GEMS
   );
 
   EMinerState = (
@@ -92,6 +117,11 @@ type
     REFILL_WATERSKINS,
 
     HOP_WORLD,
+
+    DEPOSIT_GEMS,
+    ENTER_GEM_MINE,
+    GEM_FARM_RUN,
+    GEM_BIRDHOUSE_RUN,
 
     END_SCRIPT
   );
@@ -133,6 +163,19 @@ type
     Swung, OnWetRock, SkipWet, Smithing: Boolean;
     NoSwingClicks: Int32;
     MineTile: TPoint;
+
+    // Gem rocks: the mine runs on the chunk map; the farm and birdhouse
+    // runs and the way back from them need the world walker.
+    DepositChest, LadderUp, LadderDown, GemCart: TGameObjectV2;
+    Barnaby: TMMDot;
+    GemTransport: TUniversalTransport;
+    GemList: TItemArray;
+    GemPrices, GemWorlds: TIntegerArray;
+    GemNoHopArea: TBox;
+    GemHasPickaxe, GemRunCheck: Boolean;
+    KaramjaGloves, ArdyCloak: String;
+    KaramjaDiary, ArdyDiary: Int32;
+    KaramjaHard, KaramjaGlovesEquipped, ArdyCloakEquipped: Boolean;
   end;
 
 procedure TAntiban.Setup(); override;
@@ -144,6 +187,11 @@ begin
       begin
         Self.MinZoom := 10;
         Self.MaxZoom := 35;
+      end;
+    EOreType.GEM_ROCKS:
+      begin
+        Self.MinZoom := 28;
+        Self.MaxZoom := 32;
       end;
     else
     begin
@@ -508,6 +556,157 @@ begin
   Self.PlayersTimerActive := False;
 end;
 
+procedure TMiner.SetupGems();
+var
+  chunks: TBoxArray;
+  rocks: TGameObjectV2Array;
+  minePoly: TPointArray;
+  chest, pos: TPoint;
+  i: Int32;
+begin
+  if GemFarmRuns or GemBirdhouseRuns then
+  begin
+    // The farm runner and the gangplank click are made for the fixed client.
+    if GameClient.Mode <> EClientMode.FIXED then
+      Self.Fatal('Farm and birdhouse runs need the client in Fixed - Classic mode.');
+
+    Self.KaramjaDiary := Achievements.GetDiaryLevel(EAchievementDiary.KARAMJA);
+    Self.ArdyDiary := Achievements.GetDiaryLevel(EAchievementDiary.ARDOUGNE);
+    Self.KaramjaHard := Self.KaramjaDiary >= 3;
+
+    if Self.ArdyDiary > 0 then
+    begin
+      Self.ArdyCloak := 'Ardougne cloak ' + ToStr(Self.ArdyDiary);
+      Self.ArdyCloakEquipped := Equipment.ContainsItem(Self.ArdyCloak);
+    end;
+
+    if Self.KaramjaDiary > 0 then
+    begin
+      Self.KaramjaGloves := 'Karamja gloves ' + ToStr(Self.KaramjaDiary);
+      Self.KaramjaGlovesEquipped := Equipment.ContainsItem(Self.KaramjaGloves);
+    end;
+
+    if (Self.ArdyDiary < 1) and not Self.KaramjaHard then
+      Self.Fatal('Farm and birdhouse runs need an Ardougne cloak (easy Ardougne diary) or Karamja gloves 3 (hard Karamja diary) to get back to the gem mine.');
+  end;
+
+  // Shilo Village and the mine below it, plus the Brimhaven docks for the
+  // way back from farm and birdhouse runs.
+  chunks := [[44, 46, 44, 45], [44, 146, 44, 146]];
+  if GemFarmRuns or GemBirdhouseRuns then
+    chunks += Box(43, 50, 43, 50);
+  Map.SetupChunksEx(chunks, [0]);
+  Objects.Setup(Map.Objects(), @Map.Walker);
+  NPCs.Setup(Map.NPCs(), @Map.Walker);
+
+  minePoly := [
+    [GEM_MINE_AREA.X1, GEM_MINE_AREA.Y1], [GEM_MINE_AREA.X2, GEM_MINE_AREA.Y1],
+    [GEM_MINE_AREA.X2, GEM_MINE_AREA.Y2], [GEM_MINE_AREA.X1, GEM_MINE_AREA.Y2]
+  ];
+
+  // Every gem rock id has its own entry and the rocks on the surface share
+  // the name: merge the entries and keep only the rocks in the mine.
+  rocks := Objects.GetAll('Gem rocks');
+  for i := 0 to High(rocks) do
+  begin
+    rocks[i].AddFilter(minePoly, False);
+    if Length(rocks[i].Coordinates) = 0 then
+      Continue;
+
+    if Self.Rock.Name = '' then
+      Self.Rock := rocks[i]
+    else
+    begin
+      Self.Rock.Coordinates += rocks[i].Coordinates;
+      Self.Rock.Rotations += rocks[i].Rotations;
+    end;
+  end;
+
+  if Self.Rock.Name = '' then
+    Self.Fatal('No gem rocks found in the gem mine map.');
+
+  // Only the gem colour: mined-out rocks turn grey.
+  Self.Rock.Finder.Colors := [];
+  Self.Rock.Finder.ColorClusters := [];
+  Self.Rock.Finder.Colors += CTS2(7276913, 16, 0.03, 1.01);
+
+  Self.DepositChest := Objects.GetNearest(
+    ['Bank deposit chest', 'Bank deposit box', 'Deposit chest', 'Deposit box'],
+    GEM_MINE_AREA.Center(), [], 400
+  );
+  if Self.DepositChest.Name = '' then
+    Self.Fatal('No deposit chest found in the gem mine map.');
+  Self.DepositChest.Finder.Colors += CTS2(3227730, 16, 0.03, 0.05);
+  chest := Self.DepositChest.Coordinates[0];
+
+  // Players by the chest and the ladder are passing through, not mining.
+  Self.GemNoHopArea := Box(chest.X - 20, chest.Y - 52, chest.X + 12, chest.Y + 18);
+
+  Self.LadderUp := Objects.GetNearest('Ladder', chest, ['Climb-up'], 200);
+  Self.LadderDown := Objects.GetNearest('Ladder', [7204, 38440], ['Climb-down'], 100);
+  if (Self.LadderUp.Name = '') or (Self.LadderDown.Name = '') then
+    Self.Fatal('No gem mine ladders found in the map.');
+  Self.LadderUp.Finder.Colors += CTS2(4743277, 9, 0.06, 0.52);
+  Self.LadderDown.Finder.Colors += CTS2(4743277, 9, 0.06, 0.52);
+
+  pos := Map.Position();
+  if not (pos.InBox(GEM_MINE_AREA) or pos.InBox(SHILO_AREA)) then
+    Self.Fatal('Start inside the underground Shilo Village gem mine or at the Shilo Village bank.');
+
+  Self.GemList := [
+    'Uncut opal', 'Uncut jade', 'Uncut red topaz', 'Uncut sapphire',
+    'Uncut emerald', 'Uncut ruby', 'Uncut diamond'
+  ];
+  for i := 0 to High(Self.GemList) do
+    Self.GemPrices += ItemData.GetAverage(Self.GemList[i]);
+
+  // With a pickaxe in the inventory only the gems are deposited, otherwise
+  // the whole inventory goes in.
+  Self.GemHasPickaxe := Inventory.ContainsAny([
+    'Bronze pickaxe', 'Iron pickaxe', 'Steel pickaxe', 'Black pickaxe',
+    'Mithril pickaxe', 'Adamant pickaxe', 'Rune pickaxe', 'Gilded pickaxe',
+    'Dragon pickaxe', 'Dragon pickaxe (or)', 'Infernal pickaxe',
+    'Crystal pickaxe', '3rd age pickaxe'
+  ]);
+
+  // More than 10 worlds set on the account replace the built-in list.
+  Self.GemWorlds := GEM_WORLDS;
+  if Login.Players <> [] then
+    if Length(Login.GetPlayer().Worlds) > 10 then
+      Self.GemWorlds := Login.GetPlayer().Worlds;
+
+  Self.PlayersTimer.Init(6000);
+  Self.PlayersTimerActive := False;
+
+  MainScreen.SetHighestPitch();
+  Combat.SetAutoRetaliate(False);
+
+  if GemFarmRuns or GemBirdhouseRuns then
+  begin
+    Self.GemCart := Objects.GetNearest('Travel cart', [7014, 37582], ['Pay'], 100);
+    if Self.GemCart.Name = '' then
+      Self.Fatal('No travel cart found at Brimhaven.');
+    Self.GemCart.Finder.Colors += CTS2(3431528, 7, 0.05, 1.57);
+
+    Self.Barnaby.SetupUpText(['k-to', 'aby']);
+    Self.Barnaby.Finder.Colors += CTS2(9200405, 8, 0.04, 0.51);
+
+    // The runners and the teleports walk on the world map.
+    if GemBirdhouseRuns then
+      BirdHouseRunner.Init();
+
+    Self.RSW.Setup('world');
+    Self.RSW.AdaptiveWalk := True;
+    Self.RSW.EnableRunAtEnergy := 25;
+
+    if GemFarmRuns then
+      FarmRunner.Init();
+  end;
+
+  // A run that is due right away starts before the first rock.
+  Self.GemRunCheck := True;
+end;
+
 
 procedure TMiner.Init(maxActions: UInt32; maxTime: UInt64); override;
 begin
@@ -520,6 +719,7 @@ begin
       Self.Mode := EMineMode.MODE_WEISS;
     EOreType.SANDSTONE, EOreType.GRANITE: Self.Mode := EMineMode.MODE_QUARRY;
     EOreType.VOLCANIC_ASH: Self.Mode := EMineMode.MODE_ASH;
+    EOreType.GEM_ROCKS: Self.Mode := EMineMode.MODE_GEMS;
     else Self.Mode := EMineMode.MODE_STANDARD;
   end;
 
@@ -530,6 +730,7 @@ begin
     EMineMode.MODE_WEISS:     Self.SetupWeiss();
     EMineMode.MODE_QUARRY:    Self.SetupQuarry();
     EMineMode.MODE_ASH:       Self.SetupAsh();
+    EMineMode.MODE_GEMS:      Self.SetupGems();
   end;
 
   Self.GearOutfit := [
@@ -1102,13 +1303,408 @@ begin
   Result := Self.PlayersTimer.IsFinished();
 end;
 
+function TMiner.GemPlayersInRange(me: TPoint): Boolean;
+var
+  dots: TPointArray;
+  dot, center, p: TPoint;
+  angle: Single;
+begin
+  center := Minimap.Center;
+  dots := Minimap.GetDots(EMinimapDot.PLAYER);
+  angle := Minimap.GetCompassAngle(False);
+
+  for dot in dots do
+  begin
+    if dot.DistanceTo(center) > 40 then
+      Continue;
+
+    p := Map.MM2Map(me, dot, angle);
+    if p.InBox(Self.GemNoHopArea) then
+      Continue;
+
+    Exit(True);
+  end;
+end;
+
+function TMiner.GemPlayersNearby(me: TPoint): Boolean;
+begin
+  if not Self.GemPlayersInRange(me) then
+  begin
+    Self.PlayersTimerActive := False;
+    Exit(False);
+  end;
+
+  if not Self.PlayersTimerActive then
+  begin
+    Self.PlayersTimerActive := True;
+    Self.PlayersTimer.Restart();
+    Exit(False);
+  end;
+
+  Result := Self.PlayersTimer.IsFinished();
+end;
+
 function TMiner.HopWorld(): Boolean;
+var
+  attempt: Int32;
 begin
   Self.Mining := False;
-  Result := WorldHopper.Hop(ASH_WORLDS);
+
+  if Self.Mode = EMineMode.MODE_GEMS then
+  begin
+    // Keep hopping until the new world has nobody mining next to us.
+    for attempt := 1 to 10 do
+    begin
+      Result := WorldHopper.Hop(Self.GemWorlds);
+      if not Self.GemPlayersInRange(Map.Position()) then
+        Break;
+    end;
+  end
+  else
+    Result := WorldHopper.Hop(ASH_WORLDS);
+
   Self.PlayersTimerActive := False;
   if Result then
     WL.Activity.Restart();
+end;
+
+
+function TMiner.InGemMine(): Boolean;
+begin
+  Result := Map.Position().InBox(GEM_MINE_AREA);
+end;
+
+function TMiner.OnShiloSurface(): Boolean;
+begin
+  Result := Map.Position().InBox(SHILO_AREA);
+end;
+
+function TMiner.EnterGemMine(): Boolean;
+var
+  attempt: Int32;
+begin
+  for attempt := 1 to 9 do
+  begin
+    if Self.InGemMine() then
+      Exit(True);
+
+    if not Self.OnShiloSurface() then
+    begin
+      Wait(600, 1200);
+      Continue;
+    end;
+
+    if Map.Position().DistanceTo(Self.LadderDown.Coordinates[0]) > 40 then
+      Map.Walker.WebWalk(Self.LadderDown.Coordinates[0], 16, 0.2);
+
+    if Self.LadderDown.WalkClick() then
+    begin
+      Minimap.WaitMoving();
+      WaitUntil(Self.InGemMine(), 300, 10000);
+    end;
+  end;
+
+  Result := Self.InGemMine();
+end;
+
+function TMiner.LeaveGemMine(): Boolean;
+var
+  attempt: Int32;
+begin
+  for attempt := 1 to 9 do
+  begin
+    if Self.OnShiloSurface() then
+      Exit(True);
+
+    if Self.LadderUp.WalkClick() then
+    begin
+      Minimap.WaitMoving();
+      WaitUntil(Self.OnShiloSurface(), 300, 10000);
+    end;
+  end;
+
+  Result := Self.OnShiloSurface();
+end;
+
+procedure TMiner.DepositGemItem(item: TItem);
+var
+  attempt: Int32;
+begin
+  for attempt := 1 to 4 do
+  begin
+    DepositBox.DepositItem(item, True);
+    if WaitUntil(not Inventory.ContainsItem(item), 115, 3000) then
+      Exit;
+    Wait(250, 500);
+  end;
+
+  Self.Fatal('Could not deposit ' + ToStr(item) + '.');
+end;
+
+function TMiner.DepositGems(): Boolean;
+var
+  i, n, count, profit, attempt: Int32;
+begin
+  for attempt := 1 to 5 do
+  begin
+    if DepositBox.IsOpen() then
+      Break;
+
+    if Self.DepositChest.WalkClick() then
+    begin
+      Minimap.WaitMoving();
+      if DepositBox.IsOpen(5000) then
+        Break;
+    end;
+
+    Minimap.SetCompassAngle(Minimap.GetCompassAngle() + Random(-50, 50), 10);
+  end;
+
+  if not DepositBox.IsOpen() then
+    Exit;
+
+  for i := 0 to High(Self.GemList) do
+  begin
+    n := Inventory.CountItem(Self.GemList[i]);
+    count += n;
+    profit += n * Self.GemPrices[i];
+  end;
+
+  if Self.GemHasPickaxe then
+  begin
+    for i := 0 to High(Self.GemList) do
+      if Inventory.ContainsItem(Self.GemList[i]) then
+        Self.DepositGemItem(Self.GemList[i]);
+    Result := not Inventory.ContainsAny(Self.GemList);
+  end
+  else
+  begin
+    DepositBox.DepositInventory();
+    Result := WaitUntil(not Inventory.IsFull(), 50, 5000);
+  end;
+
+  if Result then
+  begin
+    Self.TotalActions += count;
+    Self.TotalProfit += profit;
+    WL.Activity.Restart();
+    Self.GemRunCheck := True;
+  end;
+
+  DepositBox.Close(True);
+  WaitUntil(not DepositBox.IsOpen(), 115, 2500);
+end;
+
+function TMiner.OpenShiloBank(): Boolean;
+var
+  timeout: TCountDown;
+begin
+  timeout.Init(45000);
+  while not Bank.IsOpen() and not timeout.IsFinished() do
+    if not Banks.WalkOpen() then
+      Wait(300, 600);
+
+  Result := Bank.IsOpen();
+end;
+
+function TMiner.GemWithdraw(item: TItem; amount: Int32): Boolean;
+var
+  bankItem: TBankItem;
+  attempt: Int32;
+begin
+  if Inventory.ContainsItem(item) then
+    Exit(True);
+
+  Self.DebugLn('Withdrawing ' + ToStr(item));
+  bankItem := TBankItem.Setup(item, amount, False);
+
+  for attempt := 1 to 9 do
+  begin
+    Bank.WithdrawItem(bankItem, False);
+    if WaitUntil(Inventory.ContainsItem(item), 315, 3000) then
+      Exit(True);
+  end;
+
+  Logout.ClickLogout();
+  Self.Fatal('Could not find ' + ToStr(item) + ' in the bank.');
+end;
+
+function TMiner.GemTeleport(location: TTeleportLocation; area: TBox; place, item: String): Boolean;
+var
+  attempt: Int32;
+begin
+  if Self.RSW.GetMyPos().InBox(area) then
+    Exit(True);
+
+  Self.DebugLn('Teleporting to ' + place);
+  for attempt := 1 to 15 do
+  begin
+    Self.GemTransport.Run(location, False);
+    if WaitUntil(Self.RSW.GetMyPos().InBox(area), 115, 10000) then
+      Exit(True);
+
+    if Minimap.IsPrayerEnabled() then
+      Minimap.DisablePrayer();
+  end;
+
+  Logout.ClickLogout();
+  Self.Fatal('Could not find or use the ' + item + '.');
+end;
+
+procedure TMiner.GemTakeShip();
+var
+  gangplank: TBox;
+  attempt, angle: Int32;
+begin
+  Self.GemTeleport(RSTeleports.MONASTERY, MONASTERY_AREA, 'the Ardougne Monastery', 'Ardougne cloak');
+
+  if Self.RSW.GetMyPos().InBox(MONASTERY_AREA) then
+  begin
+    Self.RSW.WalkBlind([5928, 3420]);
+    Self.RSW.WalkBlind([6088, 3348]);
+  end;
+
+  for attempt := 0 to 8 do
+  begin
+    if Self.Barnaby.SelectOption(['Brimhaven']) then
+      WaitUntil(not Self.RSW.GetMyPos().InBox(MONASTERY_AREA), 115, 10000);
+
+    if not Self.RSW.GetMyPos().InBox(MONASTERY_AREA) then
+      Break;
+
+    if attempt >= 8 then
+      Self.Fatal('Could not find Captain Barnaby.');
+  end;
+
+  // With the camera facing north at the highest pitch, the gangplank sits
+  // at a fixed spot on the fixed client's screen.
+  angle := Random(-3, 2);
+  if angle < 0 then
+    angle += 360;
+  Minimap.SetCompassAngle(angle);
+  MainScreen.SetHighestPitch();
+
+  gangplank := Box(236, 154, 244, 157);
+  if not Self.RSW.GetMyPos().InBox(BRIMHAVEN_AREA) then
+    for attempt := 0 to 8 do
+    begin
+      Mouse.Move(gangplank);
+      if MainScreen.IsUpText(['Cr', 'oss', 'ang']) then
+      begin
+        Mouse.Click(gangplank, MOUSE_LEFT);
+        WaitUntil(Self.RSW.GetMyPos().InBox(BRIMHAVEN_AREA), 115, 10000);
+      end;
+
+      if Self.RSW.GetMyPos().InBox(BRIMHAVEN_AREA) then
+        Break;
+
+      if attempt >= 8 then
+        Self.Fatal('Could not cross the gangplank.');
+    end;
+end;
+
+procedure TMiner.GemTakeCart();
+var
+  attempt: Int32;
+begin
+  for attempt := 1 to 9 do
+  begin
+    if Self.OnShiloSurface() then
+      Exit;
+
+    if Self.GemCart.WalkSelectOption(['Pay']) then
+    begin
+      Minimap.WaitMoving();
+      WaitUntil(Self.OnShiloSurface(), 300, 10000);
+    end;
+  end;
+
+  if not Self.OnShiloSurface() then
+    Self.Fatal('Could not take the cart to Shilo Village.');
+end;
+
+procedure TMiner.PauseAntibanTasks();
+var
+  i: Int32;
+begin
+  for i := 0 to High(Antiban.Tasks) do
+    Antiban.Tasks[i].Countdown.Pause();
+end;
+
+procedure TMiner.ResumeAntibanTasks();
+var
+  i: Int32;
+begin
+  for i := 0 to High(Antiban.Tasks) do
+    Antiban.Tasks[i].Countdown.Resume();
+end;
+
+procedure TMiner.GemPrepareRun();
+begin
+  Self.Mining := False;
+  Self.PauseAntibanTasks();
+
+  Self.LeaveGemMine();
+  Self.OpenShiloBank();
+  Wait(500, 750);
+
+  if not Self.KaramjaHard then
+  begin
+    if not Self.ArdyCloakEquipped then
+      Self.GemWithdraw(Self.ArdyCloak, 1);
+    Self.GemWithdraw('Coins', 230);
+  end
+  else if not Self.KaramjaGlovesEquipped then
+    Self.GemWithdraw(Self.KaramjaGloves, 1);
+end;
+
+procedure TMiner.GemReturnToMine(fromBirdhouses: Boolean);
+begin
+  if Chat.HasContinue() then
+    Chat.ClickContinue();
+
+  if Self.KaramjaHard and (Self.KaramjaGlovesEquipped or Inventory.ContainsItem(Self.KaramjaGloves)) then
+  begin
+    Self.GemTeleport(RSTeleports.KARAMJA_GLOVES_GEM_MINE, RSRegions.GEM_ROCKS_MINE, 'the gem mine', 'Karamja gloves');
+    Self.DepositGems();
+  end
+  else
+  begin
+    Self.GemTakeShip();
+    Self.GemTakeCart();
+
+    if fromBirdhouses then
+    begin
+      Self.OpenShiloBank();
+      Wait(500, 750);
+      Bank.Close(True);
+      Self.EnterGemMine();
+    end
+    else
+    begin
+      Self.EnterGemMine();
+      Self.DepositGems();
+    end;
+  end;
+
+  Self.ResumeAntibanTasks();
+end;
+
+procedure TMiner.DoGemFarmRun();
+begin
+  Self.Mining := False;
+  FarmRunner.DoFarmRun();
+  WL.Activity.Restart();
+  Self.DebugLn('Next farm run in ' + SRL.MsToTime(FarmRunner.ReadyTimer.TimeRemaining(), TTimeFormat.Time_Short));
+end;
+
+procedure TMiner.DoGemBirdhouseRun();
+begin
+  Self.Mining := False;
+  BirdHouseRunner.DoBirdHouseRun();
+  WL.Activity.Restart();
+  if GemBirdhouseRuns then
+    Self.DebugLn('Next birdhouse run in ' + SRL.MsToTime(BirdHouseRunner.ScriptIntervalTimer.TimeRemaining(), TTimeFormat.Time_Short));
 end;
 
 
@@ -1316,6 +1912,46 @@ begin
   Exit(EMinerState.MINE_ROCK);
 end;
 
+function TMiner.GetGemState(): EMinerState;
+var
+  pos: TPoint;
+begin
+  // Farm and birdhouse runs start right after a deposit, with room in the
+  // inventory for their tools.
+  if Self.GemRunCheck then
+  begin
+    if GemFarmRuns and FarmRunner.ReadyTimer.IsFinished() then
+      Exit(EMinerState.GEM_FARM_RUN);
+    if GemBirdhouseRuns and BirdHouseRunner.ScriptIntervalTimer.IsFinished() then
+      Exit(EMinerState.GEM_BIRDHOUSE_RUN);
+    Self.GemRunCheck := False;
+  end;
+
+  pos := Map.Position();
+  if not pos.InBox(GEM_MINE_AREA) then
+  begin
+    Self.Mining := False;
+    Exit(EMinerState.ENTER_GEM_MINE);
+  end;
+
+  if HopOnPlayers and Self.GemPlayersNearby(pos) then
+    Exit(EMinerState.HOP_WORLD);
+
+  if Inventory.IsFull() then
+  begin
+    Self.Mining := False;
+    Exit(EMinerState.DEPOSIT_GEMS);
+  end;
+
+  if Self.Mining then
+    Exit(EMinerState.WAIT_STATE);
+
+  if Minimap.IsSpecWeapon() and (Minimap.GetSpecLevel() = 100) then
+    Exit(EMinerState.USE_SPEC);
+
+  Exit(EMinerState.MINE_ROCK);
+end;
+
 function TMiner.GetState(): EMinerState;
 begin
   if WL.Activity.IsFinished() then
@@ -1353,6 +1989,7 @@ begin
     EMineMode.MODE_WEISS:     Result := Self.GetWeissState();
     EMineMode.MODE_QUARRY:    Result := Self.GetQuarryState();
     EMineMode.MODE_ASH:       Result := Self.GetAshState();
+    EMineMode.MODE_GEMS:      Result := Self.GetGemState();
   end;
 end;
 
@@ -1418,6 +2055,10 @@ begin
       EMinerState.CHECK_GRINDER: Self.CheckGrinder();
       EMinerState.REFILL_WATERSKINS: Self.RefillWaterskins();
       EMinerState.HOP_WORLD: Self.HopWorld();
+      EMinerState.DEPOSIT_GEMS: Self.DepositGems();
+      EMinerState.ENTER_GEM_MINE: Self.EnterGemMine();
+      EMinerState.GEM_FARM_RUN: Self.DoGemFarmRun();
+      EMinerState.GEM_BIRDHOUSE_RUN: Self.DoGemBirdhouseRun();
       EMinerState.END_SCRIPT: Break;
     end;
 
@@ -1432,6 +2073,52 @@ end;
 var
   Miner: TMiner;
 
+// Farm and birdhouse runs leave from the Shilo Village bank and end back in
+// the gem mine (gem rocks only; the runners are never started otherwise).
+procedure TFarmRun.OnStart(); override;
+begin
+  Miner.GemPrepareRun();
+  inherited;
+end;
+
+procedure TFarmRun.OnComplete(); override;
+begin
+  Miner.GemReturnToMine(False);
+end;
+
+function TBirdHouseInclude.OnStart(): Boolean; override;
+begin
+  if Self.AlwaysUseBestLog then
+  begin
+    Self.SuggestedLogType := Self.GetLogForHunterLevel(Stats.GetLevel(ESkill.HUNTER));
+    if Self.LogType <> Self.SuggestedLogType then
+      Self.LogType := Self.SuggestedLogType;
+  end;
+
+  Miner.GemPrepareRun();
+
+  // Without the birdhouse supplies, stop doing birdhouse runs.
+  if not Self.WithdrawNextRun() then
+  begin
+    Bank.Close();
+    Self.IsDisabled := True;
+    GemBirdhouseRuns := False;
+    Miner.EnterGemMine();
+    Miner.DepositGems();
+    Miner.ResumeAntibanTasks();
+    Exit(False);
+  end;
+
+  Bank.Close();
+  Result := True;
+end;
+
+procedure TBirdHouseInclude.OnComplete(); override;
+begin
+  ScriptWalker := @Miner.RSW;
+  Miner.GemReturnToMine(True);
+end;
+
 {$IFDEF SCRIPT_GUI}
 type
   TMinerForm = record(TScriptForm)
@@ -1441,11 +2128,15 @@ type
     WetRocksState: TLabeledCheckbox;
     HumidifyState: TLabeledCheckbox;
     HopState: TLabeledCheckbox;
+    FarmRunsState: TLabeledCheckbox;
+    BirdhouseRunsState: TLabeledCheckbox;
     TargetEdit: TLabeledEdit;
     Config: TConfigJSON;
   end;
 
 procedure TMinerForm.StartScript(sender: TObject); override;
+var
+  bhLog, bhInterval: Int32;
 begin
   CurrentOre := EOreType(Self.OreSelector.GetItemIndex());
 
@@ -1461,12 +2152,15 @@ begin
     'Quarry (south)':           MineLocation := EMineLocation.QUARRY_SOUTH;
     'Quarry (north)':           MineLocation := EMineLocation.QUARRY_NORTH;
     'Fossil Island':            MineLocation := EMineLocation.FOSSIL_ISLAND;
+    'Shilo Village gem mine':   MineLocation := EMineLocation.SHILO_GEM_MINE;
   end;
 
   PowerMine := Self.PowerMineState.IsChecked();
   PreferWetRocks := Self.WetRocksState.IsChecked();
   UseHumidify := Self.HumidifyState.IsChecked();
   HopOnPlayers := Self.HopState.IsChecked();
+  GemFarmRuns := Self.FarmRunsState.IsChecked();
+  GemBirdhouseRuns := Self.BirdhouseRunsState.IsChecked();
   TargetAmount := StrToIntDef(Self.TargetEdit.GetText(), 0);
 
   Self.Config.Put('ore', Self.OreSelector.GetItemIndex());
@@ -1476,8 +2170,40 @@ begin
   Self.Config.Put('humidify', UseHumidify);
   Self.Config.Put('hop', HopOnPlayers);
   Self.Config.Put('target', TargetAmount);
+  Self.Config.Put('farmruns', GemFarmRuns);
+  Self.Config.Put('bhruns', GemBirdhouseRuns);
+
+  // The Birdhouse Settings tab writes straight into the birdhouse runner.
+  bhLog := Ord(BirdHouseRunner.LogType);
+  bhInterval := BirdHouseRunner.TaskInterval div ONE_MINUTE;
+  Self.Config.Put('bhlog', bhLog);
+  Self.Config.Put('bhseed', ToStr(BirdHouseRunner.Seed));
+  Self.Config.Put('bhinterval', bhInterval);
+  Self.Config.Put('bhbestlog', BirdHouseRunner.AlwaysUseBestLog);
+  Self.Config.Put('bhclockworks', BirdHouseRunner.NeedClockworks);
 
   inherited;
+end;
+
+procedure TMinerForm.UpdateGemTabs();
+var
+  i: Int32;
+  gems: Boolean;
+begin
+  gems := EOreType(Self.OreSelector.GetItemIndex()) = EOreType.GEM_ROCKS;
+
+  for i := 0 to High(Self.Tabs) do
+    case Self.Tabs[i].getCaption() of
+      'Farm Run Settings':
+        Self.Tabs[i].SetTabVisible(gems and Self.FarmRunsState.IsChecked());
+      'Birdhouse Settings':
+        Self.Tabs[i].SetTabVisible(gems and Self.BirdhouseRunsState.IsChecked());
+    end;
+end;
+
+procedure TMinerForm.GemRunsOnChange({$H-}sender: TObject);{$H+}
+begin
+  Self.UpdateGemTabs();
 end;
 
 procedure TMinerForm.OreSelectorOnChange(sender: TObject);
@@ -1522,6 +2248,8 @@ begin
       Self.LocationSelector.AddItemArray(['Quarry (south)', 'Quarry (north)']);
     EOreType.VOLCANIC_ASH:
       Self.LocationSelector.AddItem('Fossil Island');
+    EOreType.GEM_ROCKS:
+      Self.LocationSelector.AddItem('Shilo Village gem mine');
   end;
 
   Self.LocationSelector.SetItemIndex(0);
@@ -1530,9 +2258,13 @@ begin
   Self.PowerMineState.SetEnabled(ore = EOreType.CALCIFIED);
   Self.WetRocksState.SetEnabled(ore = EOreType.CALCIFIED);
   Self.HumidifyState.SetEnabled(ore in [EOreType.SANDSTONE, EOreType.GRANITE]);
-  Self.HopState.SetEnabled(ore = EOreType.VOLCANIC_ASH);
+  Self.HopState.SetEnabled(ore in [EOreType.VOLCANIC_ASH, EOreType.GEM_ROCKS]);
+  Self.FarmRunsState.SetEnabled(ore = EOreType.GEM_ROCKS);
+  Self.BirdhouseRunsState.SetEnabled(ore = EOreType.GEM_ROCKS);
   Self.TargetEdit.SetEnabled(ore in [EOreType.TE_SALT, EOreType.EFH_SALT,
     EOreType.URT_SALT, EOreType.SANDSTONE, EOreType.VOLCANIC_ASH]);
+
+  Self.UpdateGemTabs();
 end;
 
 procedure TMinerForm.Run(); override;
@@ -1555,6 +2287,22 @@ begin
     HopOnPlayers := Self.Config.GetBoolean('hop');
   if Self.Config.Has('target') then
     TargetAmount := Self.Config.GetInt('target');
+  if Self.Config.Has('farmruns') then
+    GemFarmRuns := Self.Config.GetBoolean('farmruns');
+  if Self.Config.Has('bhruns') then
+    GemBirdhouseRuns := Self.Config.GetBoolean('bhruns');
+
+  // Read by the Birdhouse Settings tab when it is created.
+  if Self.Config.Has('bhlog') then
+    BHIncludeGUILogType := ELogType(Self.Config.GetInt('bhlog'));
+  if Self.Config.Has('bhseed') then
+    BHIncludeGUISeed := Self.Config.GetString('bhseed');
+  if Self.Config.Has('bhinterval') then
+    BHIncludeGUIRunIntervalMinutes := Self.Config.GetInt('bhinterval');
+  if Self.Config.Has('bhbestlog') then
+    BHIncludeGUIUseBestLog := Self.Config.GetBoolean('bhbestlog');
+  if Self.Config.Has('bhclockworks') then
+    BHIncludeGUICraftWhileNav := Self.Config.GetBoolean('bhclockworks');
 
   Self.AddTab('Script Settings');
   tab := Self.Tabs[High(Self.Tabs)];
@@ -1571,7 +2319,8 @@ begin
     AddItemArray(['Clay', 'Tin', 'Copper', 'Iron', 'Silver', 'Coal', 'Gold',
                   'Mithril', 'Adamantite', 'Runite', 'Amethyst', 'Barronite',
                   'Calcified rocks', 'Basalt', 'Te salt', 'Efh salt',
-                  'Urt salt', 'Sandstone', 'Granite', 'Volcanic ash']);
+                  'Urt salt', 'Sandstone', 'Granite', 'Volcanic ash',
+                  'Gem rocks']);
     SetItemIndex(Ord(CurrentOre));
     Combobox.SetOnChange(@Self.OreSelectorOnChange);
   end;
@@ -1630,6 +2379,30 @@ begin
     SetTop(Self.HumidifyState.GetTop() + TControl.AdjustToDPI(25));
     SetChecked(HopOnPlayers);
   end;
+
+  with Self.FarmRunsState do
+  begin
+    Create(tab);
+    SetCaption('Farm runs between trips');
+    SetLeft(Self.HopState.GetLeft());
+    SetTop(Self.HopState.GetTop() + TControl.AdjustToDPI(25));
+    SetChecked(GemFarmRuns);
+    CheckBox.SetOnChange(@Self.GemRunsOnChange);
+  end;
+
+  with Self.BirdhouseRunsState do
+  begin
+    Create(tab);
+    SetCaption('Birdhouse runs between trips');
+    SetLeft(Self.FarmRunsState.GetLeft());
+    SetTop(Self.FarmRunsState.GetTop() + TControl.AdjustToDPI(25));
+    SetChecked(GemBirdhouseRuns);
+    CheckBox.SetOnChange(@Self.GemRunsOnChange);
+  end;
+
+  // Always created: the farm runner reads its tab when the script starts.
+  Self.CreateFarmRunSettingsTab();
+  Self.CreateBirdhouseRunSettings();
 
   Self.CreateAntibanManager();
   Self.CreateGeneralSettings();
