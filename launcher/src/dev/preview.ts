@@ -60,6 +60,18 @@ function sampleSessions() {
 	return sessions
 }
 
+// ?update=launcher shows a new launcher waiting on the Update button;
+// ?update=scripts puts new scripts in place, with the toast that lists them.
+const UPDATE = new URLSearchParams(location.search).get("update")
+const UPDATE_NOTES = [
+	"Start uses the worlds you typed, no Update Account needed",
+	"Mining takes over Gem Miner",
+	"Pickpocket takes over Ardy Knights",
+	"Sawmill no longer gets stuck on a rune pouch",
+	"Antiban mouse move no longer races the next click",
+	"Magic (Normals) is now Magic (Normal Spells)"
+]
+
 const SHARED_CONFIG = {
 	remote_input: { enabled: true },
 	antiban: {
@@ -123,9 +135,20 @@ mockIPC(
 				setTimeout(() => emit("process-finished", String(args.id)), 400)
 				return null
 			case "check_update":
+				if (UPDATE === "launcher") return { scripts: 0, notes: [], launcher: "2.2.19" }
+				if (UPDATE === "scripts") return { scripts: UPDATE_NOTES.length, notes: UPDATE_NOTES, launcher: null }
 				return { scripts: 0, notes: [], launcher: null }
 			case "update_scripts":
+				return { checked: true, busy: false, updated: UPDATE === "scripts" ? 6 : 0, removed: 0, error: null }
 			case "run_update":
+				if (UPDATE === "launcher") {
+					// Like the real one: refused while a script runs; otherwise the new
+					// launcher is put in place and opens (here: the new preview).
+					if (Object.values(channelManager.channels).some((c) => !c.stopped))
+						return Promise.reject("Stop the running scripts first")
+					setTimeout(() => (location.href = "http://localhost:1420/#/scripts"), 4000)
+					return new Promise(() => {})
+				}
 				return { checked: true, busy: false, updated: 0, removed: 0, error: null }
 			case "get_panic_hotkey":
 				return "End"
@@ -141,7 +164,7 @@ mockIPC(
 				store[args.key] = args.value
 				return null
 			case "plugin:app|version":
-				return "2.2.17"
+				return UPDATE === "launcher" ? "2.2.18" : "2.2.19"
 			default:
 				return null
 		}
@@ -150,13 +173,15 @@ mockIPC(
 )
 
 // A few scripts already running (and one stopped) so every page has content.
+// New scripts only go in while nothing runs (and 30s after a stop), so
+// ?update=scripts starts none.
 async function seed() {
 	const now = Date.now()
 	const runs = [
 		{ name: "Mining (Motherlode Mine)", client: CLIENTS[0], started: 72, stopped: 0 },
 		{ name: "Slayer (Gemstone Crab)", client: CLIENTS[1], started: 41, stopped: 0 },
 		{ name: "Woodcutting (Redwoods)", client: CLIENTS[0], started: 190, stopped: 95 }
-	]
+	].filter(() => UPDATE !== "scripts")
 	for (const run of runs) {
 		const channel = await channelManager.createChannel(run.name, run.client.title, run.client, [])
 		const entry = channelManager.channels[channel.id]
