@@ -233,7 +233,7 @@ function Row({
 						</span>
 					)}
 					{disabled && <EyeOff size={13} className={styles.offMark} />}
-					{library.verdicts[script.id] && <VerdictGlyph verdict={library.verdicts[script.id]} />}
+					<VerdictGlyph verdict={library.verdicts[script.id]} />
 					<button
 						className={styles.star}
 						data-active={favorite ? "" : undefined}
