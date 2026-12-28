@@ -1,5 +1,5 @@
 {$DEFINE SCRIPT_ID := 'f8daec32-1d6f-4465-9634-ff12604b60ad'}
-{$DEFINE SCRIPT_REVISION := '71'}
+{$DEFINE SCRIPT_REVISION := '72'}
 {$IFDEF WINDOWS}{$DEFINE SCRIPT_GUI}{$ENDIF}
 {$I SRL-T/main.simba}
 {$I WaspLib/main.simba}
@@ -2599,7 +2599,7 @@ begin
     3: GemStoneCrabBot.UIBackgroundColor := $0000FF;
     4: GemStoneCrabBot.UIBackgroundColor := $00FF00;
     5: GemStoneCrabBot.UIBackgroundColor := $FF0000;
-    6: GemStoneCrabBot.UIBackgroundColor := StrToIntDef('$' + ReadINI(Username + ' UI Settings', 'UIBackgroundColorHex', 'Configs/BASettings.ini'), $2D2D30);
+    6: GemStoneCrabBot.UIBackgroundColor := StrToIntDef('$' + ReadINI(Username + 'Gemstone Crab UI Settings', 'UIBackgroundColorHex', 'Configs/BASettings.ini'), $2D2D30);
     else GemStoneCrabBot.UIBackgroundColor := $2D2D30;
   end;
 
@@ -2611,7 +2611,7 @@ begin
     4: GemStoneCrabBot.UITextColor := $00FF00;
     5: GemStoneCrabBot.UITextColor := $FF0000;
     6: GemStoneCrabBot.UITextColor := $00FFFF;
-    7: GemStoneCrabBot.UITextColor := StrToIntDef('$' + ReadINI(Username + ' UI Settings', 'UITextColorHex', 'Configs/BASettings.ini'), $FFFFFF);
+    7: GemStoneCrabBot.UITextColor := StrToIntDef('$' + ReadINI(Username + 'Gemstone Crab UI Settings', 'UITextColorHex', 'Configs/BASettings.ini'), $FFFFFF);
     else GemStoneCrabBot.UITextColor := $FFFFFF;
   end;
 
