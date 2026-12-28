@@ -1,5 +1,5 @@
 {$DEFINE SCRIPT_ID := 'cooking'}
-{$DEFINE SCRIPT_REVISION := '2'}
+{$DEFINE SCRIPT_REVISION := '3'}
 {$IFNDEF SCRIPT_CHAIN}
   {$DEFINE SCRIPT_GUI}
   {$I SRL-T/main.simba}
@@ -117,7 +117,11 @@ begin
   burntFish := ['herring', 'mackerel', 'sardine', 'anchovies',
                 'giant carp', 'trout', 'cod', 'pike', 'salmon', 'tuna', 'bass'];
 
-  Self.Ingredient := TBankItem.Setup('Raw ' + ToString(Self.Food).Lower());
+  // There is no "Raw meat" item: the Meat preset cooks raw beef.
+  if LowerCase(Self.Food) = 'meat' then
+    Self.Ingredient := TBankItem.Setup('Raw beef')
+  else
+    Self.Ingredient := TBankItem.Setup('Raw ' + ToString(Self.Food).Lower());
 
   if cookedPrefix.Contains(LowerCase(Self.Food)) then
     Self.Products := [
@@ -408,11 +412,10 @@ begin
         Exit(ECookerState.WITHDRAW_ITEMS);
     end;
 
+    // HandleCollectBox collects the food to the bank when the box has it and
+    // marks the box empty when it doesn't, which ends the script.
     if not Self.CollectEmpty and CollectBox.IsOpen() then
-    begin
-      if not CollectBox.ContainsItem(Self.Ingredient.Item) then
-        Exit(ECookerState.HANDLE_COLLECT);
-    end;
+      Exit(ECookerState.HANDLE_COLLECT);
 
     Exit(ECookerState.CLOSE_INTERFACE);
   end;

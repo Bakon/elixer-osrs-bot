@@ -1,5 +1,5 @@
 {$DEFINE SCRIPT_ID := 'mining'}
-{$DEFINE SCRIPT_REVISION := '2'}
+{$DEFINE SCRIPT_REVISION := '3'}
 {$IFDEF WINDOWS}{$DEFINE SCRIPT_GUI}{$ENDIF}
 {$I SRL-T/main.simba}
 {$I WaspLib/main.simba}
@@ -236,15 +236,13 @@ begin
 
   Self.OrePrice := ItemData.GetAverage(Self.OreItem);
 
+  // Power mining drops ore and gems but keeps clue geodes and clue scrolls.
   Self.DropList := [
     'Clay', 'Tin ore', 'Copper ore', 'Iron ore', 'Silver ore', 'Gold ore',
-    'Uncut sapphire'
+    'Uncut sapphire', 'Uncut emerald', 'Uncut ruby', 'Uncut diamond'
   ];
 
   Self.BankList := Self.DropList;
-  Self.BankList += 'Uncut emerald';
-  Self.BankList += 'Uncut ruby';
-  Self.BankList += 'Uncut diamond';
   Self.BankList += 'Coal';
   Self.BankList += 'Mithril ore';
   Self.BankList += 'Adamantite ore';
@@ -470,8 +468,8 @@ begin
   ];
 
   if CurrentOre = EOreType.GRANITE then
-    Self.DropList += Self.SandstoneList
-  else if not UseHumidify then
+    Self.DropList += Self.SandstoneList;
+  if not UseHumidify then
     Self.DropList += 'Waterskin(0)';
 
   Self.DepositThreshold := RandomRange(24, 28);
