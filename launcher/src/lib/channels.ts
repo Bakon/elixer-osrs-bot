@@ -1,5 +1,6 @@
 import { Channel } from "@tauri-apps/api/core"
 import { Store } from "./store"
+import { stats } from "./stats"
 
 export interface ChannelEntry {
 	name: string
@@ -11,6 +12,7 @@ export interface ChannelEntry {
 	clientTitle: string // RSN / window title this ran on
 	client: unknown // the WindowMatch, kept so we can restart on the same client
 	args: string[] // run args, kept for restart
+	skill: string // category key, for the stats
 }
 
 export interface LogSegment {
@@ -123,7 +125,8 @@ class ChannelManager extends Store {
 		name: string,
 		clientTitle = "",
 		client: unknown = null,
-		args: string[] = []
+		args: string[] = [],
+		skill = ""
 	): Promise<Channel<string>> {
 		const channel = new Channel<string>()
 		const id = channel.id
@@ -138,13 +141,17 @@ class ChannelManager extends Store {
 			finish: 0,
 			clientTitle,
 			client,
-			args
+			args,
+			skill
 		}
 		this.processes = [...this.processes, id]
+		// args[3] is the script id (see RunBar).
+		if (args[3]) stats.begin(id, args[3], name, skill)
 
 		// A script's last lines (often why it ended) can arrive just after
 		// process-finished; its pipe carries nothing else, so keep them.
 		channel.onmessage = (msg: string) => {
+			if (stats.mark(id, msg)) return
 			const entry = this.channels[id]
 			if (!entry) {
 				return
@@ -187,11 +194,13 @@ class ChannelManager extends Store {
 		entry.stopped = true
 		entry.stopping = false
 		if (!entry.finish) entry.finish = Date.now()
+		stats.finish(id, entry.finish)
 		this.emit()
 	}
 
 	removeChannel(id: number) {
 		if (!this.channels[id]) return
+		stats.finish(id)
 		delete this._logsBuffer[id]
 		delete this.channels[id]
 		this.processes = this.processes.filter((item) => item !== id)

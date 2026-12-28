@@ -96,7 +96,7 @@ export function RunningLayout() {
 		let ch: Channel<string> | undefined
 		try {
 			if (e.client) await invoke("set_client", { client: e.client })
-			ch = await channelManager.createChannel(e.name, e.clientTitle, e.client, e.args)
+			ch = await channelManager.createChannel(e.name, e.clientTitle, e.client, e.args, e.skill)
 			await invoke("run_script", { args: e.args, channel: ch })
 			channelManager.removeChannel(id)
 			navigate("/running/" + ch.id)

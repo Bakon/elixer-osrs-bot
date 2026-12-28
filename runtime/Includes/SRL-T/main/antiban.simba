@@ -209,6 +209,8 @@ begin
 
   Self.DebugLn('Sleeping for ' + SRL.MsToTime(countdown.TimeRemaining(), TIME_FORMAL) +
                ' - waking around ' + FormatDateTime('hh:nn:ss', Now() + countdown.TimeRemaining() / 86400000.0));
+  // osrs-bot: marker for the launcher's playtime stats (hidden from the log).
+  WriteLn('##elixer-stat sleep-start');
 
   if (@Self.OnStartSleep <> nil) then
     Self.OnStartSleep(@task);
@@ -238,6 +240,7 @@ begin
   end;
 
   Self.DebugLn('Sleep finished');
+  WriteLn('##elixer-stat sleep-end'); // osrs-bot: launcher playtime stats
 
   // osrs-bot: the sleep's real length, for the progress reports. Counted before
   // OnFinishSleep, which some scripts use to end the script.
@@ -274,6 +277,7 @@ begin
   breakMs := countdown.TimeRemaining();
 
   Self.DebugLn('Taking a break for ' + SRL.MsToTime(countdown.TimeRemaining(), TIME_FORMAL));
+  WriteLn('##elixer-stat break-start'); // osrs-bot: launcher playtime stats
 
   if (@Self.OnStartBreak <> nil) then
     Self.OnStartBreak(@task);
@@ -314,6 +318,7 @@ begin
   end;
 
   Self.DebugLn('Break finished');
+  WriteLn('##elixer-stat break-end'); // osrs-bot: launcher playtime stats
 
   // osrs-bot: the break's real length incl. the idle-logout wait, for the
   // progress reports. Counted before OnFinishBreak, which some scripts use to

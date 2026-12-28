@@ -1,0 +1,311 @@
+import { useMemo, useState } from "react"
+import { CATEGORIES } from "../../lib/categories"
+import { stats, type Session } from "../../lib/stats"
+import { useStore } from "../../lib/store"
+import { library } from "../../lib/library"
+import { useAppData } from "../../AppData"
+import { displayCategory, displayTitle } from "../scripts/display"
+import frame from "../../shell/Frame.module.css"
+import styles from "./StatsPage.module.css"
+
+const DAY = 86_400_000
+const WEEKS = 53
+const MONTHS = ["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"]
+const WEEKDAYS = ["Mon", "", "Wed", "", "Fri", "", ""]
+
+interface Totals {
+	total: number
+	breaks: number
+	sleeps: number
+	runs: number
+}
+
+const emptyTotals = (): Totals => ({ total: 0, breaks: 0, sleeps: 0, runs: 0 })
+
+function active(t: Totals) {
+	return Math.max(0, t.total - t.breaks - t.sleeps)
+}
+
+export function formatHours(ms: number) {
+	const minutes = Math.round(ms / 60_000)
+	if (minutes < 60) return `${minutes}m`
+	const h = Math.floor(minutes / 60)
+	const m = minutes % 60
+	return h >= 100 || m === 0 ? `${h}h` : `${h}h ${m}m`
+}
+
+function startOfDay(t: number) {
+	const d = new Date(t)
+	d.setHours(0, 0, 0, 0)
+	return d.getTime()
+}
+
+function nextDay(t: number) {
+	const d = new Date(t)
+	d.setDate(d.getDate() + 1)
+	return d.getTime() // handles DST days of 23 or 25 hours
+}
+
+// Adds the part of a session that falls inside [from, to), splitting breaks
+// and sleeps in proportion.
+function addSpan(t: Totals, s: Session, from: number, to: number) {
+	const start = Math.max(s.start, from)
+	const end = Math.min(s.end, to)
+	if (end <= start) return
+	const share = s.end > s.start ? (end - start) / (s.end - s.start) : 0
+	t.total += end - start
+	t.breaks += s.breakMs * share
+	t.sleeps += s.sleepMs * share
+}
+
+export function StatsPage() {
+	useStore(stats)
+	useStore(library)
+	const { scripts } = useAppData()
+	const [skill, setSkill] = useState<string | null>(null)
+
+	// The heatmap's first column starts on a Monday, 52 weeks before this week.
+	const today = startOfDay(Date.now())
+	const weekday = (new Date(today).getDay() + 6) % 7 // Mon = 0
+	const firstDay = startOfDay(today - (weekday + (WEEKS - 1) * 7) * DAY + DAY / 2)
+	const rangeEnd = nextDay(today)
+
+	const byId = useMemo(() => new Map(scripts.map((s) => [s.id, s])), [scripts])
+
+	// Current title and skill when the script still exists, else as recorded.
+	const resolved = useMemo(
+		() =>
+			stats.sessions.map((s) => {
+				const script = byId.get(s.script)
+				return {
+					session: s,
+					title: script ? displayTitle(script) : s.title,
+					skill: script ? displayCategory(script).key : s.skill
+				}
+			}),
+		[stats.version, library.version, byId]
+	)
+
+	const inRange = resolved.filter((r) => r.session.end > firstDay)
+
+	const skillMap = new Map<string, Totals>()
+	for (const r of inRange) {
+		const t = skillMap.get(r.skill) ?? emptyTotals()
+		addSpan(t, r.session, firstDay, rangeEnd)
+		t.runs++
+		skillMap.set(r.skill, t)
+	}
+	const skills = [...skillMap.entries()].sort((a, b) => b[1].total - a[1].total)
+
+	const shown = skill ? inRange.filter((r) => r.skill === skill) : inRange
+
+	const totals = emptyTotals()
+	const activities = new Map<string, { title: string; skill: string; t: Totals }>()
+	const days = new Map<number, Totals>()
+	for (const r of shown) {
+		addSpan(totals, r.session, firstDay, rangeEnd)
+		totals.runs++
+
+		const a = activities.get(r.session.script) ?? { title: r.title, skill: r.skill, t: emptyTotals() }
+		addSpan(a.t, r.session, firstDay, rangeEnd)
+		a.t.runs++
+		activities.set(r.session.script, a)
+
+		for (let d = startOfDay(Math.max(r.session.start, firstDay)); d < r.session.end; d = nextDay(d)) {
+			const t = days.get(d) ?? emptyTotals()
+			addSpan(t, r.session, d, nextDay(d))
+			days.set(d, t)
+		}
+	}
+	const activityList = [...activities.values()].sort((a, b) => b.t.total - a.t.total)
+
+	const columns: { day: number; t?: Totals }[][] = []
+	for (let w = 0, d = firstDay; w < WEEKS; w++) {
+		const column = []
+		for (let i = 0; i < 7; i++, d = nextDay(d)) column.push({ day: d, t: d <= today ? days.get(d) : undefined })
+		columns.push(column)
+	}
+
+	// A month label sits on the week it starts in; one that would touch the
+	// next label (a month that only just started in the first column) is left out.
+	const monthLabels = columns.map((col, i) => {
+		const month = new Date(col[0].day).getMonth()
+		return i === 0 || new Date(columns[i - 1][0].day).getMonth() !== month ? MONTHS[month] : ""
+	})
+	for (let i = 0; i < monthLabels.length; i++) {
+		if (monthLabels[i] && monthLabels.slice(i + 1, i + 3).some(Boolean)) monthLabels[i] = ""
+	}
+
+	const activeDays = [...days.entries()].filter(([d, t]) => d >= firstDay && t.total > 0).length
+	const scope = skill ? (CATEGORIES[skill]?.name ?? "Other") : "All skills"
+
+	return (
+		<>
+			<aside className={frame.nav}>
+				<span className={frame.eyebrow}>Last 12 months</span>
+				<ul className={frame.scroll}>
+					<li>
+						<button
+							className={`${frame.row} ${styles.skillRow}`}
+							data-selected={skill === null ? "" : undefined}
+							onClick={() => setSkill(null)}
+						>
+							<span className={styles.rowIcon}>
+								<img src="/skills/Stats.png" alt="" />
+							</span>
+							<span className={frame.truncate}>All skills</span>
+							<span className={styles.rowHours}>{formatHours(skills.reduce((n, [, t]) => n + t.total, 0))}</span>
+						</button>
+					</li>
+					{skills.map(([key, t]) => {
+						const cat = CATEGORIES[key]
+						return (
+							<li key={key}>
+								<button
+									className={`${frame.row} ${styles.skillRow}`}
+									data-selected={skill === key ? "" : undefined}
+									onClick={() => setSkill(skill === key ? null : key)}
+								>
+									<span className={styles.rowIcon}>{cat && <img src={cat.icon} alt="" />}</span>
+									<span className={frame.truncate}>{cat?.name ?? "Other"}</span>
+									<span className={styles.rowHours}>{formatHours(t.total)}</span>
+								</button>
+							</li>
+						)
+					})}
+				</ul>
+			</aside>
+
+			<main className={frame.panel}>
+				<div className={styles.scroll}>
+					<div className={styles.page}>
+						<header className={styles.head}>
+							<h2 className={styles.title}>{scope}</h2>
+							<p className={styles.note}>
+								Time scripts ran on this PC over the last 12 months. Several clients at once add up.
+							</p>
+						</header>
+
+						<div className={styles.tiles}>
+							<Tile label="Total" value={formatHours(totals.total)} sub={`${totals.runs} runs`} />
+							<Tile
+								label="Active"
+								value={formatHours(active(totals))}
+								sub={`${activeDays} day${activeDays === 1 ? "" : "s"}`}
+								accent
+							/>
+							<Tile label="Breaks" value={formatHours(totals.breaks)} sub={percent(totals.breaks, totals.total)} />
+							<Tile label="Sleeps" value={formatHours(totals.sleeps)} sub={percent(totals.sleeps, totals.total)} />
+						</div>
+
+						<section className={styles.card}>
+							<div className={styles.heatmap}>
+								<div className={styles.weekdays}>
+									{WEEKDAYS.map((d, i) => (
+										<span key={i}>{d}</span>
+									))}
+								</div>
+								<div className={styles.weeks}>
+									<div className={styles.months}>
+										{monthLabels.map((label, i) => (
+											<span key={i}>{i < WEEKS - 2 ? label : ""}</span>
+										))}
+									</div>
+									<div className={styles.grid}>
+										{columns.map((col, i) => (
+											<div key={i} className={styles.column}>
+												{col.map(({ day, t }) => (
+													<span
+														key={day}
+														className={styles.cell}
+														data-level={day > today ? "future" : level(t)}
+														title={day > today ? undefined : dayTitle(day, t)}
+													/>
+												))}
+											</div>
+										))}
+									</div>
+								</div>
+							</div>
+							<div className={styles.legend}>
+								<span>Less</span>
+								{[0, 1, 2, 3, 4].map((l) => (
+									<span key={l} className={styles.cell} data-level={l} />
+								))}
+								<span>More</span>
+							</div>
+						</section>
+
+						<section className={styles.card}>
+							<div className={styles.tableHead}>
+								<span>Activity</span>
+								<span>Total</span>
+								<span>Active</span>
+								<span>Breaks</span>
+								<span>Sleeps</span>
+							</div>
+							{activityList.length === 0 ? (
+								<p className={styles.empty}>
+									Nothing yet. Every script you run from now on is counted here.
+								</p>
+							) : (
+								activityList.map((a) => {
+									const cat = CATEGORIES[a.skill]
+									return (
+										<div key={a.title + a.skill} className={styles.tableRow}>
+											<span className={styles.activity}>
+												<span className={styles.rowIcon}>{cat && <img src={cat.icon} alt="" />}</span>
+												<span className={frame.truncate}>{a.title}</span>
+												<span className={styles.runs}>
+													{a.t.runs} run{a.t.runs === 1 ? "" : "s"}
+												</span>
+											</span>
+											<span>{formatHours(a.t.total)}</span>
+											<span className={styles.strong}>{formatHours(active(a.t))}</span>
+											<span>{formatHours(a.t.breaks)}</span>
+											<span>{formatHours(a.t.sleeps)}</span>
+										</div>
+									)
+								})
+							)}
+						</section>
+					</div>
+				</div>
+			</main>
+		</>
+	)
+}
+
+function Tile({ label, value, sub, accent }: { label: string; value: string; sub: string; accent?: boolean }) {
+	return (
+		<div className={styles.tile} data-accent={accent ? "" : undefined}>
+			<span className={styles.tileLabel}>{label}</span>
+			<span className={styles.tileValue}>{value}</span>
+			<span className={styles.tileSub}>{sub}</span>
+		</div>
+	)
+}
+
+function percent(part: number, whole: number) {
+	return whole > 0 ? `${Math.round((part / whole) * 100)}% of total` : "—"
+}
+
+function level(t?: Totals) {
+	const h = (t?.total ?? 0) / 3_600_000
+	if (h <= 0) return 0
+	if (h < 1) return 1
+	if (h < 3) return 2
+	if (h < 6) return 3
+	return 4
+}
+
+function dayTitle(day: number, t?: Totals) {
+	const date = new Date(day).toLocaleDateString("en-GB", {
+		weekday: "short",
+		day: "numeric",
+		month: "short",
+		year: "numeric"
+	})
+	if (!t || t.total <= 0) return `${date} · nothing ran`
+	return `${date} · ${formatHours(t.total)} (${formatHours(active(t))} active, ${formatHours(t.breaks)} breaks, ${formatHours(t.sleeps)} sleeps)`
+}

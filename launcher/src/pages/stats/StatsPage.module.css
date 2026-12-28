@@ -1,0 +1,271 @@
+.skillRow {
+	width: 100%;
+	text-align: left;
+}
+
+.rowIcon {
+	display: grid;
+	place-items: center;
+	flex: none;
+	width: 20px;
+	height: 20px;
+}
+
+.rowIcon img {
+	max-width: 20px;
+	max-height: 20px;
+	image-rendering: pixelated;
+}
+
+.rowHours {
+	flex: none;
+	color: var(--text-3);
+	font-size: var(--fs-xs);
+	font-variant-numeric: tabular-nums;
+}
+
+.scroll {
+	flex: 1;
+	min-height: 0;
+	overflow-y: auto;
+}
+
+.page {
+	display: flex;
+	flex-direction: column;
+	gap: 14px;
+	max-width: 800px;
+	padding: 24px 28px 48px;
+}
+
+.head {
+	display: flex;
+	flex-direction: column;
+	gap: 4px;
+}
+
+.title {
+	color: var(--text-1);
+	font-family: var(--font-display);
+	font-size: var(--fs-xl);
+	font-weight: 600;
+	letter-spacing: -0.015em;
+}
+
+.note {
+	color: var(--text-3);
+	font-size: var(--fs-sm);
+}
+
+.tiles {
+	display: grid;
+	grid-template-columns: repeat(4, minmax(0, 1fr));
+	gap: 10px;
+}
+
+.tile {
+	display: flex;
+	flex-direction: column;
+	gap: 2px;
+	padding: 12px 14px;
+	border: 1px solid var(--line-1);
+	border-radius: var(--r-lg);
+	background: var(--fill-1);
+}
+
+.tile[data-accent] {
+	border-color: var(--gold-line);
+	background: var(--gold-soft);
+}
+
+.tileLabel {
+	color: var(--text-3);
+	font-size: var(--fs-micro);
+	font-weight: 600;
+	letter-spacing: 0.08em;
+	text-transform: uppercase;
+}
+
+.tileValue {
+	color: var(--text-1);
+	font-family: var(--font-display);
+	font-size: var(--fs-xl);
+	font-weight: 600;
+	font-variant-numeric: tabular-nums;
+}
+
+.tile[data-accent] .tileValue {
+	color: var(--gold-text);
+}
+
+.tileSub {
+	color: var(--text-3);
+	font-size: var(--fs-xs);
+}
+
+.card {
+	display: flex;
+	flex-direction: column;
+	gap: 10px;
+	padding: 14px 16px;
+	border: 1px solid var(--line-1);
+	border-radius: var(--r-lg);
+	background: var(--fill-0);
+	overflow-x: auto;
+}
+
+/* GitHub-style year grid: 53 week columns of 7 days, Monday on top. */
+.heatmap {
+	display: flex;
+	gap: 6px;
+	--cell: 10px;
+	--gap: 3px;
+}
+
+.weekdays {
+	display: grid;
+	grid-template-rows: repeat(7, var(--cell));
+	row-gap: var(--gap);
+	margin-top: 18px;
+	color: var(--text-3);
+	font-size: var(--fs-micro);
+	line-height: var(--cell);
+}
+
+.weeks {
+	display: flex;
+	flex-direction: column;
+	gap: 6px;
+}
+
+.months {
+	display: grid;
+	grid-auto-flow: column;
+	grid-auto-columns: var(--cell);
+	column-gap: var(--gap);
+	height: 12px;
+	color: var(--text-3);
+	font-size: var(--fs-micro);
+	line-height: 12px;
+	white-space: nowrap;
+}
+
+.grid {
+	display: flex;
+	gap: var(--gap);
+}
+
+.column {
+	display: grid;
+	grid-template-rows: repeat(7, var(--cell));
+	row-gap: var(--gap);
+}
+
+.cell {
+	width: var(--cell, 10px);
+	height: var(--cell, 10px);
+	border-radius: 2px;
+	background: var(--fill-2);
+	outline: 1px solid rgba(255, 255, 255, 0.02);
+	outline-offset: -1px;
+}
+
+.cell[data-level="1"] {
+	background: rgba(224, 176, 90, 0.24);
+}
+
+.cell[data-level="2"] {
+	background: rgba(224, 176, 90, 0.45);
+}
+
+.cell[data-level="3"] {
+	background: rgba(224, 176, 90, 0.7);
+}
+
+.cell[data-level="4"] {
+	background: var(--gold-hi);
+}
+
+.cell[data-level="future"] {
+	background: transparent;
+	outline: none;
+}
+
+.legend {
+	display: flex;
+	align-items: center;
+	justify-content: flex-end;
+	gap: 3px;
+	color: var(--text-3);
+	font-size: var(--fs-micro);
+}
+
+.legend span:first-child {
+	margin-right: 4px;
+}
+
+.legend span:last-child {
+	margin-left: 4px;
+}
+
+.tableHead,
+.tableRow {
+	display: grid;
+	grid-template-columns: minmax(0, 1fr) repeat(4, 64px);
+	align-items: center;
+	gap: 8px;
+	text-align: right;
+	font-variant-numeric: tabular-nums;
+}
+
+.tableHead {
+	padding: 0 4px 6px;
+	border-bottom: 1px solid var(--line-1);
+	color: var(--text-3);
+	font-size: var(--fs-micro);
+	font-weight: 600;
+	letter-spacing: 0.08em;
+	text-transform: uppercase;
+}
+
+.tableHead span:first-child {
+	text-align: left;
+}
+
+.tableRow {
+	min-height: 30px;
+	padding: 0 4px;
+	border-radius: var(--r-sm);
+	color: var(--text-2);
+	font-size: var(--fs-sm);
+}
+
+.tableRow:hover {
+	background: var(--fill-1);
+}
+
+.activity {
+	display: flex;
+	align-items: center;
+	gap: 10px;
+	min-width: 0;
+	color: var(--text-1);
+	text-align: left;
+}
+
+.runs {
+	flex: none;
+	color: var(--text-4);
+	font-size: var(--fs-xs);
+}
+
+.strong {
+	color: var(--gold-text);
+	font-weight: 600;
+}
+
+.empty {
+	padding: 10px 4px;
+	color: var(--text-3);
+	font-size: var(--fs-sm);
+}

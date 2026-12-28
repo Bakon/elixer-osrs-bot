@@ -1,6 +1,6 @@
 import { useEffect } from "react"
 import { NavLink, useNavigate } from "react-router-dom"
-import { LayoutList, SlidersHorizontal, SquareTerminal } from "lucide-react"
+import { ChartColumn, LayoutList, SlidersHorizontal, SquareTerminal } from "lucide-react"
 import { channelManager } from "../lib/channels"
 import { useStore } from "../lib/store"
 import { UpdateButton } from "./UpdateButton"
@@ -9,6 +9,7 @@ import styles from "./TopBar.module.css"
 const TABS = [
 	{ to: "/scripts", label: "Scripts", icon: LayoutList },
 	{ to: "/running", label: "Running", icon: SquareTerminal },
+	{ to: "/stats", label: "Stats", icon: ChartColumn },
 	{ to: "/settings", label: "Settings", icon: SlidersHorizontal }
 ]
 

@@ -21,7 +21,43 @@ const store: Record<string, unknown> = {
 		[idOf("gemstone-crab-slayer.simba")]: Date.now() - 7_200_000
 	},
 	hidden: [],
-	lastViewed: idOf("motherlode-mine.simba")
+	lastViewed: idOf("motherlode-mine.simba"),
+	sessions: sampleSessions()
+}
+
+// A year of made-up playtime for the Stats page.
+function sampleSessions() {
+	const picks = [
+		["motherlode-mine.simba", "Mining (MLM)", "mining"],
+		["gemstone-crab-slayer.simba", "Combat (Gemstone Crabs)", "combat"],
+		["run-manager.simba", "Farming (Herb & Birdhouse Runs)", "farming"],
+		["wintertodt.simba", "Firemaking (Wintertodt)", "firemaking"],
+		["herblore.simba", "Herblore", "herblore"],
+		["pickpocketer.simba", "Thieving (Pickpocket)", "thieving"]
+	]
+	const sessions = []
+	let seed = 7
+	const rand = () => ((seed = (seed * 16807) % 2147483647) / 2147483647)
+	const now = Date.now()
+	for (let day = 300; day >= 0; day--) {
+		if (rand() < 0.35) continue
+		const runs = 1 + Math.floor(rand() * 3)
+		for (let r = 0; r < runs; r++) {
+			const [url, title, skill] = picks[Math.floor(rand() * picks.length)]
+			const start = now - day * 86_400_000 - rand() * 50_000_000 - 3_600_000
+			const length = (0.5 + rand() * 4) * 3_600_000
+			sessions.push({
+				script: idOf(url),
+				title,
+				skill,
+				start,
+				end: Math.min(now, start + length),
+				breakMs: length * (0.08 + rand() * 0.1),
+				sleepMs: rand() < 0.2 ? length * 0.25 : 0
+			})
+		}
+	}
+	return sessions
 }
 
 const SHARED_CONFIG = {

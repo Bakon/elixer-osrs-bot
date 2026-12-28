@@ -8,7 +8,7 @@ import { library } from "../../lib/library"
 import { useStore } from "../../lib/store"
 import { toasts } from "../../lib/toasts"
 import type { ScriptEx } from "../../lib/types/collection"
-import { displayTitle } from "./display"
+import { displayCategory, displayTitle } from "./display"
 import styles from "./RunBar.module.css"
 
 // Client picker, refresh, show client and Run, as one unit.
@@ -35,7 +35,8 @@ export function RunBar({ script }: { script: ScriptEx }) {
 				displayTitle(script),
 				clientLabel(client),
 				client,
-				args
+				args,
+				displayCategory(script).key
 			)
 			try {
 				await invoke("run_script", { args, channel })

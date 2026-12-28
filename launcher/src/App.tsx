@@ -5,6 +5,7 @@ import { listen, type UnlistenFn } from "@tauri-apps/api/event"
 import { getData } from "./lib/api"
 import { library } from "./lib/library"
 import { channelManager } from "./lib/channels"
+import { stats } from "./lib/stats"
 import { AppDataContext, type AppData } from "./AppData"
 import { AppShell } from "./shell/AppShell"
 import { ScriptsLayout } from "./pages/scripts/ScriptsLayout"
@@ -14,6 +15,7 @@ import { RunningLayout } from "./pages/running/RunningLayout"
 import { RunningIndex } from "./pages/running/RunningIndex"
 import { RunningLog } from "./pages/running/RunningLog"
 import { SettingsPage } from "./pages/settings/SettingsPage"
+import { StatsPage } from "./pages/stats/StatsPage"
 
 export function App() {
 	const [data, setData] = useState<AppData | null>(null)
@@ -25,6 +27,7 @@ export function App() {
 
 		;(async () => {
 			await library.init()
+			await stats.init()
 			const [scripts, simbaPath] = await Promise.all([
 				getData(),
 				invoke<string>("get_executable_path", { exe: "simba" })
@@ -71,6 +74,7 @@ export function App() {
 							<Route index element={<RunningIndex />} />
 							<Route path=":slug" element={<RunningLog />} />
 						</Route>
+						<Route path="/stats" element={<StatsPage />} />
 						<Route path="/settings" element={<SettingsPage />} />
 						<Route path="*" element={<Navigate to="/scripts" replace />} />
 					</Route>
