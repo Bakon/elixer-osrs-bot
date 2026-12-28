@@ -22,6 +22,14 @@ interface Totals {
 
 const emptyTotals = (): Totals => ({ total: 0, breaks: 0, sleeps: 0, runs: 0 })
 
+// Shorter runs (a quick test, a start that stopped right away) still add their
+// time but don't count as a run.
+const MIN_RUN_MS = 6 * 60_000
+
+function countsAsRun(s: Session) {
+	return s.end - s.start >= MIN_RUN_MS
+}
+
 function active(t: Totals) {
 	return Math.max(0, t.total - t.breaks - t.sleeps)
 }
@@ -92,7 +100,7 @@ export function StatsPage() {
 	for (const r of inRange) {
 		const t = skillMap.get(r.skill) ?? emptyTotals()
 		addSpan(t, r.session, firstDay, rangeEnd)
-		t.runs++
+		if (countsAsRun(r.session)) t.runs++
 		skillMap.set(r.skill, t)
 	}
 	const skills = [...skillMap.entries()].sort((a, b) => b[1].total - a[1].total)
@@ -104,11 +112,11 @@ export function StatsPage() {
 	const days = new Map<number, Totals>()
 	for (const r of shown) {
 		addSpan(totals, r.session, firstDay, rangeEnd)
-		totals.runs++
+		if (countsAsRun(r.session)) totals.runs++
 
 		const a = activities.get(r.session.script) ?? { title: r.title, skill: r.skill, t: emptyTotals() }
 		addSpan(a.t, r.session, firstDay, rangeEnd)
-		a.t.runs++
+		if (countsAsRun(r.session)) a.t.runs++
 		activities.set(r.session.script, a)
 
 		for (let d = startOfDay(Math.max(r.session.start, firstDay)); d < r.session.end; d = nextDay(d)) {
