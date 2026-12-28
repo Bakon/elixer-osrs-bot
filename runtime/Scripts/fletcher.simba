@@ -1,10 +1,33 @@
 {$DEFINE SCRIPT_ID := '274917ae-5643-4353-8f97-7fd0ac186f32'}
-{$DEFINE SCRIPT_REVISION := '43'}
+{$DEFINE SCRIPT_REVISION := '44'}
 {$IFNDEF SCRIPT_CHAIN}
   {$DEFINE SCRIPT_GUI}
   {$I SRL-T/main.simba}
   {$I WaspLib/main.simba}
 {$ENDIF}
+
+(*
+Fletcher
+========
+Fletches at the bank you pick in the settings and restocks from it until
+the bank and the collect box run out. Products are banked between trips
+and withdrawn at the end.
+
+With a knife, from regular through redwood logs:
+- Arrow shafts, javelin shafts, crossbow stocks and shields.
+- Unstrung shortbows and longbows.
+
+With bow strings:
+- Strings unstrung shortbows and longbows.
+
+With feathers (pick "Darts / bolts" as the item, then the unfinished ammo):
+- Darts from bronze, iron, steel, mithril, adamant, rune, dragon and
+  amethyst dart tips.
+- Bolts from bronze, iron, steel, mithril, adamant, runite and dragon
+  unfinished bolts, and broad bolts from unfinished broad bolts.
+- Uses the tips or unfinished bolts on the feathers over and over and
+  picks Make All whenever the make menu opens.
+*)
 
 type
   ELogType = (
@@ -12,13 +35,34 @@ type
   );
 
   EItemType = (
-    ARROW_SHAFT, JAVALIN_SHAFT, SHORTBOW_U, SHORTBOW, STOCK, LONGBOW_U, LONGBOW, SHIELD
+    ARROW_SHAFT, JAVALIN_SHAFT, SHORTBOW_U, SHORTBOW, STOCK, LONGBOW_U, LONGBOW, SHIELD, AMMO
   );
+
+  EAmmoType = (
+    BRONZE_DART, IRON_DART, STEEL_DART, MITHRIL_DART, ADAMANT_DART, RUNE_DART, DRAGON_DART, AMETHYST_DART,
+    BRONZE_BOLTS, IRON_BOLTS, STEEL_BOLTS, MITHRIL_BOLTS, ADAMANT_BOLTS, RUNITE_BOLTS, DRAGON_BOLTS, BROAD_BOLTS
+  );
+
+const
+  AMMO_MATERIALS: TStringArray = [
+    'Bronze dart tip', 'Iron dart tip', 'Steel dart tip', 'Mithril dart tip',
+    'Adamant dart tip', 'Rune dart tip', 'Dragon dart tip', 'Amethyst dart tip',
+    'Bronze bolts (unf)', 'Iron bolts (unf)', 'Steel bolts (unf)', 'Mithril bolts (unf)',
+    'Adamant bolts(unf)', 'Runite bolts (unf)', 'Dragon bolts (unf)', 'Unfinished broad bolts'
+  ];
+
+  AMMO_PRODUCTS: TStringArray = [
+    'Bronze dart', 'Iron dart', 'Steel dart', 'Mithril dart',
+    'Adamant dart', 'Rune dart', 'Dragon dart', 'Amethyst dart',
+    'Bronze bolts', 'Iron bolts', 'Steel bolts', 'Mithril bolts',
+    'Adamant bolts', 'Runite bolts', 'Dragon bolts', 'Broad bolts'
+  ];
 
 var
   CurrentBank: EBankChunk = EBankChunk.GRAND_EXCHANGE;
   FletchLogType: ELogType = ELogType.MAPLE_LOG;
   FletchItemType: EItemType = EItemType.LONGBOW_U;
+  FletchAmmoType: EAmmoType = EAmmoType.BRONZE_DART;
 
 type
   EFletcherState = (
@@ -50,6 +94,7 @@ type
     MakeStr: String;
     Tool, Material, Product: TBankItem;
     Fletching: Boolean;
+    AmmoStart, AmmoBanked: Int32;
   end;
 
 procedure TFletcher.SetupFletchItem();
@@ -222,12 +267,22 @@ begin
   Self.Product := TBankItem.Setup(FletchItem, X_NUMBER);
 end;
 
+procedure TFletcher.SetupAmmo();
+begin
+  Self.Tool := TBankItem.Setup('Feather', Bank.QUANTITY_ALL);
+  Self.Material := TBankItem.Setup(AMMO_MATERIALS[Ord(FletchAmmoType)], Bank.QUANTITY_ALL);
+  Self.FletchItem := AMMO_PRODUCTS[Ord(FletchAmmoType)];
+  Self.Product := TBankItem.Setup(Self.FletchItem, Bank.QUANTITY_ALL);
+end;
+
 
 procedure TFletcher.Init(maxActions: UInt32; maxTime: UInt64); override;
 var
   ProductCost: Int32;
 begin
-  ItemFinder.Similarity := 0.9999;
+  Self.Name := 'Fletcher';
+  if FletchItemType <> EItemType.AMMO then
+    ItemFinder.Similarity := 0.9999;
   Antiban.Skills := [ESKILL.FLETCHING, ESKILL.TOTAL];
   Antiban.MinZoom := 15;
   Antiban.MaxZoom := 85;
@@ -238,7 +293,18 @@ begin
   Objects.Setup(Map.Objects(), @Map.Walker);
   NPCs.Setup(Map.NPCs(), @Map.Walker);
 
-  Self.SetupFletchItem();
+  if FletchItemType = EItemType.AMMO then
+  begin
+    Self.SetupAmmo();
+    Self.AmmoStart := -1;
+    Self.AmmoBanked := 0;
+
+    Mouse.Speed := SRL.NormalRange(21, 24);
+    Mouse.MissChance := 3;
+    Mouse.Distribution := EMouseDistribution.MOUSE_DISTRIBUTION_GAUSS;
+  end
+  else
+    Self.SetupFletchItem();
 
   if Tool.Quantity = 1 then
     ProductCost := ItemData.GetAverage(Material.Item)
@@ -260,6 +326,23 @@ begin
     Result := Inventory.CountItem(Product.Item);
 end;
 
+procedure TFletcher.CountAmmo();
+var
+  count: Int32;
+  total: UInt32;
+begin
+  count := Inventory.CountItemStack(Self.Product.Item);
+  if Self.AmmoStart < 0 then
+    Self.AmmoStart := count;
+
+  total := Self.AmmoBanked + Max(0, count - Self.AmmoStart);
+  if total > Self.TotalActions then
+    WL.Activity.Restart();
+
+  Self.TotalActions := total;
+  Self.TotalProfit := Self.TotalActions * Self.ActionProfit;
+end;
+
 function TFletcher.Deposit(): Boolean;
 var
   itemCount: Int32;
@@ -270,6 +353,13 @@ begin
 
   if Result then
   begin
+    if FletchItemType = EItemType.AMMO then
+    begin
+      Self.AmmoBanked += Max(0, itemCount - Self.AmmoStart);
+      Self.AmmoStart := 0;
+      Exit;
+    end;
+
     Self.TotalActions += itemCount;
     Self.TotalProfit := Self.TotalActions * Self.ActionProfit;
   end;
@@ -279,6 +369,13 @@ end;
 
 function TFletcher.DoFletch(): Boolean;
 begin
+  if FletchItemType = EItemType.AMMO then
+  begin
+    Result := Inventory.Use(Self.Material.Item, Self.Tool.Item);
+    Wait(RandomRange(10, 50));
+    Exit;
+  end;
+
   if Antiban.BioDice() then
     Result := Inventory.Use(Tool.Item, Material.Item)
   else
@@ -290,6 +387,14 @@ end;
 
 function TFletcher.HandleMake(): Boolean;
 begin
+  if FletchItemType = EItemType.AMMO then
+  begin
+    Result := Make.Select(0, Make.QUANTITY_ALL, SRL.Dice(98.5));
+    if Result then
+      WaitUntil(not Make.IsOpen(), 100, 200);
+    Exit;
+  end;
+
   Fletching := Result := Make.Select(MakeStr, Make.QUANTITY_ALL, Antiban.BioDice);
   if Result then
     WaitUntil(not Make.IsOpen(), 50, 3500);
@@ -318,7 +423,7 @@ begin
   if ChooseOption.IsOpen() then
     Exit(EFletcherState.CLOSE_CONTEXT);
 
-  if XPBar.EarnedXP() then
+  if XPBar.EarnedXP() and (FletchItemType <> EItemType.AMMO) then
     Exit(EFletcherState.WAIT_FLETCH);
 
   if Chat.LeveledUp() then
@@ -404,7 +509,7 @@ end;
 function TFletcher.Terminate(): Boolean; override;
 begin
   Self.Product.Quantity := Bank.QUANTITY_ALL;
-  Self.Product.Noted := True;
+  Self.Product.Noted := FletchItemType <> EItemType.AMMO;
   if inherited then
     for 0 to 3 do
       if Result := Bank.WithdrawItem(Self.Product, True) then
@@ -416,6 +521,9 @@ begin
   Self.Init(maxActions, maxTime);
 
   repeat
+    if FletchItemType = EItemType.AMMO then
+      Self.CountAmmo();
+
     Self.State := Self.GetState();
     Self.SetAction(ToStr(Self.State));
 
@@ -456,7 +564,7 @@ var
 {$IFDEF SCRIPT_GUI}
 type
   TFletcherConfig = record(TScriptForm)
-    BankSelector, LogSelector, ItemSelector: TLabeledCombobox;
+    BankSelector, LogSelector, ItemSelector, AmmoSelector: TLabeledCombobox;
     Config: TConfigJSON;
   end;
 
@@ -465,11 +573,25 @@ begin
   CurrentBank := EBankChunk(Self.BankSelector.GetItemIndex());
   FletchLogType  := ELogType(Self.LogSelector.getItemIndex());
   FletchItemType := EItemType(Self.ItemSelector.getItemIndex());
+  FletchAmmoType := EAmmoType(Self.AmmoSelector.GetItemIndex());
 
   Self.Config.Put('log', Ord(FletchLogType));
   Self.Config.Put('item', Ord(FletchItemType));
+  Self.Config.Put('ammo', Ord(FletchAmmoType));
 
   inherited;
+end;
+
+procedure TFletcherConfig.ItemSelectorOnChange(sender: TObject);
+var
+  combobox: TComboBox;
+  isAmmo: Boolean;
+begin
+  combobox := sender;
+  isAmmo := combobox.getItemIndex() = Ord(EItemType.AMMO);
+
+  Self.LogSelector.SetEnabled(not isAmmo);
+  Self.AmmoSelector.SetEnabled(isAmmo);
 end;
 
 procedure TFletcherConfig.Run(); override;
@@ -483,6 +605,8 @@ begin
     FletchLogType := ELogType(Self.Config.GetInt('log'));
   if Self.Config.Has('item') then
     FletchItemType := EItemType(Self.Config.GetInt('item'));
+  if Self.Config.Has('ammo') then
+    FletchAmmoType := EAmmoType(Self.Config.GetInt('ammo'));
 
   Self.Start.setOnClick(@Self.StartScript);
 
@@ -498,8 +622,16 @@ begin
   Self.LogSelector.SetItemIndex(Ord(FletchLogType));
   Self.ItemSelector.Create(tab, 'Item:', 'Pick your type of item to fletch.', [20, 0], [200,0], [Self.LogSelector.GetRight(), Self.LogSelector.GetTop()], True);
   Self.ItemSelector.AddItemArray(['Arrow shaft', 'Javelin shaft', 'Shortbow (u)',
-                                  'Shortbow', 'Stock', 'Longbow (u)', 'Longbow', 'Shield']);
+                                  'Shortbow', 'Stock', 'Longbow (u)', 'Longbow', 'Shield', 'Darts / bolts']);
   Self.ItemSelector.SetItemIndex(Ord(FletchItemType));
+  Self.ItemSelector.ComboBox.SetOnChange(@Self.ItemSelectorOnChange);
+
+  Self.AmmoSelector.Create(tab, 'Unfinished ammo:', 'Pick the dart tips or unfinished bolts to fletch with feathers.', [0, 20], [200,0], [Self.LogSelector.GetLeft(), Self.LogSelector.GetBottom()], True);
+  Self.AmmoSelector.SetStyle(csDropDownList);
+  Self.AmmoSelector.AddItemArray(AMMO_MATERIALS);
+  Self.AmmoSelector.SetItemIndex(Ord(FletchAmmoType));
+
+  Self.ItemSelectorOnChange(Self.ItemSelector.ComboBox);
 
   Self.CreateAntibanManager();
   Self.CreateGeneralSettings();
