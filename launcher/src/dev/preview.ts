@@ -14,7 +14,20 @@ const CLIENTS = [
 
 const idOf = (url: string) => data.scripts.find((s) => s.url === url)?.id ?? url
 
-const store: Record<string, unknown> = {
+// This PC's real stats, favorites and recents (see dev-data.mjs); made-up ones
+// only where there are none.
+async function realData(name: string): Promise<Record<string, unknown>> {
+	try {
+		const res = await fetch(`/__data/${name}`)
+		return res.ok ? await res.json() : {}
+	} catch {
+		return {}
+	}
+}
+const real = { ...(await realData("library.json")), ...(await realData("stats.json")) }
+const REAL = Object.keys(real).length > 0
+
+const store: Record<string, unknown> = REAL ? real : {
 	favorites: ["gemstone-crab-slayer.simba", "motherlode-mine.simba", "run-manager.simba"].map(idOf),
 	recents: {
 		[idOf("motherlode-mine.simba")]: Date.now() - 3_600_000,
@@ -189,7 +202,7 @@ async function seed() {
 		{ name: "Mining (Motherlode Mine)", client: CLIENTS[0], started: 72, stopped: 0 },
 		{ name: "Slayer (Gemstone Crab)", client: CLIENTS[1], started: 41, stopped: 0 },
 		{ name: "Woodcutting (Redwoods)", client: CLIENTS[0], started: 190, stopped: 95 }
-	].filter(() => UPDATE !== "scripts")
+	].filter(() => UPDATE !== "scripts" && !REAL)
 	for (const run of runs) {
 		const channel = await channelManager.createChannel(run.name, run.client.title, run.client, [])
 		const entry = channelManager.channels[channel.id]
