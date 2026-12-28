@@ -1,5 +1,5 @@
 {$DEFINE SCRIPT_ID := 'b15f8a8b-1a7e-457c-9e69-87dc70e90480'}
-{$DEFINE SCRIPT_REVISION := '20'}
+{$DEFINE SCRIPT_REVISION := '21'}
 {$DEFINE SCRIPT_GUI}
 {$I SRL-T/main.simba}
 {$I WaspLib/main.simba}
@@ -118,7 +118,8 @@ begin
   if not Self.Phials.IsVisible() and not Map.InRange(Self.Phials.Coordinates, 8) then
     Map.Walker.WebWalk(Self.Phials.Coordinates, 15, 0.2);
 
-  if Inventory.SetSelectedSlot(Self.NotesSlot) and
+  if Inventory.FindItem(Self.NotedSoftClay, Self.NotesSlot) and
+     Inventory.SetSelectedSlot(Self.NotesSlot) and
      Self.Phials.SelectOption(['Use', '>']) then
   begin
     Minimap.WaitFlag();
@@ -331,11 +332,16 @@ end;
 procedure TTabMakerConfig.LecternSelectorOnChange(sender: TObject);
 var
   combobox: TComboBox;
+  i: Int32;
 begin
   combobox := sender;
   CurrentLectern := ERSLecternType(combobox.getItemIndex() + 1);
   Self.NPCSelector.SetVisible(CurrentLectern = ERSLecternType.STANDARD);
-  Self.TabletSelector.SetItemIndex(Lectern.TABLETS[CurrentLectern].Find(LowerCase(CurrentTablet)));
+
+  Self.TabletSelector.Clear();
+  for i := 0 to High(Lectern.TABLETS[CurrentLectern]) do
+    Self.TabletSelector.AddItem(ToStr(Lectern.TABLETS[CurrentLectern][i]).SentenceCase());
+  Self.TabletSelector.SetItemIndex(Max(Lectern.TABLETS[CurrentLectern].Find(LowerCase(CurrentTablet)), 0));
 end;
 
 procedure TTabMakerConfig.NPCSelectorOnChange(sender: TObject);
@@ -392,7 +398,6 @@ begin
     AddItemArray(['Standard', 'Ancient', 'Lunar', 'Arceuus']);
     Combobox.SetOnChange(@Self.LecternSelectorOnChange);
     SetItemIndex(Ord(CurrentLectern)-1);
-    SetEnabled(False);
   end;
 
   with Self.NPCSelector do

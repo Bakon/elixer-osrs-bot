@@ -1,5 +1,5 @@
 {$DEFINE SCRIPT_ID := 'bb216fcd-d3a6-4c47-9830-0b45ae3c91f8'}
-{$DEFINE SCRIPT_REVISION := '7'}
+{$DEFINE SCRIPT_REVISION := '8'}
 program SettingsSearcher;
 {$I WaspLib/main.simba}
 
@@ -214,7 +214,7 @@ begin
  for path in GetFiles(path, "properties") do
  begin
   path := path.Before("-");
-  if (Length(path) = 8) and  (path <> "default") then
+  if LowerCase(path) = "bare" then
   begin
     Exit(path);
   end;
@@ -395,7 +395,7 @@ begin
 
     if MessageDlg("Settings Searcher", "Plugins are a common source of user issues, would you like Settings Searcher to Fix this? (Will restart Runelite instance)", TMsgDlgType.mtInformation, [mbYes, mbNo]) = 7 then
     begin
-      Writeln("User declined restart with WL profile");
+      Writeln("User declined restart with the Bare profile");
       Exit;
     end;
 
@@ -403,8 +403,8 @@ begin
 
     if wlProfileName = "" then
     begin
-      Writeln("You do not have a valid Elixer profile. Create one from Elixer Scripts! Extra Settings -> Install Runelite Profile");
-      Writeln("Then either re-run this script or start Runelite from the Launcher!");
+      Writeln("You do not have the Bare RuneLite profile yet. In RuneLite open Configuration (wrench icon) -> Profiles -> Import profile, pick Bare profile.properties from your Elixer Scripts folder and rename the new profile to Bare.");
+      Writeln("Then either re-run this script or double-click the Bare profile in RuneLite to make it active!");
       Exit;
     end;
 
@@ -419,7 +419,7 @@ begin
       Writeln("Runelite launched! Please re-target the game once fully initialized" + #13#10 +
               "If problems persist, the profile may have been modified or the script you're trying to use is broken.")
     else
-      Writeln("RuneLite failed to relaunch, please launch it from Elixer Scripts");
+      Writeln("RuneLite failed to relaunch, please start it again the usual way and make the Bare profile active");
   end
   else
     Writeln("User is using client: ", curClient);
@@ -431,16 +431,17 @@ var
   offArray, onArray : TStringArray;
 begin
   onArray := [
-              Copy("shift", 0, Random(3, 5)),
+              Copy("shift", 0, Random(4, 6)),
               "esc",
               Copy("middle", 0, Random(3, 6)),
               "tint",
-              Copy("roofs", 0, Random(2, 4)),
-              Copy("worn items from gravestone", 0, Random(4, 12))];
+              Copy("roofs", 0, Random(3, 4)),
+              Copy("worn items from gravestone", 0, Random(7, 9))];
 
   onArray.Shuffle();
 
-  offArray := [Copy("switcher", 0, Random(2, 5))];
+  offArray := [Copy("switcher", 0, Random(3, 5)),
+               Copy("modern menu interface", 0, Random(8, 10))];
 
   WriteLn("Verifying settings options...");
 

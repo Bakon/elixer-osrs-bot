@@ -1,5 +1,5 @@
 {$DEFINE SCRIPT_ID := '6d485ebc-eada-41ef-8e93-7226809321b0'}
-{$DEFINE SCRIPT_REVISION := '3'}
+{$DEFINE SCRIPT_REVISION := '4'}
 program SawmillRunner;
 {$DEFINE SCRIPT_GUI}
 {$I SRL-T/main.simba}
@@ -12,6 +12,8 @@ type
 
 var
   PlankTask: ERSPlankType;
+  // Sawmill price per plank, in coins.
+  PlankCost: array [ERSPlankType] of Int32 := [100, 250, 500, 1500, 2500, 5000, 7500];
 
 type
    EState = (
@@ -208,7 +210,7 @@ begin
     SetTop(TControl.AdjustToDPI(55));
     SetName('cb_stam');
     SetFontColor($000000);
-    SetCaption('Use Staminas');
+    SetCaption('Restore run energy');
   end;
 
   with lcb_plk do
@@ -550,10 +552,18 @@ begin
 end;
 
 function TScript.GetState(): EState;
+var
+  tripCost: Int32;
 begin
-  if InRange(Inventory.CountItemStack('Coins'), 1, 5000) or not Inventory.ContainsItem('Coins') then
+  // A trip is as many logs as DoBanking withdraws.
+  if Inventory.ContainsAny(['Sawmill coupon (wood plank)', 'Sawmill coupon (oak plank)', 'Sawmill voucher']) then
+    tripCost := PlankCost[PlankTask] * 13
+  else
+    tripCost := PlankCost[PlankTask] * Self.plankCache;
+
+  if InRange(Inventory.CountItemStack('Coins'), 1, tripCost - 1) or not Inventory.ContainsItem('Coins') then
   begin
-    Self.WriteMsg('Coin stack low: '+ToStr(Inventory.CountItemStack('Coins')));
+    Self.WriteMsg('Coin stack low: '+ToStr(Inventory.CountItemStack('Coins'))+', next trip needs '+ToStr(tripCost));
     Exit(EState.END_SCRIPT);
   end;
 

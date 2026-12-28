@@ -1,5 +1,5 @@
 {$DEFINE SCRIPT_ID := '0d371a99-3c36-4890-a8b3-53a8fcaa76dc'}
-{$DEFINE SCRIPT_REVISION := '28'}
+{$DEFINE SCRIPT_REVISION := '29'}
 program SoulWars;
 {$DEFINE SCRIPT_GUI}
 {$I SRL-T/main.simba}
@@ -191,7 +191,8 @@ type
     bhrunint,           // run interval BH
     loginindexint: int32;      // login index
     bhseed,                    // string BH
-    rsnstr: string;            // rsn string
+    rsnstr,                    // rsn string
+    rolestr: string;           // role (Alt or ReceivesZeal)
   end;
 
 var
@@ -228,6 +229,8 @@ begin
 
    SWConfig.rsnstr := ReadINI('Soul Wars General', 'RSN to boost', AppPath+'Configs/StudentsSettings');
 
+   SWConfig.rolestr := ReadINI('Soul Wars General', 'Role', AppPath+'Configs/StudentsSettings');
+
    SWConfig.gamecountint := StrToIntDef(ReadINI('Soul Wars General', 'Games to play', AppPath+'Configs/StudentsSettings'), 100);
 
    SWConfig.bhlogint := StrToIntDef(ReadINI('Soul Wars BH Tab', 'BH logs', AppPath+'Configs/StudentsSettings'), 0);
@@ -257,6 +260,7 @@ begin
   WriteIni('Soul Wars General', 'BH runs', ToStr(Self.brunEnabled), AppPath+'Configs/StudentsSettings');
   WriteIni('Soul Wars General', 'Games to play', ToStr(Self.gamecountint), AppPath+'Configs/StudentsSettings');
   WriteIni('Soul Wars General', 'RSN to boost', Self.rsnstr, AppPath+'Configs/StudentsSettings');
+  WriteIni('Soul Wars General', 'Role', Self.rolestr, AppPath+'Configs/StudentsSettings');
   WriteIni('Soul Wars General', 'Use higher level npc', ToStr(Self.npcenabled), AppPath+'Configs/StudentsSettings');
   WriteIni('Soul Wars General', 'Alt account is high lvl', ToStr(Self.altenabled), AppPath+'Configs/StudentsSettings');
 
@@ -284,7 +288,7 @@ begin
   Bot.WriteMsg('Starting script');
 
   g_Lim  := Self.Form.GetChild('box_gl_edit');
-  GameLimit := StrToInt(g_Lim.getText);
+  GameLimit := StrToIntDef(g_Lim.getText, 100);
   Bot.GameLimit := (GameLimit);
 
   d_rsn := Self.Form.GetChild('box_rsn_edit');
@@ -318,22 +322,13 @@ begin
   SWConfig.altenabled := Bot.HighLvlAlt;
 
   SWConfig.rsnstr := d_rsn.getText;
+  SWConfig.rolestr := Bot.Role;
 
   SWConfig.frunEnabled := Bot.DoFarmRuns;
   SWConfig.brunEnabled := Bot.DoBHRuns;
 end;
 
 function TScriptForm.CreateSettingsTab(): TTabSheet;
-  type TScriptForm = TScriptForm;
-  procedure TScriptForm.UpdateSList(Sender: TObject);
-  var
-    S,Rol: TComboBox;
-
-  begin
-    S := Sender;
-    Rol  := Self.Form.GetChild('lcb_rol_combobox');
-  end;
-
 var
   lb_Script: TLabel;
   cb_HLNPC,cb_HLA,cb_farmruns,cb_bhruns: TLabeledCheckBox;
@@ -362,9 +357,11 @@ begin
     SetName('lcb_rol');
     SetCaption('Role');
     AddItemArray(['Alt', 'ReceivesZeal']);
-    SetItemIndex(0);
+    if SWConfig.rolestr = 'ReceivesZeal' then
+      SetItemIndex(1)
+    else
+      SetItemIndex(0);
     ComboBox.SetFontColor(0);
-    ComboBox.SetOnChange(@Self.UpdateSList);
   end;
 
   with box_rsn do
@@ -408,6 +405,7 @@ begin
     SetToolTip('How many to games to play');
     SetText('100');
     SetMaxLength(6);
+    Edit.SetOnKeyPress(@Edit.NumberField);
   end;
 
   with cb_farmruns do
@@ -428,8 +426,7 @@ begin
     SetCaption('Birdhouse runs');
   end;
 
-  if (SWConfig.gamecountint <> 0) then
-    box_GL.SetText(ToStr(SWConfig.gamecountint));
+  box_GL.SetText(ToStr(SWConfig.gamecountint));
 
   if SWConfig.frunEnabled then
     cb_farmruns.CheckBox.SetChecked(True);
@@ -684,8 +681,6 @@ var
   Match: Boolean;
 begin
   Self.WriteMsg('Setting up prayer');
-
-  Magic.CastSpell(ESpell.FALADOR_TELEPORT);
 
   QuickPrayer.Open;
   OldSelected := QuickPrayer.GetSelectedPrayers;
@@ -2093,6 +2088,7 @@ begin
   if FileExists(AppPath+'\Includes\Farm') then
     DeleteFile(AppPath+'\Includes\Farm');
 
+  SWConfig.gamecountint := 100;
   if FileExists(AppPath+'\Configs/StudentsSettings') then
     SWConfig.Init();
 

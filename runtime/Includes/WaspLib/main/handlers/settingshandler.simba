@@ -141,7 +141,8 @@ begin
     Exit;
   end;
 
-  if (Length(activeName) <> 8) or (LowerCase(activeName) = 'default') then
+  // osrs-bot: also accept the suite's own "Bare" profile.
+  if ((Length(activeName) <> 8) and (LowerCase(activeName) <> 'bare')) or (LowerCase(activeName) = 'default') then
   begin
     Self.DebugLn('FindActiveProfile -> Active profile does not appear to be an Elixer profile, skipping:' + activeName);
     Exit;
