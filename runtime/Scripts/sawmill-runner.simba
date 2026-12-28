@@ -1,5 +1,5 @@
 {$DEFINE SCRIPT_ID := '6d485ebc-eada-41ef-8e93-7226809321b0'}
-{$DEFINE SCRIPT_REVISION := '4'}
+{$DEFINE SCRIPT_REVISION := '5'}
 program SawmillRunner;
 {$DEFINE SCRIPT_GUI}
 {$I SRL-T/main.simba}
@@ -335,6 +335,30 @@ begin
 end;
 
 
+// Deposits everything except coins and coupons. Planks go in with a left-click;
+// anything else uses the menu, because items like a rune pouch don't deposit on
+// left-click in the bank.
+procedure TScript.DepositAllButCoins();
+const
+  KEEP: TItemArray = ['Sawmill coupon (wood plank)', 'Sawmill coupon (oak plank)', 'Sawmill voucher', 'Coins'];
+var
+  slots: TIntegerArray;
+  tries: Int32;
+begin
+  if Inventory.ContainsItem(Self.PlankString) then
+    Bank.DepositItem(TBankItem.Setup(Self.PlankString, Bank.QUANTITY_ALL, False), True);
+  WaitUntil(not Inventory.ContainsItem(Self.PlankString), 75, 5100);
+
+  slots := Inventory.FindRandomItems(KEEP);
+  while (slots <> []) and (tries < 28) and Bank.IsOpen() do
+  begin
+    if Bank.DepositHelper(Inventory.GetSlotBox(slots[0]), Bank.QUANTITY_ALL, False) then
+      WaitUntil(not Inventory.IsSlotUsed(slots[0]), 100, 2000);
+    Inc(tries);
+    slots := Inventory.FindRandomItems(KEEP);
+  end;
+end;
+
 procedure TScript.DoBanking();
 begin
   if not Bank.IsOpen then
@@ -343,8 +367,7 @@ begin
   Bot.WriteMsg('Depositing planks, refilling logs');
 
   Inc(Self.MakeCount, Inventory.CountItem(Self.PlankString));
-  Bank.DepositRandomItems(['Sawmill coupon (wood plank)', 'Sawmill coupon (oak plank)', 'Sawmill voucher', 'Coins']);
-  WaitUntil(not Inventory.ContainsItem(Self.PlankString), 75, 5100);
+  Self.DepositAllButCoins();
   Self.ShopCycles += 1;
   Self.Report();
 
@@ -354,13 +377,17 @@ begin
     Inventory.Consume(EConsumable.ENERGY);
     WaitEx(250, 50);
 
-    Bank.DepositRandomItems(['Sawmill coupon (wood plank)', 'Sawmill coupon (oak plank)', 'Sawmill voucher', 'Coins']);
+    Self.DepositAllButCoins();
   end;
 
   if Inventory.ContainsAny(['Sawmill coupon (wood plank)', 'Sawmill coupon (oak plank)', 'Sawmill voucher']) then
   Bot.WithdrawHelper(Self.LogString, 13)
     else
-  Bot.WithdrawHelper(Self.LogString, Self.plankCache);
+  begin
+    // A full trip is every slot that is free now.
+    Self.plankCache := Inventory.CountEmptySlots();
+    Bot.WithdrawHelper(Self.LogString, Self.plankCache);
+  end;
 
   Bank.Close();
   WaitUntil(not Bank.IsOpen(), 425, 3500);
