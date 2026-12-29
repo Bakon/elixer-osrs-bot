@@ -195,11 +195,9 @@ mockIPC(
 				return UPDATE === "pinned"
 					? { author: false, commit: RELEASE_COMMITS[pinned ?? "v2.2.29"], pinned }
 					: { author: REAL && !UPDATE, commit: REAL ? "" : RELEASE_COMMITS["v2.2.29"], pinned: null }
-			case "set_scripts_version":
+			case "set_version":
 				pinned = (args as { tag: string | null }).tag
 				return { checked: true, busy: false, updated: 4, removed: 0, error: null, pinned }
-			case "set_launcher_version":
-				return Promise.reject("The preview can't restart")
 			case "list_releases":
 				return fetch("https://api.github.com/repos/Bakon/elixer-osrs-bot/releases?per_page=30")
 					.then((r) => (r.ok ? r.json() : Promise.reject(r.statusText)))

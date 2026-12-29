@@ -19,9 +19,9 @@
 // running one and the app restarts.
 //
 // From the Updates page an install can also take an older release: its
-// scripts and libraries (then held there: updates bring the runtime to that
-// release instead of to `main`, until it goes back to the latest), or its
-// launcher.
+// launcher and its scripts and libraries, held there (updates bring the
+// runtime to that release instead of to `main`, and leave the launcher) until
+// it goes back to the latest.
 //
 // The author's install (runtime inside the git checkout) never self-updates.
 // Downloads go through Windows' own curl.exe so the app needs no HTTP stack.
@@ -44,10 +44,8 @@ const BRANCH: &str = "main";
 const MANIFEST: &str = ".elixer-manifest.json";
 const STAGING: &str = ".update-staging";
 const EXE_ASSET: &str = "elixer-launcher.exe";
-// Older runtimes lack what this launcher relies on (giving the client back
-// after a stop); older launchers can't hold scripts at a release.
-const FIRST_SCRIPTS: (u64, u64, u64) = (2, 2, 12);
-const FIRST_LAUNCHER: (u64, u64, u64) = (2, 2, 30);
+// Older launchers can't hold a version (they update the scripts by themselves).
+const FIRST_VERSION: (u64, u64, u64) = (2, 2, 30);
 
 // One update at a time: the silent one and a click share the staging folder
 // and the manifest.
@@ -483,7 +481,11 @@ pub fn check_update(
             info.notes = runtime_notes(&manifest.commit, &commit).unwrap_or_default();
         }
     }
-    info.launcher = newer_release(&app).ok().flatten().map(|(tag, _)| tag);
+    // Held at a release: a newer launcher isn't for this install until it goes
+    // back to the latest.
+    if manifest.pin.is_none() {
+        info.launcher = newer_release(&app).ok().flatten().map(|(tag, _)| tag);
+    }
     Ok(info)
 }
 
@@ -518,8 +520,10 @@ pub fn run_update(
     if report.busy {
         return Err("Stop the running scripts first".into());
     }
-    if let Err(e) = update_launcher(&app) {
-        report.error.get_or_insert(e);
+    if report.pinned.is_none() {
+        if let Err(e) = update_launcher(&app) {
+            report.error.get_or_insert(e);
+        }
     }
     println!(
         "osrs-bot: update - {} updated, {} removed, error: {:?}",
@@ -570,10 +574,12 @@ fn write_manifest(simba: &Path, manifest: &Manifest) -> Result<(), String> {
     fs::write(simba.join(MANIFEST), text).map_err(|e| e.to_string())
 }
 
-// Puts the scripts and libraries of release `tag` in place and holds them
-// there, or, without a tag, goes back to following `main`.
+// Puts the launcher and the scripts and libraries of release `tag` in place
+// and holds them there; without a tag, back to the latest of both. A launcher
+// that differs restarts the app into it, so then this doesn't return.
 #[tauri::command(async)]
-pub fn set_scripts_version(
+pub fn set_version(
+    app: AppHandle,
     launcher: State<'_, Mutex<LauncherVariables>>,
     tag: Option<String>,
 ) -> Result<UpdateReport, String> {
@@ -581,24 +587,38 @@ pub fn set_scripts_version(
     if is_author(&simba) {
         return Err("This is the development copy: it follows git".into());
     }
+    if let Some(tag) = &tag {
+        if !parse_version(tag).is_some_and(|v| v >= FIRST_VERSION) {
+            return Err(format!("{tag} can't be picked"));
+        }
+    }
     let Ok(_updating) = UPDATING.try_lock() else {
         return Err("An update is already running".into());
     };
     if scripts_running()? {
         return Err("Stop the running scripts first".into());
     }
-    let pin = match tag {
-        Some(tag) if parse_version(&tag).is_some_and(|v| v >= FIRST_SCRIPTS) => {
-            Some(Pin { commit: commit_of(&tag)?, tag })
+    // Where the launcher goes: that release's exe, or the latest if newer.
+    let swap = match &tag {
+        Some(tag) if parse_version(tag) != parse_version(&app.package_info().version.to_string()) => {
+            let release = get_json(&format!(
+                "https://api.github.com/repos/{REPO}/releases/tags/{}",
+                encode_path(tag)
+            ))?;
+            Some((tag.clone(), exe_url(&release).ok_or("that release has no launcher")?))
         }
-        Some(tag) => return Err(format!("The scripts of {tag} don't work with this launcher")),
+        Some(_) => None,
+        None => newer_release(&app)?,
+    };
+    let pin = match tag {
+        Some(tag) => Some(Pin { commit: commit_of(&tag)?, tag }),
         None => None,
     };
+
     let mut manifest = read_manifest(&simba)?;
     let before = manifest.pin.take();
     manifest.pin = pin;
     write_manifest(&simba, &manifest)?;
-
     let mut report = UpdateReport { checked: true, ..Default::default() };
     if let Err(e) = update_runtime(&simba, &mut report) {
         // Nothing was swapped yet: stay where it was.
@@ -612,36 +632,11 @@ pub fn set_scripts_version(
         return Err("Stop the running scripts first".into());
     }
     println!(
-        "osrs-bot: scripts set to {:?} - {} updated, {} removed",
+        "osrs-bot: version set to {:?} - {} updated, {} removed",
         report.pinned, report.updated, report.removed
     );
+    if let Some((tag, url)) = swap {
+        swap_launcher(&app, &tag, &url)?;
+    }
     Ok(report)
-}
-
-// Swaps in the launcher of release `tag` and restarts into it.
-#[tauri::command(async)]
-pub fn set_launcher_version(
-    app: AppHandle,
-    launcher: State<'_, Mutex<LauncherVariables>>,
-    tag: String,
-) -> Result<(), String> {
-    let simba = launcher.lock().unwrap().simba.clone();
-    if is_author(&simba) {
-        return Err("This is the development copy: it runs its own build".into());
-    }
-    if !parse_version(&tag).is_some_and(|v| v >= FIRST_LAUNCHER) {
-        return Err(format!("The launcher of {tag} can't be picked"));
-    }
-    let Ok(_updating) = UPDATING.try_lock() else {
-        return Err("An update is already running".into());
-    };
-    if scripts_running()? {
-        return Err("Stop the running scripts first".into());
-    }
-    let release = get_json(&format!(
-        "https://api.github.com/repos/{REPO}/releases/tags/{}",
-        encode_path(&tag)
-    ))?;
-    let url = exe_url(&release).ok_or("that release has no launcher")?;
-    swap_launcher(&app, &tag, &url)
 }

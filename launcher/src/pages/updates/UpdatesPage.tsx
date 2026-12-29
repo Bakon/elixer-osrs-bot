@@ -1,7 +1,7 @@
 import { useEffect, useState } from "react"
 import { invoke } from "@tauri-apps/api/core"
 import { getVersion } from "@tauri-apps/api/app"
-import { RefreshCw } from "lucide-react"
+import { Check, RefreshCw, RotateCcw } from "lucide-react"
 import { useAppData } from "../../AppData"
 import { Button } from "../../components/Button"
 import { Markdown } from "../../components/Markdown"
@@ -31,11 +31,8 @@ interface Release {
 	commit: string
 }
 
-// Older runtimes lack what this launcher relies on (giving the client back
-// after a stop); older launchers can't hold scripts at a release (they update
-// them to the latest by themselves). Neither is offered.
-const FIRST_PICKABLE_SCRIPTS = "2.2.12"
-const FIRST_PICKABLE_LAUNCHER = "2.2.30"
+// Older launchers can't hold a version (they update the scripts by themselves).
+const FIRST_VERSION = "2.2.30"
 
 function atLeast(tag: string, min: string) {
 	const a = tag.replace(/^v/, "").split(".").map(Number)
@@ -76,7 +73,7 @@ export function UpdatesPage() {
 	const [releases, setReleases] = useState<Release[] | null>(null)
 	const [failed, setFailed] = useState(false)
 	const [loading, setLoading] = useState(false)
-	// what is being switched to ("scripts:v2.2.28", "launcher:v2.2.30", ...)
+	// the version being switched to ("latest" for back to the latest)
 	const [switching, setSwitching] = useState<string | null>(null)
 	// "New" stays on what was new when the page opened.
 	const [seenAt] = useState(updates.seen)
@@ -112,12 +109,13 @@ export function UpdatesPage() {
 		return () => clearTimeout(timer)
 	}, [updates.log.length])
 
-	// A release's scripts, held there; without a tag back to the latest.
-	async function pickScripts(tag: string | null) {
-		setSwitching(`scripts:${tag ?? "latest"}`)
+	// A release's launcher and scripts, held there; without a tag back to the
+	// latest. Another launcher restarts the app, so then this doesn't return.
+	async function pickVersion(tag: string | null) {
+		setSwitching(tag ?? "latest")
 		try {
-			const report = await invoke<UpdateReport>("set_scripts_version", { tag })
-			updates.scriptsSet(tag)
+			const report = await invoke<UpdateReport>("set_version", { tag })
+			await updates.syncPin()
 			await loadStatus()
 			if (report.updated + report.removed > 0) await reload()
 		} catch (e) {
@@ -127,20 +125,11 @@ export function UpdatesPage() {
 		}
 	}
 
-	// Swaps the launcher and restarts into it, so this only returns on failure.
-	async function pickLauncher(tag: string) {
-		setSwitching(`launcher:${tag}`)
-		try {
-			await invoke("set_launcher_version", { tag })
-		} catch (e) {
-			toasts.error(String(e))
-			setSwitching(null)
-		}
-	}
-
 	const author = status?.author ?? true
 	const newLauncher = updates.info?.launcher
 	const blocked = running ? "Stop the running scripts first" : undefined
+	// Held at a release, or else the launcher's (its scripts follow the latest).
+	const mine = status?.pinned ?? `v${version}`
 	const scriptsRelease = status?.pinned
 		? releases?.find((r) => r.tag === status.pinned)
 		: status?.commit
@@ -168,12 +157,34 @@ export function UpdatesPage() {
 					<dt>Scripts</dt>
 					<dd>{scripts}</dd>
 				</dl>
-				{!author && (
+				{!author && status?.pinned && (
 					<div className={styles.asideAction}>
 						<Button
 							size="sm"
 							grow
-							preset={newLauncher ? "filled" : "outlined"}
+							disabled={!!switching || running}
+							title={blocked ?? "The latest launcher and scripts; the launcher restarts if it's older"}
+							onClick={() => pickVersion(null)}
+						>
+							{switching === "latest" ? (
+								<>
+									<RefreshCw size={13} className={styles.spin} />
+									Updating…
+								</>
+							) : (
+								"Back to the latest"
+							)}
+						</Button>
+					</div>
+				)}
+				{!author && !status?.pinned && (
+					<div className={styles.asideAction}>
+						<Button
+							size="sm"
+							grow
+							preset={newLauncher && !updates.note ? "filled" : "outlined"}
+							className={styles.check}
+							data-tone={updates.busy ? undefined : updates.noteTone || undefined}
 							disabled={updates.busy || !!switching}
 							title={newLauncher ? "The launcher restarts; stop running scripts first" : undefined}
 							onClick={() => updates.run()}
@@ -181,7 +192,12 @@ export function UpdatesPage() {
 							{updates.busy ? (
 								<>
 									<RefreshCw size={13} className={styles.spin} />
-									Updating…
+									Checking…
+								</>
+							) : updates.note ? (
+								<>
+									{updates.noteTone === "ok" && <Check size={14} />}
+									{updates.note}
 								</>
 							) : newLauncher ? (
 								`Update to ${newLauncher}`
@@ -191,7 +207,6 @@ export function UpdatesPage() {
 						</Button>
 					</div>
 				)}
-				{!author && updates.note && <p className={styles.asideNote}>{updates.note}</p>}
 
 				<span className={`${frame.eyebrow} ${styles.group}`}>Updates</span>
 				<label className={styles.toggle}>
@@ -209,21 +224,8 @@ export function UpdatesPage() {
 				<p className={styles.asideNote}>
 					{author
 						? "This is the development copy: its scripts follow git and the launcher is its own build."
-						: `Pick the scripts or the launcher of any release in the list. Scripts you pick stay at that release until you go back to the latest. Scripts before v${FIRST_PICKABLE_SCRIPTS} and launchers before v${FIRST_PICKABLE_LAUNCHER} can't be picked.`}
+						: `Go back to an older release with Use this version next to it (from v${FIRST_VERSION} on). Its launcher and scripts stay until you click Back to the latest.`}
 				</p>
-				{!author && status?.pinned && (
-					<div className={styles.asideAction}>
-						<Button
-							size="sm"
-							grow
-							disabled={!!switching || running}
-							title={blocked}
-							onClick={() => pickScripts(null)}
-						>
-							{switching === "scripts:latest" ? "Updating…" : "Back to the latest scripts"}
-						</Button>
-					</div>
-				)}
 			</aside>
 
 			<main className={frame.panel}>
@@ -256,45 +258,34 @@ export function UpdatesPage() {
 								<p className={styles.empty}>Loading…</p>
 							) : (
 								releases.map((r) => {
-									const myScripts = !author && scriptsRelease?.tag === r.tag
-									const myLauncher = r.tag === `v${version}`
-									const scriptsPick = !myScripts && atLeast(r.tag, FIRST_PICKABLE_SCRIPTS)
-									const launcherPick = !myLauncher && atLeast(r.tag, FIRST_PICKABLE_LAUNCHER)
+									const yours = !author && r.tag === mine
+									const pickable = !author && !yours && atLeast(r.tag, FIRST_VERSION)
 									return (
 										<div key={r.tag} className={styles.release}>
 											<div className={styles.releaseHead}>
 												<span className={styles.tag}>{r.tag}</span>
-												{myLauncher && <span className={styles.current}>Your launcher</span>}
-												{myScripts && <span className={styles.current}>Your scripts</span>}
+												{yours && <span className={styles.current}>Your version</span>}
 												<span className={styles.date}>{day(r.date)}</span>
+												{pickable && (
+													<button
+														className={styles.use}
+														data-busy={switching === r.tag ? "" : undefined}
+														disabled={!!switching || running}
+														title={blocked ?? "Puts this release's launcher and scripts in place and keeps them there"}
+														onClick={() => pickVersion(r.tag)}
+													>
+														{switching === r.tag ? (
+															<RefreshCw size={12} className={styles.spin} />
+														) : (
+															<RotateCcw size={12} />
+														)}
+														{switching === r.tag ? "Switching…" : "Use this version"}
+													</button>
+												)}
 											</div>
 											<div className={styles.notes}>
 												<Markdown source={whatsNew(r.notes)} />
 											</div>
-											{!author && (scriptsPick || launcherPick) && (
-												<div className={styles.actions}>
-													{scriptsPick && (
-														<Button
-															size="xs"
-															disabled={!!switching || running}
-															title={blocked}
-															onClick={() => pickScripts(r.tag)}
-														>
-															{switching === `scripts:${r.tag}` ? "Switching…" : "Use these scripts"}
-														</Button>
-													)}
-													{launcherPick && (
-														<Button
-															size="xs"
-															disabled={!!switching || running}
-															title={blocked ?? "The launcher restarts"}
-															onClick={() => pickLauncher(r.tag)}
-														>
-															{switching === `launcher:${r.tag}` ? "Switching…" : "Use this launcher"}
-														</Button>
-													)}
-												</div>
-											)}
 										</div>
 									)
 								})
@@ -309,7 +300,7 @@ export function UpdatesPage() {
 
 function title(entry: UpdateEntry) {
 	if (entry.kind === "launcher") return `Launcher changed to v${entry.version}`
-	if (entry.kind === "pin") return entry.version ? `Scripts set to ${entry.version}` : "Scripts back to the latest"
+	if (entry.kind === "pin") return entry.version ? `Version set to ${entry.version}` : "Back to the latest version"
 	return "Scripts updated"
 }
 

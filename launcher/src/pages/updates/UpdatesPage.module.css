@@ -209,7 +209,46 @@
 	padding: 6px 8px;
 }
 
-.actions {
-	display: flex;
-	gap: 6px;
+/* Result of a check, in the button itself */
+.check[data-tone="ok"] {
+	border-color: var(--ok-line);
+	color: var(--ok-text);
+}
+
+.check[data-tone="error"] {
+	border-color: var(--bad-line);
+	color: var(--bad-text);
+}
+
+/* Use this version: shows on the release under the mouse */
+.use {
+	display: inline-flex;
+	align-items: center;
+	gap: 5px;
+	height: 22px;
+	padding: 0 8px;
+	border: 1px solid var(--line-2);
+	border-radius: var(--r-sm);
+	background: var(--fill-1);
+	color: var(--text-2);
+	font-size: var(--fs-xs);
+	font-weight: 500;
+	cursor: pointer;
+	opacity: 0;
+	transition: opacity 0.12s;
+}
+
+.release:hover .use,
+.use:focus-visible,
+.use[data-busy] {
+	opacity: 1;
+}
+
+.use:not(:disabled):hover {
+	border-color: var(--ok-line);
+	color: var(--ok-text);
+}
+
+.use:disabled {
+	cursor: default;
 }

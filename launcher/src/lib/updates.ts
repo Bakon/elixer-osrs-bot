@@ -11,7 +11,7 @@ import { Store } from "./store"
 export interface UpdateEntry {
 	at: number
 	kind: "scripts" | "launcher" | "pin"
-	version?: string // the launcher version it moved to, or the release the scripts were set to
+	version?: string // the launcher version it moved to, or the release it was set to
 	notes: string[] // first lines of the commits behind a script update
 }
 
@@ -40,6 +40,7 @@ class Updates extends Store {
 	info: UpdateInfo | null = null // what the last check found
 	busy = false // a clicked update is running
 	note = "" // how the last clicked update went, for a moment
+	noteTone: "ok" | "error" | "" = ""
 	#store: TauriStore | null = null
 
 	async init() {
@@ -50,9 +51,12 @@ class Updates extends Store {
 		this.auto = ((await this.#store.get("auto")) as boolean) ?? true
 
 		// A launcher version this install hasn't run before means it was updated.
+		// A version picked on the Updates page also explains a launcher change.
+		const picked = await this.syncPin()
 		const version = await getVersion().catch(() => "")
 		const last = (await this.#store.get("launcher")) as string | undefined
-		if (version && last && last !== version) this.#add({ at: Date.now(), kind: "launcher", version, notes: [] })
+		if (version && last && last !== version && !picked)
+			this.#add({ at: Date.now(), kind: "launcher", version, notes: [] })
 		if (version && last !== version) void this.#store.set("launcher", version)
 		this.emit()
 	}
@@ -65,9 +69,17 @@ class Updates extends Store {
 		this.#add({ at: Date.now(), kind: "scripts", notes })
 	}
 
-	// The scripts were set to a release's (null: back to the latest).
-	scriptsSet(tag: string | null) {
-		this.#add({ at: Date.now(), kind: "pin", version: tag ?? undefined, notes: [] })
+	// Logs a change of the release this install is held at; true when it did.
+	async syncPin() {
+		const status = await invoke<{ author: boolean; pinned: string | null }>("update_status").catch(() => null)
+		if (!status || status.author || !this.#store) return false
+		const before = (await this.#store.get("pinned")) as string | null | undefined
+		const now = status.pinned ?? null
+		if (before === now) return false
+		void this.#store.set("pinned", now)
+		if (before === undefined) return false
+		this.#add({ at: Date.now(), kind: "pin", version: now ?? undefined, notes: [] })
+		return true
 	}
 
 	markSeen() {
@@ -102,32 +114,34 @@ class Updates extends Store {
 			const changed = report.updated + report.removed
 			if (report.error) console.error("update:", report.error)
 			if (!report.checked) {
-				this.#show("Development copy: use git pull")
+				this.#show("Development copy: use git pull", "error")
 			} else if (changed > 0) {
 				this.scriptsUpdated(found?.notes ?? [])
 				// Reload so the script list picks up new and changed scripts.
-				this.#show(`Updated ${changed} file${changed === 1 ? "" : "s"}, reloading…`)
+				this.#show(`Updated ${changed} file${changed === 1 ? "" : "s"}`, "ok")
 				setTimeout(() => location.reload(), 1500)
 			} else if (report.error) {
-				this.#show("Update failed (offline?)")
+				this.#show("Update failed (offline?)", "error")
 			} else {
 				this.info = null
-				this.#show(report.pinned ? `Scripts held at ${report.pinned}` : "Up to date")
+				this.#show("Up to date", "ok")
 			}
 		} catch (e) {
-			this.#show(String(e))
+			this.#show(String(e), "error")
 		} finally {
 			this.busy = false
 			this.emit()
 		}
 	}
 
-	#show(text: string) {
+	#show(text: string, tone: "ok" | "error") {
 		this.note = text
+		this.noteTone = tone
 		this.emit()
 		setTimeout(() => {
 			if (this.note !== text) return
 			this.note = ""
+			this.noteTone = ""
 			this.emit()
 		}, NOTE_MS)
 	}

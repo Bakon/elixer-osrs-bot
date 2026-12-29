@@ -36,6 +36,15 @@ interface AiConfig {
 	prompt: string
 }
 
+// What each antiban task does, now and then during a run.
+const ANTIBAN_TASKS = [
+	{ key: "camera", label: "Camera", desc: "Zooms and turns the camera." },
+	{ key: "mouse", label: "Mouse", desc: "Moves the mouse, right-clicks something, or leaves the window for a moment." },
+	{ key: "chat", label: "Chat", desc: "Clicks the chat tabs (All, Game, …) and scrolls the chat. Not the AI chat." },
+	{ key: "gametabs", label: "Game tabs", desc: "Opens another tab (skills, inventory, …) and hovers your skills." },
+	{ key: "bank", label: "Bank", desc: "While the bank is open, looks at another bank tab and goes back." }
+]
+
 const TOOLS = [
 	{ name: "Credentials Helper", note: "Set up the account login stored in credentials.simba." },
 	{ name: "Settings Searcher", note: "Sets the recommended in-game settings and checks your RuneLite profile." },
@@ -224,6 +233,25 @@ export function SettingsPage() {
 		setCfg(next)
 		await invoke("set_shared_value", { section, sub, key, value })
 	}
+	// The scripts only run these tasks while "enabled" (the master in a
+	// script's Antiban tab) is on, so that is folded into each one here.
+	function taskOn(key: string) {
+		return flag("antiban", "tasks", "enabled") && flag("antiban", "tasks", key)
+	}
+	async function setTask(key: string, value: boolean) {
+		const next = structuredClone(cfg)
+		const tasks = ((next.antiban ??= {}).tasks ??= {})
+		const writes: [string, boolean][] = []
+		if (value && tasks.enabled === false) {
+			// The master was off, so every task was: the others stay off.
+			for (const t of ANTIBAN_TASKS) if (t.key !== key) writes.push([t.key, false])
+			writes.push(["enabled", true])
+		}
+		writes.push([key, value])
+		for (const [k, v] of writes) tasks[k] = v
+		setCfg(next)
+		for (const [k, v] of writes) await invoke("set_shared_value", { section: "antiban", sub: "tasks", key: k, value: v })
+	}
 	function num(key: string): string {
 		return String(cfg?.[key] ?? "0")
 	}
@@ -390,49 +418,28 @@ export function SettingsPage() {
 							<>
 								<h2 className={styles.panelTitle}>Antiban</h2>
 								<p className={styles.panelNote}>
-									Shared across every script. "Lose focus" (cursor leaving the window) rides on the
-									Mouse task.
+									The same settings as the Antiban tab in a script's settings window, shared by every
+									script. A script reads them when it starts, so a change doesn't reach scripts that are
+									already running.
 								</p>
-								<ToggleRow
-									label="Antiban"
-									desc="Master switch for all antiban behaviour below."
-									checked={flag("antiban", "tasks", "enabled")}
-									onChange={(v) => setFlag("antiban", "tasks", "enabled", v)}
-								/>
-								<ToggleRow
-									label="Camera"
-									checked={flag("antiban", "tasks", "camera")}
-									onChange={(v) => setFlag("antiban", "tasks", "camera", v)}
-								/>
-								<ToggleRow
-									label="Mouse (incl. lose focus)"
-									checked={flag("antiban", "tasks", "mouse")}
-									onChange={(v) => setFlag("antiban", "tasks", "mouse", v)}
-								/>
-								<ToggleRow
-									label="Chat"
-									checked={flag("antiban", "tasks", "chat")}
-									onChange={(v) => setFlag("antiban", "tasks", "chat", v)}
-								/>
-								<ToggleRow
-									label="Game tabs"
-									checked={flag("antiban", "tasks", "gametabs")}
-									onChange={(v) => setFlag("antiban", "tasks", "gametabs", v)}
-								/>
-								<ToggleRow
-									label="Bank"
-									checked={flag("antiban", "tasks", "bank")}
-									onChange={(v) => setFlag("antiban", "tasks", "bank", v)}
-								/>
+								{ANTIBAN_TASKS.map((task) => (
+									<ToggleRow
+										key={task.key}
+										label={task.label}
+										desc={task.desc}
+										checked={taskOn(task.key)}
+										onChange={(v) => setTask(task.key, v)}
+									/>
+								))}
 								<ToggleRow
 									label="Breaks"
-									desc="Take short breaks during a session."
+									desc="Short breaks during a run, sometimes logged out."
 									checked={flag("antiban", null, "breaks")}
 									onChange={(v) => setFlag("antiban", null, "breaks", v)}
 								/>
 								<ToggleRow
 									label="Sleep breaks"
-									desc="Long overnight-style breaks."
+									desc="One long break a day, like a night's sleep."
 									checked={flag("antiban", "sleep", "enabled")}
 									onChange={(v) => setFlag("antiban", "sleep", "enabled", v)}
 								/>
