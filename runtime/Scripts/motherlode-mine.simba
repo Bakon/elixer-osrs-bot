@@ -635,14 +635,28 @@ begin
   end;
 end;
 
+// Hops within the account's worlds (WORLDLIST only when it has none). With a
+// single world there is nowhere to go: it stays and counts that as done.
 function TScript.HopWorlds(): Boolean;
-var World: Int32;
+var
+  World: Int32;
+  List: TIntegerArray;
 begin
+  if InRange(Login.PlayerIndex, 0, High(Login.Players)) then
+    List := Login.Players[Login.PlayerIndex].Worlds;
+  if List = [] then
+    List := WORLDLIST;
+  if Length(List) < 2 then
+  begin
+    Self.WriteMsg('Only one world set for this account, staying on it');
+    Exit(True);
+  end;
+
   repeat
-    World := WORLDLIST[Random(0, Length(WORLDLIST)-1)];
+    World := List[Random(0, Length(List)-1)];
     if InIntArray(Self.Worlds, World) then Continue;
     Self.Worlds += World;
-    if Self.Worlds.Len >= Length(WORLDLIST) then // Hopped into every world on our list, so reset local worldlist
+    if Self.Worlds.Len >= Length(List) then // Hopped into every world on our list, so reset local worldlist
       Self.Worlds := [];
   until(World > 0);
 
