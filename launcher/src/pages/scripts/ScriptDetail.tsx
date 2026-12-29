@@ -114,9 +114,6 @@ export function ScriptDetail() {
 						<h1 className={styles.title} title={title}>
 							{title}
 						</h1>
-						<span className={styles.rev} title="Script revision: goes up with every change to this script">
-							Rev {script.protected.revision}
-						</span>
 						{verdict === "broken" && (
 							<Badge color="error" className={styles.flag} title="This script is known to be broken right now">
 								<VerdictGlyph verdict="broken" size={11} />
@@ -148,6 +145,9 @@ export function ScriptDetail() {
 								<Pencil size={15} />
 							</button>
 						)}
+						<span className={styles.rev} title="Script version: goes up with every change to this script">
+							v{script.protected.revision}
+						</span>
 					</div>
 				</div>
 
