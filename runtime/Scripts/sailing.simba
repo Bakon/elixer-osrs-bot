@@ -954,14 +954,12 @@ begin
     Create(tab);
     SetLeft(TControl.AdjustToDPI(15));
     SetTop(Self.DropBox.GetBottom() + TControl.AdjustToDPI(20));
-    SetCaption('Needs the AFK Shipwrecks plugin (RuneLite Plugin Hub), default settings.' + LineEnding +
-               'Mark items: shift + right-click > AFK Shipwrecks > Keep / Deposit / Alch / Drop.' + LineEnding +
-               'Doesn''t sail: park your boat at a wreck spot and start on the boat.' + LineEnding +
-               'Doesn''t upgrade your boat: fit better salvaging hooks yourself as you level.' + LineEnding + LineEnding +
-               'Alch or Drop off? Then turn it off in AFK Shipwrecks too. While an item is boxed' + LineEnding +
-               'green or red, the plugin points at nothing else, so the script stops.' + LineEnding +
-               '- Alch off: set "Alch from" to 10,000,000.' + LineEnding +
-               '- Drop off: don''t mark items Drop (shift + right-click an item to change its mark).');
+    SetCaption('Needs the AFK Shipwrecks plugin (RuneLite Plugin Hub).' + LineEnding +
+               'Doesn''t sail or upgrade your boat: park at a wreck, then start.' + LineEnding +
+               'Mark items as you get them: shift + right-click > AFK Shipwrecks.' + LineEnding + LineEnding +
+               'Alch or Drop off? Turn it off in the plugin too, or the script stops:' + LineEnding +
+               '- Alch off: set "Alch from" to 10,000,000' + LineEnding +
+               '- Drop off: don''t mark anything Drop');
   end;
 
   Self.CreateAccountManager();
