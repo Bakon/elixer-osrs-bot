@@ -25,12 +25,9 @@
 		"b97a7bdf-4d8b-4cfb-ae20-736a5f238c1e": "Overloads only get drunk once: the script keeps your HP too low for the next one."
 	},
 	"disabled": [
-		"354a829c-192a-49cf-afa3-e1dff830a5cf",
-		"e8bbed65-bce6-42ae-bd74-a732ef5c352d"
+		"354a829c-192a-49cf-afa3-e1dff830a5cf"
 	],
-	"beta": [
-		"e8bbed65-bce6-42ae-bd74-a732ef5c352d"
-	],
+	"beta": [],
 	"overrides": {
 		"003b8e09-e988-42ca-b261-b2b76d131800": {
 			"title": "Thieving (Pickpocket)"
@@ -133,7 +130,7 @@
 			"title": "Cooking"
 		},
 		"e8bbed65-bce6-42ae-bd74-a732ef5c352d": {
-			"title": "[BETA] Sailing",
+			"title": "Sailing",
 			"category": "sailing"
 		},
 		"e8df872a-afaf-44b8-9fc5-eef079ada50b": {
