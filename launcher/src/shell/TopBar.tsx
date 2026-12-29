@@ -1,7 +1,7 @@
 import { useEffect, useState } from "react"
 import { NavLink, useNavigate } from "react-router-dom"
 import { getVersion } from "@tauri-apps/api/app"
-import { ChartColumn, History, LayoutList, SlidersHorizontal, SquareTerminal } from "lucide-react"
+import { ChartColumn, Check, History, LayoutList, RefreshCw, SlidersHorizontal, SquareTerminal } from "lucide-react"
 import { channelManager } from "../lib/channels"
 import { updates } from "../lib/updates"
 import { useStore } from "../lib/store"
@@ -11,8 +11,9 @@ import styles from "./TopBar.module.css"
 const TABS = [
 	{ to: "/scripts", label: "Scripts", icon: LayoutList },
 	{ to: "/running", label: "Running", icon: SquareTerminal },
-	{ to: "/stats", label: "Stats", icon: ChartColumn },
 	{ to: "/updates", label: "Updates", icon: History },
+	// From here on the tabs sit on the right.
+	{ to: "/stats", label: "Stats", icon: ChartColumn, right: true },
 	{ to: "/settings", label: "Settings", icon: SlidersHorizontal }
 ]
 
@@ -25,6 +26,16 @@ export function TopBar() {
 	useEffect(() => {
 		getVersion().then(setVersion).catch(console.error)
 	}, [])
+
+	// The version shows what updates are doing: putting new scripts in place,
+	// just did, or a new launcher waiting for a click.
+	const versionState = updates.busy || updates.applying
+		? "updating"
+		: updates.justUpdated
+			? "updated"
+			: updates.info?.launcher
+				? "new"
+				: undefined
 
 	const running = Object.values(channelManager.channels).filter(
 		(c) => !c.stopped && !c.stopping
@@ -50,8 +61,29 @@ export function TopBar() {
 					<img src="/favicon.png" alt="" />
 					<span>Elixer</span>
 				</NavLink>
-				<NavLink to="/updates" className={styles.version} title="Launcher version: updates and what changed">
+				<NavLink
+					to="/updates"
+					className={styles.version}
+					data-state={versionState}
+					title={
+						versionState === "new"
+							? `New launcher ${updates.info?.launcher}: click to update`
+							: versionState === "updating"
+								? "Updating the scripts…"
+								: versionState === "updated"
+									? "Scripts updated: see what changed"
+									: "Launcher version: updates and what changed"
+					}
+				>
 					{version && `v${version}`}
+					{versionState === "new" && ` → ${updates.info?.launcher}`}
+					{versionState === "updating" && <RefreshCw size={11} className={styles.spin} />}
+					{versionState === "updated" && (
+						<>
+							<Check size={12} />
+							updated
+						</>
+					)}
 				</NavLink>
 			</div>
 
@@ -62,6 +94,7 @@ export function TopBar() {
 						to={tab.to}
 						className={({ isActive }) => (isActive ? `${styles.tab} ${styles.active}` : styles.tab)}
 						title={`${tab.label} (Ctrl+${i + 1})`}
+						data-right={"right" in tab ? "" : undefined}
 					>
 						<tab.icon size={14} />
 						{tab.label}
@@ -73,16 +106,6 @@ export function TopBar() {
 								<span className={styles.countDot} />
 								{running}
 							</span>
-						)}
-						{tab.to === "/updates" && (updates.unseen || !!updates.info?.launcher) && (
-							<span
-								className={styles.newDot}
-								title={
-									updates.info?.launcher
-										? `New launcher: ${updates.info.launcher}`
-										: "New changes since you last looked"
-								}
-							/>
 						)}
 					</NavLink>
 				))}

@@ -13,9 +13,10 @@ const BUSY_RETRY_MS = 60 * 1000
 // Nothing network-related runs at startup: the launcher only checks in the
 // background (silently, so it keeps working offline). New scripts are put in
 // place on their own while no script runs, and the Updates page lists what
-// changed. A new launcher puts a dot on the Updates tab instead: it needs a
-// restart, so that update runs only when it's clicked there. With automatic
-// updates off, none of this runs and only that click checks.
+// changed; the version next to the name shows it happening. A new launcher
+// colors that version instead: it needs a restart, so that update runs only
+// when it's clicked on the Updates tab. With automatic updates off, none of
+// this runs and only that click checks.
 export function UpdateWatcher() {
 	useStore(channelManager)
 	useStore(updates)
@@ -51,6 +52,7 @@ export function UpdateWatcher() {
 			async () => {
 				if (applying.current) return
 				applying.current = true
+				updates.setApplying(true)
 				try {
 					const report = await invoke<UpdateReport>("update_scripts")
 					if (report.error) console.log("script update:", report.error)
@@ -67,6 +69,7 @@ export function UpdateWatcher() {
 					console.log("script update:", e)
 				} finally {
 					applying.current = false
+					updates.setApplying(false)
 				}
 			},
 			ranBefore ? AFTER_STOP_MS : 0

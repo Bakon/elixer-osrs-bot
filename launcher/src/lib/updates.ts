@@ -32,6 +32,7 @@ export interface UpdateReport {
 
 const MAX_ENTRIES = 200
 const NOTE_MS = 8000
+const JUST_UPDATED_MS = 10_000
 
 class Updates extends Store {
 	log: UpdateEntry[] = [] // newest first
@@ -39,6 +40,8 @@ class Updates extends Store {
 	auto = true // check in the background and put new scripts in place
 	info: UpdateInfo | null = null // what the last check found
 	busy = false // a clicked update is running
+	applying = false // new scripts are being put in place in the background
+	justUpdated = false // scripts were updated a moment ago
 	note = "" // how the last clicked update went, for a moment
 	noteTone: "ok" | "error" | "" = ""
 	#store: TauriStore | null = null
@@ -67,6 +70,16 @@ class Updates extends Store {
 
 	scriptsUpdated(notes: string[]) {
 		this.#add({ at: Date.now(), kind: "scripts", notes })
+		this.justUpdated = true
+		setTimeout(() => {
+			this.justUpdated = false
+			this.emit()
+		}, JUST_UPDATED_MS)
+	}
+
+	setApplying(on: boolean) {
+		this.applying = on
+		this.emit()
 	}
 
 	// Logs a change of the release this install is held at; true when it did.

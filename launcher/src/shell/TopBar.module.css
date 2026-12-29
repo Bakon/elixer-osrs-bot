@@ -36,6 +36,12 @@
 	align-items: center;
 	gap: 4px;
 	min-width: 0;
+	padding-right: 8px;
+}
+
+/* Stats and Settings sit on the right */
+.tab[data-right] {
+	margin-left: auto;
 }
 
 .tab {
@@ -95,6 +101,9 @@
 
 /* Launcher version next to the name; opens the Updates tab */
 .version {
+	display: inline-flex;
+	align-items: center;
+	gap: 4px;
 	color: var(--text-3);
 	font-size: var(--fs-xs);
 	font-variant-numeric: tabular-nums;
@@ -106,11 +115,24 @@
 	color: var(--text-1);
 }
 
-/* Something changed since the Updates page was last opened */
-.newDot {
-	width: 6px;
-	height: 6px;
-	margin-left: 2px;
-	border-radius: 50%;
-	background: var(--gold);
+.version[data-state="updating"] {
+	color: var(--text-2);
+}
+
+.version[data-state="updated"] {
+	color: var(--ok-text);
+}
+
+.version[data-state="new"] {
+	color: var(--gold-text);
+}
+
+.spin {
+	animation: spin 1s linear infinite;
+}
+
+@keyframes spin {
+	to {
+		transform: rotate(360deg);
+	}
 }
