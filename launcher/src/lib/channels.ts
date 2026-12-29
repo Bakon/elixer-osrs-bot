@@ -25,8 +25,9 @@ export interface LogSegment {
 
 const MAX_LOGS = 5000
 
-// What Simba prints when a script ends on an error, or doesn't compile.
-const FAILED = /^(Runtime error:|Error:|Compiling failed)/
+// What Simba prints when a script ends on an error or doesn't compile, and a
+// script's own fatal stop ("[12:00:00]:[RemoteInput]:[Fatal]: ...").
+const FAILED = /^(Runtime error:|Error:|Compiling failed)|\]:\[Fatal\]/
 
 // A script can print hundreds of lines a second. Redrawing the log for every
 // line managed about 12 lines a second; the rest piled up in memory until the

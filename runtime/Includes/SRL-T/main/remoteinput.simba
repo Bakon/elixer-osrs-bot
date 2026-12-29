@@ -203,6 +203,12 @@ begin
     if (Self.EIOS <> nil) then
       SetEIOSTarget({$libpath ../plugins/libremoteinput/libremoteinput}, ToString(Self.PID));
   except
+    // osrs-bot: started from the launcher, which picked a running RuneLite:
+    // no 32-bit Simba to try. What helps is a fresh RuneLite (e.g. one that
+    // got RemoteInput from another Elixer folder can't be taken over).
+    if GetEnvironmentVariable('TARGET_PID') <> '' then
+      Self.Fatal('Could not take over RuneLite (' + GetExceptionMessage() + '). Close RuneLite, open it again and start the script once more.');
+
     response := MessageDlg(
       'Unsupported client!',
       'This client is not supported or automatic target failed!' + LineEnding +
