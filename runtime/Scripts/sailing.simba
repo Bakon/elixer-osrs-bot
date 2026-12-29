@@ -1,0 +1,935 @@
+{$DEFINE SCRIPT_ID := 'e8bbed65-bce6-42ae-bd74-a732ef5c352d'}
+{$DEFINE SCRIPT_REVISION := '1'}
+{$DEFINE SCRIPT_GUI}
+{$I SRL-T/main.simba}
+{$I WaspLib/main.simba}
+
+(*
+Sailing
+=======
+Shipwreck salvaging from your parked boat, following the AFK Shipwrecks
+RuneLite plugin: the script clicks whatever the plugin outlines as the next
+step (salvaging station, cargo hold or a free hook), alches the inventory items
+it boxes green, drops the ones boxed red, deposits the ones boxed blue, and puts
+your hook back out when your wreck sinks.
+
+Setup, once:
+- Plugin Hub: install AFK Shipwrecks.
+- AFK Shipwrecks settings: "Mark wrecks" Off, "Hook highlight" Free only.
+- What happens to an item: shift + right-click it in your inventory,
+  AFK Shipwrecks > Keep / Deposit / Alch / Drop.
+Park your boat at a salvaging spot and start the script on the boat.
+*)
+
+type
+  EGuide = (GUIDE_STATION, GUIDE_HOLD, GUIDE_HOOK);
+  EBox = (BOX_NONE, BOX_DEPOSIT, BOX_ALCH, BOX_DROP);
+
+  TSailing = record(TBaseScript)
+    SalvageSelf, Alch, Drop: Boolean;
+
+    Boxes: array [0..27] of EBox;
+    AlchSlots, DropSlots, DepositSlots: TIntegerArray;
+
+    ChatLines: TStringArray;
+    Sank, Began, SortDone, CastOut, NoSpace, NoRunes: Boolean;
+
+    AtHook, IdleAtHook, StartLook, HasHookPoint, Tending: Boolean;
+    LastCount: Int32;
+    GiveUpAt, RetryAt, NextAlch, Started: UInt64;
+    HookPoint: TPoint;
+    HookAngle: Double;
+    HookZoom: Int32;
+  end;
+
+const
+  // AFK Shipwrecks colours (RGB). Overlays can come out darker than set, so
+  // colours are matched on their channel ratios, not their exact values.
+  RGB_STATION: TIntegerArray = [255, 170, 40];
+  RGB_HOLD: TIntegerArray = [60, 220, 230];
+  RGB_HOOK: TIntegerArray = [57, 255, 20];
+  RGB_BOX_ALCH: TIntegerArray = [70, 220, 90];
+  RGB_BOX_LAST_ALCH: TIntegerArray = [255, 255, 0];
+  RGB_BOX_DROP: TIntegerArray = [240, 80, 80];
+  RGB_BOX_DEPOSIT: TIntegerArray = [60, 220, 230];
+  RGB_HOLD_SALVAGE: TIntegerArray = [255, 190, 70];
+
+  // Pixels of a box colour on a slot's edge before the slot counts as boxed.
+  BOX_MIN_PIXELS = 40;
+
+  HOLD_TITLE_COLOR = $1F98FF;
+
+procedure TAntiban.Setup(); override;
+begin
+  Self.Skills := [ESkill.TOTAL, ESkill.SAILING];
+  // Zoomed out enough that the whole boat, and so every outline, stays on screen.
+  Self.MinZoom := 15;
+  Self.MaxZoom := 45;
+
+  inherited;
+end;
+
+function BGR(rgb: TIntegerArray): Int32;
+begin
+  Result := rgb[0] or (rgb[1] shl 8) or (rgb[2] shl 16);
+end;
+
+// True when the colour has the same channel ratios as rgb, at any brightness.
+function RatioMatch(color: Int32; rgb: TIntegerArray; tol: Double = 0.08): Boolean;
+var
+  r, g, b, m, tm: Int32;
+begin
+  r := color and $FF;
+  g := (color shr 8) and $FF;
+  b := (color shr 16) and $FF;
+  m := Max(r, Max(g, b));
+  if m < 90 then
+    Exit;
+  tm := Max(rgb[0], Max(rgb[1], rgb[2]));
+
+  Result := (Abs(r / m - rgb[0] / tm) <= tol) and
+            (Abs(g / m - rgb[1] / tm) <= tol) and
+            (Abs(b / m - rgb[2] / tm) <= tol);
+end;
+
+function KeepRatio(tpa: TPointArray; rgb: TIntegerArray): TPointArray;
+var
+  colors: TIntegerArray;
+  i: Int32;
+begin
+  colors := GetColors(tpa);
+  for i := 0 to High(tpa) do
+    if RatioMatch(colors[i], rgb) then
+      Result += tpa[i];
+end;
+
+procedure TSailing.Stop(why: String);
+begin
+  Self.DebugLn(why);
+  if GameClient.IsLoggedIn() then
+    Logout.ClickLogout();
+  TerminateScript(why);
+end;
+
+(* Chat *)
+
+function TSailing.GetChatLines(): TStringArray;
+var
+  i: Int32;
+begin
+  SetLength(Result, CHAT_INPUT_LINE);
+  for i := 0 to CHAT_INPUT_LINE - 1 do
+    Result[i] := Chat.GetMessage(i);
+end;
+
+// Reads the chat and raises the flags for game messages that arrived since the
+// last look. New lines are the ones below where the old lines moved up to.
+procedure TSailing.ReadChat();
+var
+  lines: TStringArray;
+  i, shift: Int32;
+  same: Boolean;
+  line: String;
+begin
+  lines := Self.GetChatLines();
+  if Length(Self.ChatLines) <> Length(lines) then
+  begin
+    Self.ChatLines := lines;
+    Exit;
+  end;
+
+  for shift := 0 to Length(lines) do
+  begin
+    same := True;
+    for i := 0 to High(lines) - shift do
+      if lines[i] <> Self.ChatLines[i + shift] then
+      begin
+        same := False;
+        Break;
+      end;
+    if same then
+      Break;
+  end;
+
+  for i := Length(lines) - shift to High(lines) do
+  begin
+    line := LowerCase(lines[i]);
+    if line = '' then
+      Continue;
+    if line.Contains('reclaimed by the sea') then Self.Sank := True;
+    if line.Contains('begin sorting') then Self.Began := True;
+    if line.Contains('no more salvage to sort') then Self.SortDone := True;
+    if line.Contains('cast out your salvaging hook') then Self.CastOut := True;
+    if line.Contains('inventory') and (line.Contains('full') or line.Contains('space')) then Self.NoSpace := True;
+    if (line.Contains('do not have enough') and line.Contains('rune')) or line.Contains('magic level') then
+      Self.NoRunes := True;
+  end;
+
+  Self.ChatLines := lines;
+end;
+
+(* AFK Shipwrecks outlines *)
+
+function TSailing.GuideColor(guide: EGuide): TIntegerArray;
+begin
+  case guide of
+    GUIDE_STATION: Result := RGB_STATION;
+    GUIDE_HOLD:    Result := RGB_HOLD;
+    GUIDE_HOOK:    Result := RGB_HOOK;
+  end;
+end;
+
+// The outline AFK Shipwrecks draws round the station, cargo hold or hook it
+// wants clicked next. Text and filled panels of the plugin's own overlays share
+// these colours, so only sparse, roughly square clusters count as outlines.
+function TSailing.FindGuide(guide: EGuide; out hull: TPointArray): Boolean;
+var
+  rgb: TIntegerArray;
+  tpa, keep, cluster: TPointArray;
+  atpa: T2DPointArray;
+  b: TBox;
+  density, aspect: Double;
+  i: Int32;
+begin
+  rgb := Self.GuideColor(guide);
+  SRL.FindColors(tpa, CTS2(BGR(rgb), 30, 0.2, 1.5), MainScreen.Bounds);
+  if GameClient.Mode <> EClientMode.FIXED then
+    for i := High(tpa) downto 0 do
+      if tpa[i].InBox(Inventory.Bounds) or tpa[i].InBox(Chat.Bounds) or tpa[i].InBox(Minimap.Bounds) then
+        Delete(tpa, i, 1);
+
+  keep := KeepRatio(tpa, rgb);
+  atpa := keep.Cluster(4);
+  atpa.SortByArea(False);
+
+  for cluster in atpa do
+  begin
+    if Length(cluster) < 60 then
+      Continue;
+    b := cluster.Bounds();
+    if (b.Width() < 18) or (b.Height() < 18) then
+      Continue;
+    // A double spot box round the whole boat shares the cargo hold's colour
+    // for a few seconds after you stop; it's far bigger than any object.
+    if (b.Width() > MainScreen.Bounds.Width() div 2) or (b.Height() > MainScreen.Bounds.Height() div 2) then
+      Continue;
+    density := Length(cluster) / (b.Width() * b.Height());
+    aspect := b.Width() / b.Height();
+    if (density > 0.35) or (aspect > 3.5) or (aspect < 0.28) then
+      Continue;
+
+    hull := cluster.ConvexHull();
+    Exit(True);
+  end;
+end;
+
+// Clicks inside an outline, checking the mouse-over text first. Something in
+// front of the object (often your own character) gets a right-click instead.
+function TSailing.ClickHull(hull: TPointArray; upText: TStringArray; option: String): Boolean;
+var
+  inside: TPointArray;
+  attempt: Int32;
+begin
+  inside := hull.Connect();
+  inside.Fill();
+  if Length(inside) > 400 then
+    inside := inside.Erode(4);
+  if inside = [] then
+    Exit;
+
+  for attempt := 1 to 3 do
+  begin
+    Mouse.Move(inside.RandomValue());
+    if MainScreen.IsUpText(upText, 250) then
+    begin
+      Mouse.Click(MOUSE_LEFT);
+      Exit(MainScreen.DidRedClick());
+    end;
+  end;
+
+  Mouse.Click(MOUSE_RIGHT);
+  Result := ChooseOption.Select(option);
+end;
+
+(* Inventory boxes *)
+
+function TSailing.SlotBox(slot: Int32): EBox;
+var
+  b: TBox;
+  ring: TPointArray;
+  colors: TIntegerArray;
+  i, alch, drop, deposit: Int32;
+begin
+  b := Inventory.GetSlotBox(slot);
+  for i := -1 to 3 do
+    ring += TPAFromBox(b.Expand(i)).Edges();
+  colors := GetColors(ring);
+
+  for i := 0 to High(colors) do
+    if RatioMatch(colors[i], RGB_BOX_ALCH, 0.1) or RatioMatch(colors[i], RGB_BOX_LAST_ALCH, 0.1) then
+      Inc(alch)
+    else if RatioMatch(colors[i], RGB_BOX_DROP, 0.1) then
+      Inc(drop)
+    else if RatioMatch(colors[i], RGB_BOX_DEPOSIT, 0.1) then
+      Inc(deposit);
+
+  if Max(alch, Max(drop, deposit)) < BOX_MIN_PIXELS then
+    Exit(BOX_NONE);
+  if (alch >= drop) and (alch >= deposit) then
+    Exit(BOX_ALCH);
+  if drop >= deposit then
+    Exit(BOX_DROP);
+  Result := BOX_DEPOSIT;
+end;
+
+procedure TSailing.ScanBoxes();
+var
+  slot: Int32;
+begin
+  Self.AlchSlots := [];
+  Self.DropSlots := [];
+  Self.DepositSlots := [];
+  if not Inventory.IsOpen() then
+    Exit;
+
+  for slot := 0 to 27 do
+  begin
+    Self.Boxes[slot] := Self.SlotBox(slot);
+    case Self.Boxes[slot] of
+      BOX_ALCH:    Self.AlchSlots += slot;
+      BOX_DROP:    Self.DropSlots += slot;
+      BOX_DEPOSIT: Self.DepositSlots += slot;
+    end;
+  end;
+end;
+
+// Alches the green-boxed items one after another. Casting shows the inventory,
+// where the boxes are read again, and the spellbook comes back after each alch.
+function TSailing.AlchBoxed(): Boolean;
+var
+  left: Int32;
+begin
+  Self.SetAction('Alching');
+  repeat
+    while GetTickCount() < Self.NextAlch do
+      Wait(50);
+
+    if not Magic.CastSpell(ESpell.HIGH_LEVEL_ALCHEMY) then
+    begin
+      Self.ReadChat();
+      if Self.NoRunes then
+        Self.Stop('Can''t cast High Level Alchemy: no runes or too low Magic level.');
+      Exit;
+    end;
+
+    if not WaitUntil(Inventory.IsOpen(), 50, 1500) then
+      Exit;
+    Wait(Random(60, 220));
+    Self.ScanBoxes();
+    left := Length(Self.AlchSlots);
+    if left = 0 then
+      Exit;
+    if not Inventory.MouseSlot(Self.AlchSlots[0]) then
+      Exit;
+    Mouse.Click(MOUSE_LEFT);
+    Self.NextAlch := GetTickCount() + Random(3000, 3400);
+    Result := True;
+
+    // An item worth more than its alch value can ask for confirmation first.
+    if WaitUntil(Chat.GetOptions() <> [], 100, 600) then
+      Chat.ClickOption('Proceed');
+
+    if not WaitUntil(Magic.IsOpen(), 100, 2500) then
+      Break;
+    Self.ReadChat();
+    if Self.NoRunes then
+      Self.Stop('Can''t cast High Level Alchemy: no runes or too low Magic level.');
+  until left <= 1;
+end;
+
+// Alches and drops what AFK Shipwrecks boxed. Until those are gone the plugin
+// outlines nothing else, so a box the script may not handle ends the run.
+function TSailing.HandleBoxes(): Boolean;
+begin
+  if Self.DropSlots <> [] then
+  begin
+    if not Self.Drop then
+      Self.Stop('AFK Shipwrecks boxed an item red (drop), but "Drop items boxed red" is off. ' +
+                'Tick it, or mark the item Keep in AFK Shipwrecks (shift + right-click it).');
+    Self.SetAction('Dropping');
+    Inventory.ShiftDrop(Self.DropSlots);
+    Exit(True);
+  end;
+
+  if Self.AlchSlots <> [] then
+  begin
+    if not Self.Alch then
+      Self.Stop('AFK Shipwrecks boxed an item green (alch), but "Alch items boxed green" is off. ' +
+                'Tick it, or mark the item Keep in AFK Shipwrecks (shift + right-click it).');
+    Self.AlchBoxed();
+    Exit(True);
+  end;
+end;
+
+(* Salvaging station *)
+
+function TSailing.InventorySignature(): Int64;
+var
+  tpa: TPointArray;
+  colors: TIntegerArray;
+  b: TBox;
+  x, y, i: Int32;
+begin
+  b := Inventory.Bounds;
+  for y := b.Y1 to b.Y2 with 3 do
+    for x := b.X1 to b.X2 with 3 do
+      tpa += [x, y];
+  colors := GetColors(tpa);
+  for i := 0 to High(colors) do
+    Result += Int64(colors[i]) * (i + 1);
+end;
+
+// Sorts at the station until the game says there's nothing left, the outline
+// goes away or the inventory stops changing (full of what you keep).
+function TSailing.Sort(hull: TPointArray): Boolean;
+var
+  deadline, changed: UInt64;
+  sig, last: Int64;
+  missing: Int32;
+begin
+  Self.SetAction('Sorting salvage');
+  Self.Began := False;
+  Self.SortDone := False;
+  Self.NoSpace := False;
+  if not Self.ClickHull(hull, ['Sort'], 'Sort') then
+    Exit;
+  Self.AtHook := False;
+  Self.IdleAtHook := False;
+
+  last := Self.InventorySignature();
+  changed := GetTickCount();
+  deadline := GetTickCount() + 10000;
+  repeat
+    Wait(Random(400, 700));
+    Self.ReadChat();
+    if Self.SortDone or Self.NoSpace then
+      Break;
+
+    sig := Self.InventorySignature();
+    if sig <> last then
+    begin
+      last := sig;
+      changed := GetTickCount();
+    end;
+    if Self.Began then
+      deadline := changed + 7000;
+
+    if Self.FindGuide(GUIDE_STATION, hull) then
+      missing := 0
+    else if Inc(missing) >= 3 then
+      Break;
+  until GetTickCount() > deadline;
+
+  Result := Self.Began;
+  if Result then
+    Self.TotalActions += 1;
+  Wait(Random(300, 900));
+end;
+
+(* Cargo hold *)
+
+function TSailing.HoldTitle(out b: TBox): Boolean;
+var
+  area: TBox;
+begin
+  area := InterfaceArea.Bounds;
+  area.Y2 := Min(area.Y2, area.Y1 + 45);
+  Result := OCR.LocateText(area, 'Cargo Hold', FONT_BOLD_12, TOCRColorFilter.Create([HOLD_TITLE_COLOR]), b) > 0.9;
+end;
+
+function TSailing.HoldIsOpen(): Boolean;
+var
+  b: TBox;
+begin
+  Result := Self.HoldTitle(b);
+end;
+
+// Where things sit in the cargo hold window: across from the middle of the
+// interface area, down from the title.
+function TSailing.HoldPoint(dx, dy: Int32; out p: TPoint): Boolean;
+var
+  b: TBox;
+begin
+  if not Self.HoldTitle(b) then
+    Exit;
+  p.X := (InterfaceArea.Bounds.X1 + InterfaceArea.Bounds.X2) div 2 + dx;
+  p.Y := b.Y1 + dy;
+  Result := True;
+end;
+
+procedure TSailing.LogHoldCount();
+var
+  p: TPoint;
+  orange: TOCRColorFilter;
+  used, total: Int32;
+begin
+  if not Self.HoldPoint(-245, -10, p) then
+    Exit;
+  orange := TOCRColorFilter.Create([HOLD_TITLE_COLOR]);
+  used := OCR.RecognizeNumber([p.X, p.Y, p.X + 26, p.Y + 13], orange, FONT_PLAIN_11);
+  total := OCR.RecognizeNumber([p.X, p.Y + 13, p.X + 26, p.Y + 26], orange, FONT_PLAIN_11);
+  if total > 0 then
+    Self.DebugLn('Cargo hold: ' + ToStr(used) + '/' + ToStr(total));
+end;
+
+procedure TSailing.CloseHold();
+var
+  p: TPoint;
+begin
+  if not Self.HoldPoint(235, 5, p) then
+    Exit;
+  Mouse.Click(p, 6, MOUSE_LEFT);
+  WaitUntil(not Self.HoldIsOpen(), 100, 2000);
+end;
+
+function TSailing.DepositBoxed(): Boolean;
+var
+  slot: Int32;
+begin
+  Self.ScanBoxes();
+  for slot in Self.DepositSlots do
+  begin
+    Inventory.MouseSlot(slot);
+    if MainScreen.IsUpText(['Deposit-All', 'Deposit-all'], 250) then
+      Mouse.Click(MOUSE_LEFT)
+    else
+    begin
+      Mouse.Click(MOUSE_RIGHT);
+      if not ChooseOption.Select('deposit-all', MOUSE_LEFT, False) then
+        Continue;
+    end;
+    Result := True;
+    Wait(Random(250, 600));
+  end;
+end;
+
+// The salvage in the hold: AFK Shipwrecks boxes it orange; without that box the
+// first item is tried, which is the salvage when nothing else is in the hold.
+function TSailing.WithdrawSalvage(): Boolean;
+var
+  area: TBox;
+  p, first: TPoint;
+  tpa: TPointArray;
+  count: Int32;
+begin
+  if not Self.HoldPoint(-195, 85, first) then
+    Exit;
+  area := [first.X - 24, first.Y - 21, first.X + 394, first.Y + 165];
+
+  SRL.FindColors(tpa, CTS2(BGR(RGB_HOLD_SALVAGE), 30, 0.2, 1.5), area);
+  tpa := KeepRatio(tpa, RGB_HOLD_SALVAGE);
+  if Length(tpa) > 40 then
+    p := tpa.Cluster(3).Biggest().Bounds().Center()
+  else
+    p := first;
+
+  Mouse.Move(p, 8);
+  if not MainScreen.IsUpText('salvage', 300) then
+  begin
+    Self.DebugLn('No salvage found in the cargo hold window');
+    Exit;
+  end;
+
+  count := Inventory.Count();
+  if MainScreen.IsUpText(['Withdraw-All', 'Withdraw-all']) then
+    Mouse.Click(MOUSE_LEFT)
+  else
+  begin
+    Mouse.Click(MOUSE_RIGHT);
+    if not ChooseOption.Select('withdraw-all', MOUSE_LEFT, False) then
+      Exit;
+  end;
+  Result := WaitUntil(Inventory.Count() > count, 100, 3000);
+end;
+
+// The hold is outlined to deposit what's boxed blue, else to take out salvage
+// to sort.
+function TSailing.UseHold(hull: TPointArray): Boolean;
+var
+  deposit: Boolean;
+begin
+  deposit := Self.DepositSlots <> [];
+  if deposit then
+    Self.SetAction('Depositing in the cargo hold')
+  else
+    Self.SetAction('Taking salvage from the cargo hold');
+
+  if not Self.ClickHull(hull, ['Open'], 'Open') then
+    Exit;
+  Self.AtHook := False;
+  Self.IdleAtHook := False;
+  if not WaitUntil(Self.HoldIsOpen(), 200, 8000) then
+    Exit;
+  Wait(Random(200, 500));
+
+  Self.LogHoldCount();
+  if deposit then
+    Result := Self.DepositBoxed()
+  else
+    Result := Self.WithdrawSalvage();
+
+  Wait(Random(150, 450));
+  Self.CloseHold();
+end;
+
+(* Hook *)
+
+procedure TSailing.StartHook();
+begin
+  Self.AtHook := True;
+  Self.IdleAtHook := False;
+  Self.StartLook := False;
+  Self.LastCount := Inventory.Count();
+  Self.GiveUpAt := GetTickCount() + Random(45000, 70000);
+end;
+
+function TSailing.CastOutSeen(): Boolean;
+begin
+  Self.ReadChat();
+  Result := Self.CastOut;
+end;
+
+// Clicks the outlined free hook, then follows the outline while you walk over:
+// where it was last seen is where the hook sits from beside it, which is where
+// it gets clicked again after a sink.
+function TSailing.Deploy(hull: TPointArray): Boolean;
+var
+  t, seen: UInt64;
+  h: TPointArray;
+begin
+  Self.SetAction('Deploying the hook');
+  Self.CastOut := False;
+  if not Self.ClickHull(hull, ['Deploy'], 'Deploy') then
+    Exit;
+
+  seen := GetTickCount();
+  t := GetTickCount() + 10000;
+  while GetTickCount() < t do
+  begin
+    if Self.FindGuide(GUIDE_HOOK, h) then
+    begin
+      Self.HookPoint := h.Mean();
+      Self.HasHookPoint := True;
+      seen := GetTickCount();
+    end
+    else if GetTickCount() - seen > 1500 then
+      Break;
+    if Self.CastOutSeen() then
+      Break;
+    Wait(100);
+  end;
+  Self.HookAngle := Minimap.GetCompassAngle();
+  Self.HookZoom := MM2MS.GetZoomLevel();
+
+  Result := WaitUntil(Self.CastOutSeen(), 200, 4000);
+  Self.StartHook();
+end;
+
+// Your hook, which you're standing beside: first where it was last seen, then
+// round your character.
+function TSailing.Redeploy(): Boolean;
+var
+  c, p: TPoint;
+  r, a: Int32;
+  angle: Double;
+begin
+  Self.SetAction('Putting the hook back out');
+
+  if Self.HasHookPoint and (Abs(Minimap.GetCompassAngle() - Self.HookAngle) < 4) and (MM2MS.GetZoomLevel() = Self.HookZoom) then
+  begin
+    Mouse.Move(Self.HookPoint, 4);
+    if MainScreen.IsUpText('Deploy', 250) then
+    begin
+      Self.CastOut := False;
+      Mouse.Click(MOUSE_LEFT);
+      Exit(WaitUntil(Self.CastOutSeen(), 200, 3000));
+    end;
+  end;
+
+  c := MainScreen.GetPlayerBox().Center();
+  for r in [28, 46, 64] do
+    for a := 0 to 7 do
+    begin
+      angle := (a * 45 + Random(0, 20)) * PI / 180;
+      p := [c.X + Round(r * Cos(angle)), c.Y + Round(r * Sin(angle))];
+      if not p.InBox(MainScreen.Bounds) then
+        Continue;
+      Mouse.Move(p);
+      if MainScreen.IsUpText('Deploy', 120) then
+      begin
+        Self.HookPoint := p;
+        Self.HasHookPoint := True;
+        Self.HookAngle := Minimap.GetCompassAngle();
+        Self.HookZoom := MM2MS.GetZoomLevel();
+        Self.CastOut := False;
+        Mouse.Click(MOUSE_LEFT);
+        Exit(WaitUntil(Self.CastOutSeen(), 200, 3000));
+      end;
+    end;
+end;
+
+// Nothing outlined: watch the hook you put out. Salvage arriving in the
+// inventory means it's working; a sink, or no salvage for a while, means it
+// stands idle and gets clicked again.
+procedure TSailing.TendHook();
+var
+  count: Int32;
+  now: UInt64;
+begin
+  now := GetTickCount();
+
+  if Self.AtHook then
+  begin
+    count := Inventory.Count();
+    if count > Self.LastCount then
+      Self.GiveUpAt := now + Random(45000, 70000);
+    Self.LastCount := count;
+
+    if Self.Sank then
+      Self.DebugLn('Your wreck sank')
+    else if now > Self.GiveUpAt then
+      Self.DebugLn('No salvage for a while, the hook looks idle')
+    else
+    begin
+      Self.SetAction('Salvaging');
+      Wait(Random(500, 1400));
+      Exit;
+    end;
+
+    Self.AtHook := False;
+    Self.IdleAtHook := True;
+    Self.RetryAt := now + Random(1200, 3500);
+  end;
+
+  // Salvage arriving while nothing is outlined: you're at a working hook,
+  // as when the script starts while you're already salvaging.
+  count := Inventory.Count();
+  if (count > Self.LastCount) and not Self.IdleAtHook then
+  begin
+    Self.StartHook();
+    Exit;
+  end;
+  Self.LastCount := count;
+
+  // Once, at the start: if you're standing idle at your hook, nothing gets
+  // outlined until it's clicked.
+  if Self.StartLook and (now - Self.Started > 45000) then
+  begin
+    Self.StartLook := False;
+    Self.IdleAtHook := True;
+  end;
+
+  if Self.IdleAtHook and (now >= Self.RetryAt) then
+  begin
+    if Self.Redeploy() then
+      Self.StartHook()
+    else
+      Self.RetryAt := GetTickCount() + Random(15000, 35000);
+    Exit;
+  end;
+
+  Self.SetAction('Waiting for a wreck');
+  Wait(Random(500, 1200));
+end;
+
+(* Main loop *)
+
+procedure TSailing.Init(maxActions: UInt32; maxTime: UInt64); override;
+begin
+  Self.Name := 'Sailing';
+  inherited;
+
+  Self.ChatLines := Self.GetChatLines();
+  Self.Started := GetTickCount();
+  Self.StartLook := Self.SalvageSelf;
+end;
+
+procedure TSailing.Step();
+var
+  hull: TPointArray;
+  wasTending: Boolean;
+begin
+  wasTending := Self.Tending;
+  Self.Tending := False;
+
+  if not GameClient.IsLoggedIn() then
+  begin
+    Login.LoginPlayer();
+    Self.AtHook := False;
+    Self.IdleAtHook := False;
+    Exit;
+  end;
+
+  if Self.HoldIsOpen() then
+  begin
+    Self.CloseHold();
+    Exit;
+  end;
+
+  if not Inventory.IsOpen() then
+    Inventory.Open();
+
+  Self.ReadChat();
+  Self.ScanBoxes();
+  if Self.HandleBoxes() then
+    Exit;
+
+  if Self.FindGuide(GUIDE_STATION, hull) then
+  begin
+    Self.Sort(hull);
+    Exit;
+  end;
+
+  if Self.FindGuide(GUIDE_HOLD, hull) then
+  begin
+    Self.UseHold(hull);
+    Exit;
+  end;
+
+  if not Self.SalvageSelf then
+  begin
+    Self.SetAction('Waiting for the crew');
+    Wait(Random(800, 2000));
+    Exit;
+  end;
+
+  if Self.FindGuide(GUIDE_HOOK, hull) then
+  begin
+    Self.Deploy(hull);
+    Exit;
+  end;
+
+  // Counted from here: sorting and the cargo hold change the inventory too.
+  if not wasTending then
+    Self.LastCount := Inventory.Count();
+  Self.Tending := True;
+  Self.TendHook();
+  Self.Sank := False;
+end;
+
+procedure TSailing.Run(maxActions: UInt32; maxTime: UInt64);
+begin
+  Self.Init(maxActions, maxTime);
+
+  repeat
+    Self.Step();
+    Self.DoAntiban();
+  until Self.ShouldStop();
+end;
+
+var
+  Sailing: TSailing;
+
+{$IFDEF SCRIPT_GUI}
+type
+  TSailingConfig = record(TScriptForm)
+    SalvageSelfBox, AlchBox, DropBox: TLabeledCheckBox;
+    Info: TLabel;
+    Config: TConfigJSON;
+  end;
+
+procedure TSailingConfig.StartScript(sender: TObject); override;
+begin
+  Sailing.SalvageSelf := Self.SalvageSelfBox.IsChecked();
+  Sailing.Alch := Self.AlchBox.IsChecked();
+  Sailing.Drop := Self.DropBox.IsChecked();
+
+  Self.Config.Put('salvage_self', Sailing.SalvageSelf);
+  Self.Config.Put('alch', Sailing.Alch);
+  Self.Config.Put('drop', Sailing.Drop);
+
+  inherited;
+end;
+
+procedure TSailingConfig.Run(); override;
+var
+  tab: TTabSheet;
+begin
+  Self.Setup('Sailing');
+  Self.Start.SetOnClick(@Self.StartScript);
+  Self.Config.Setup('elixer-sailing');
+
+  Self.AddTab('Script Settings');
+  tab := Self.Tabs[High(Self.Tabs)];
+
+  Self.CreateAccountManager(tab);
+
+  with Self.SalvageSelfBox do
+  begin
+    Create(tab);
+    SetLeft(TControl.AdjustToDPI(50));
+    SetTop(TControl.AdjustToDPI(200));
+    SetCaption('Salvage with your own hook');
+    SetHint('Off: only your crew salvage, and you sort what they put in the cargo hold.');
+    SetChecked(True);
+    if Self.Config.Has('salvage_self') then
+      SetChecked(Self.Config.GetBoolean('salvage_self'));
+  end;
+
+  with Self.AlchBox do
+  begin
+    Create(tab);
+    SetLeft(TControl.AdjustToDPI(50));
+    SetTop(TControl.AdjustToDPI(225));
+    SetCaption('Alch items boxed green');
+    SetHint('High alchs what AFK Shipwrecks boxes green. Needs the runes for High Level Alchemy.');
+    SetChecked(False);
+    if Self.Config.Has('alch') then
+      SetChecked(Self.Config.GetBoolean('alch'));
+  end;
+
+  with Self.DropBox do
+  begin
+    Create(tab);
+    SetLeft(TControl.AdjustToDPI(50));
+    SetTop(TControl.AdjustToDPI(250));
+    SetCaption('Drop items boxed red');
+    SetHint('Drops what AFK Shipwrecks boxes red: only items you marked Drop yourself.');
+    SetChecked(False);
+    if Self.Config.Has('drop') then
+      SetChecked(Self.Config.GetBoolean('drop'));
+  end;
+
+  with Self.Info do
+  begin
+    Create(tab);
+    SetLeft(TControl.AdjustToDPI(50));
+    SetTop(TControl.AdjustToDPI(285));
+    SetCaption('Needs the AFK Shipwrecks plugin (Plugin Hub), with "Mark wrecks" Off' + LineEnding +
+               'and "Hook highlight" Free only. The script follows its outlines and boxes.' + LineEnding +
+               'Change what happens to an item with shift + right-click on it in your inventory.' + LineEnding +
+               'Park your boat at a salvaging spot and start on the boat.');
+  end;
+
+  Self.CreateAntibanManager();
+  Self.CreateGeneralSettings();
+
+  inherited;
+end;
+
+var
+  SailingConfig: TSailingConfig;
+{$ENDIF}
+
+begin
+  {$IFDEF SCRIPT_GUI}
+  SailingConfig.Run();
+  {$ENDIF}
+
+  {$IFNDEF SRL_DISABLE_REMOTEINPUT}
+  if WLSettings.GetObject('remote_input').getBoolean('enabled', True) and (not GameClient.RemoteInput.IsSetup()) then
+    GameClient.RemoteInput.Setup();
+  {$ENDIF}
+
+  Sailing.Run(WLSettings.MaxActions(), WLSettings.MaxTime());
+end.
