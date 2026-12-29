@@ -77,38 +77,8 @@
 	color: var(--gold);
 }
 
-.count {
-	display: inline-flex;
-	align-items: center;
-	gap: 4px;
-	height: 16px;
-	margin-left: 2px;
-	padding: 0 6px;
-	border-radius: var(--r-pill);
-	background: var(--ok-soft);
-	color: var(--ok-text);
-	font-size: var(--fs-micro);
-	font-weight: 600;
-	font-variant-numeric: tabular-nums;
-}
-
-.countDot {
-	width: 5px;
-	height: 5px;
-	border-radius: 50%;
-	background: var(--ok);
-}
-
-.count[data-zero] {
-	background: var(--fill-2);
-	color: var(--text-3);
-}
-
-.count[data-zero] .countDot {
-	background: var(--text-4);
-}
-
-.updatesDot {
+/* Running and Updates: a status dot, green when on */
+.dot {
 	width: 6px;
 	height: 6px;
 	margin-left: 2px;
@@ -116,11 +86,7 @@
 	background: var(--text-4);
 }
 
-.updatesDot[data-state="new"] {
-	background: var(--gold);
-}
-
-.updatesDot[data-state="working"] {
+.dot[data-state="on"] {
 	background: var(--ok);
 }
 

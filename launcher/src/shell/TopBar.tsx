@@ -37,14 +37,10 @@ export function TopBar() {
 				? "new"
 				: undefined
 
-	// The Updates tab always has a dot, so nothing shifts when it lights up:
-	// green while updating or just updated, gold when there's something new.
-	const updatesDot =
-		updates.busy || updates.applying || updates.justUpdated
-			? "working"
-			: updates.unseen || updates.info?.launcher
-				? "new"
-				: undefined
+	// Running and Updates always have a status dot, so nothing shifts when it
+	// lights up: green while scripts run, or while updating and just after.
+	// Never a notification: a new launcher shows on the version instead.
+	const updating = updates.busy || updates.applying || updates.justUpdated
 
 	const running = Object.values(channelManager.channels).filter(
 		(c) => !c.stopped && !c.stopping
@@ -109,27 +105,16 @@ export function TopBar() {
 						{tab.label}
 						{tab.to === "/running" && (
 							<span
-								className={styles.count}
-								data-zero={running === 0 ? "" : undefined}
-								title={`${running} script${running === 1 ? "" : "s"} running`}
-							>
-								<span className={styles.countDot} />
-								{running}
-							</span>
+								className={styles.dot}
+								data-state={running > 0 ? "on" : undefined}
+								title={running > 0 ? `${running} script${running === 1 ? "" : "s"} running` : "Nothing running"}
+							/>
 						)}
 						{tab.to === "/updates" && (
 							<span
-								className={styles.updatesDot}
-								data-state={updatesDot}
-								title={
-									updatesDot === "working"
-										? "Updating, or just updated"
-										: updates.info?.launcher
-											? `New launcher: ${updates.info.launcher}`
-											: updatesDot === "new"
-												? "New changes since you last looked"
-												: "Up to date"
-								}
+								className={styles.dot}
+								data-state={updating ? "on" : undefined}
+								title={updating ? "Updating, or just updated" : "Not updating"}
 							/>
 						)}
 					</NavLink>

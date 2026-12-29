@@ -41,7 +41,7 @@ class Updates extends Store {
 	info: UpdateInfo | null = null // what the last check found
 	busy = false // a clicked update is running
 	applying = false // new scripts are being put in place in the background
-	justUpdated = false // scripts were updated a moment ago
+	justUpdated = false // scripts or the launcher were updated a moment ago
 	note = "" // how the last clicked update went, for a moment
 	noteTone: "ok" | "error" | "" = ""
 	#store: TauriStore | null = null
@@ -60,6 +60,7 @@ class Updates extends Store {
 		const last = (await this.#store.get("launcher")) as string | undefined
 		if (version && last && last !== version && !picked)
 			this.#add({ at: Date.now(), kind: "launcher", version, notes: [] })
+		if (version && last && last !== version) this.#flashUpdated()
 		if (version && last !== version) void this.#store.set("launcher", version)
 		this.emit()
 	}
@@ -70,6 +71,10 @@ class Updates extends Store {
 
 	scriptsUpdated(notes: string[]) {
 		this.#add({ at: Date.now(), kind: "scripts", notes })
+		this.#flashUpdated()
+	}
+
+	#flashUpdated() {
 		this.justUpdated = true
 		setTimeout(() => {
 			this.justUpdated = false
