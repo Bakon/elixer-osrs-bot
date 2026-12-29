@@ -77,7 +77,8 @@
 	color: var(--gold);
 }
 
-/* Running and Updates: a status dot, green when on, gold breathing while updating */
+/* Running and Updates: a status dot, green when on; gold when an update is
+   there, breathing while updating */
 .dot {
 	width: 6px;
 	height: 6px;
@@ -88,6 +89,10 @@
 
 .dot[data-state="on"] {
 	background: var(--ok);
+}
+
+.dot[data-state="new"] {
+	background: var(--gold);
 }
 
 .dot[data-state="updating"] {
