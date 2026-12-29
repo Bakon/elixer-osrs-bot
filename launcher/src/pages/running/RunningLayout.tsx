@@ -1,7 +1,7 @@
 import { useEffect, useState } from "react"
 import { Link, Outlet, useMatch, useNavigate } from "react-router-dom"
 import { invoke, type Channel } from "@tauri-apps/api/core"
-import { Clock, Copy, Monitor, RotateCcw, Square, X } from "lucide-react"
+import { Clock, Copy, Monitor, Pause, Play, RotateCcw, Square, X } from "lucide-react"
 import { channelManager } from "../../lib/channels"
 import { useStore } from "../../lib/store"
 import { toasts } from "../../lib/toasts"
@@ -85,6 +85,21 @@ export function RunningLayout() {
 			await invoke("kill_script", { id })
 		} catch (err) {
 			channelManager.markStopping(id, false)
+			toasts.error(String(err))
+		}
+	}
+
+	// Pause lets the script finish what it's doing, then it waits and leaves the
+	// client alone; the "Paused" it prints tells when that point is reached.
+	async function togglePause(id: number) {
+		const e = channelManager.channels[id]
+		if (!e) return
+		const held = !e.held
+		channelManager.setHeld(id, held)
+		try {
+			await invoke("set_script_paused", { id, paused: held })
+		} catch (err) {
+			channelManager.setHeld(id, !held)
 			toasts.error(String(err))
 		}
 	}
@@ -176,11 +191,15 @@ export function RunningLayout() {
 									const e = channelManager.channels[id]
 									const running = !e.stopped && !e.stopping
 									const doing = running
-										? e.pause === "break"
-											? "Breaking"
-											: e.pause === "sleep"
-												? "Sleeping"
-												: "Running"
+										? e.pause === "paused"
+											? "Paused"
+											: e.held
+												? "Pausing"
+												: e.pause === "break"
+													? "Breaking"
+													: e.pause === "sleep"
+														? "Sleeping"
+														: "Running"
 										: e.stopping
 											? "Stopping"
 											: e.failed
@@ -294,6 +313,20 @@ export function RunningLayout() {
 							<Copy size={13} />
 							{copied ? "Copied" : "Copy log"}
 						</button>
+						{isRunning && (
+							<button
+								className={styles.btn}
+								title={
+									channel.held
+										? "Let the script carry on"
+										: "The script finishes what it's doing, then waits and leaves the client to you"
+								}
+								onClick={() => togglePause(process)}
+							>
+								{channel.held ? <Play size={12} /> : <Pause size={12} />}
+								{channel.held ? (channel.pause === "paused" ? "Resume" : "Pausing…") : "Pause"}
+							</button>
+						)}
 						{isRunning ? (
 							<button className={`${styles.btn} ${styles.stop}`} onClick={() => stop(process)}>
 								<Square size={11} fill="currentColor" />

@@ -465,8 +465,9 @@ Script.DoAntiban();
 *)
 function TBaseScript.DoAntiban(checkBreaks: Boolean = True; checkSleeps: Boolean = True): Boolean;
 begin
-  Antiban.DismissRandom();
   Self.TimeRunning.Pause();
+  Antiban.WaitWhilePaused(); // osrs-bot: also with every antiban option off
+  Antiban.DismissRandom();
   Self.OnAntiban := True;
 
   checkBreaks := checkBreaks and WLSettings.GetObject('antiban').getBoolean('breaks');

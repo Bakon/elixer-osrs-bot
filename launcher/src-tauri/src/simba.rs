@@ -182,6 +182,12 @@ pub fn release_marker(client_pid: u32) -> PathBuf {
     std::env::temp_dir().join(format!("elixer-release-{}", client_pid))
 }
 
+// The Pause button: while this file exists, the script waits between two steps
+// (SRL-T TAntiban.WaitWhilePaused). One per run, named after its channel.
+pub fn pause_marker(channel_id: u32) -> PathBuf {
+    std::env::temp_dir().join(format!("elixer-pause-{}", channel_id))
+}
+
 // The client of every release going on, once per release.
 static RELEASING: Mutex<Vec<u32>> = Mutex::new(Vec::new());
 
@@ -237,7 +243,10 @@ pub fn clear_release_markers() {
     };
     for entry in entries.flatten() {
         let name = entry.file_name().to_string_lossy().to_string();
-        if name.starts_with("elixer-release-") || name.starts_with(OUTPUT_PREFIX) {
+        if name.starts_with("elixer-release-")
+            || name.starts_with("elixer-pause-")
+            || name.starts_with(OUTPUT_PREFIX)
+        {
             let _ = std::fs::remove_file(entry.path());
         }
     }
@@ -453,6 +462,7 @@ pub async fn run_simba_script(
         // the "auto select client?" popup when multiple clients are open).
         .env("TARGET_PID", pid.to_string())
         .env("CLIENT_RELEASE_FILE", release_marker(pid))
+        .env("PAUSE_FILE", pause_marker(channel.id()))
         .env("SCRIPT_ID", &args[3])
         .env("SCRIPT_REVISION", &args[4])
         // A script that ends itself leaves Simba waiting for Enter on its

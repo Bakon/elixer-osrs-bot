@@ -66,6 +66,8 @@
 }
 
 .doing[data-doing="Breaking"],
+.doing[data-doing="Paused"],
+.doing[data-doing="Pausing"],
 .doing[data-doing="Stopping"] {
 	color: var(--gold-text);
 }

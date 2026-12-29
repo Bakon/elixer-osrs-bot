@@ -224,6 +224,7 @@ pub async fn run_script(
                 println!("Process {} exited with status: {}", id, exit_status);
 
                 shared_process.lock().unwrap().take();
+                let _ = std::fs::remove_file(crate::simba::pause_marker(id));
                 // Its last lines reach the log before it counts as finished.
                 drop(output);
 
@@ -285,6 +286,21 @@ pub async fn kill_script(
         return Ok(format!("Process {} is already stopping", id));
     }
     Ok(format!("Process {} killed", id))
+}
+
+// Pause: the script finishes its step and waits without touching the client
+// until Resume (see simba::pause_marker).
+#[tauri::command]
+pub fn set_script_paused(id: u32, paused: bool) -> Result<(), String> {
+    let marker = crate::simba::pause_marker(id);
+    if paused {
+        std::fs::write(&marker, b"").map_err(|e| e.to_string())
+    } else {
+        match std::fs::remove_file(&marker) {
+            Err(e) if e.kind() != std::io::ErrorKind::NotFound => Err(e.to_string()),
+            _ => Ok(()),
+        }
+    }
 }
 
 #[derive(serde::Serialize)]

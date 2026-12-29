@@ -146,6 +146,7 @@ pub fn run() {
             commands::run_executable,
             commands::run_script,
             commands::kill_script,
+            commands::set_script_paused,
             commands::list_orphan_scripts,
             commands::kill_orphan_script,
             commands::delete_cache,

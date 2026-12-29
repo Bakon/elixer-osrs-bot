@@ -485,6 +485,25 @@ begin
   end;
 end;
 
+// osrs-bot: the launcher's Pause button leaves the file PAUSE_FILE names. The
+// script then waits here, between two steps, without touching the client,
+// until Resume removes the file.
+procedure TAntiban.WaitWhilePaused();
+var
+  pauseFile: String;
+begin
+  pauseFile := GetEnvironmentVariable('PAUSE_FILE');
+  if (pauseFile = '') or not FileExists(pauseFile) then
+    Exit;
+
+  WriteLn(SRL.LogPrefix('Script'), 'Paused');
+  WriteLn('##elixer-stat pause-start');
+  while FileExists(pauseFile) do
+    Wait(300);
+  WriteLn('##elixer-stat pause-end');
+  WriteLn(SRL.LogPrefix('Script'), 'Resumed');
+end;
+
 (*
 ## Antiban.DoAntiban
 ```pascal
@@ -507,6 +526,8 @@ var
   Task: PAntibanTask;
   ActiveTasks: array of PAntibanTask;
 begin
+  Self.WaitWhilePaused(); // osrs-bot: launcher Pause button
+
   if not GameClient.IsLoggedIn() or Self.Checking then
     Exit;
 
