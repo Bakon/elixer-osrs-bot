@@ -31,8 +31,12 @@ interface Release {
 	commit: string
 }
 
-// Older launchers can't hold a version (they update the scripts by themselves).
+// Older launchers can't hold a version (they update the scripts by themselves),
+// so a release from before this keeps the launcher and only its scripts go in.
 const FIRST_VERSION = "2.2.30"
+// Older runtimes lack what this launcher relies on (giving the client back
+// after a stop).
+const FIRST_SCRIPTS = "2.2.12"
 
 function atLeast(tag: string, min: string) {
 	const a = tag.replace(/^v/, "").split(".").map(Number)
@@ -224,7 +228,7 @@ export function UpdatesPage() {
 				<p className={styles.asideNote}>
 					{author
 						? "This is the development copy: its scripts follow git and the launcher is its own build."
-						: `Go back to an older release with Use this version next to it (from v${FIRST_VERSION} on). Its launcher and scripts stay until you click Back to the latest.`}
+						: `Go back to an older release with Use this version next to it: its launcher and scripts stay until you click Back to the latest. Before v${FIRST_VERSION} only the scripts go back, since older launchers can't stay on a version.`}
 				</p>
 			</aside>
 
@@ -259,19 +263,24 @@ export function UpdatesPage() {
 							) : (
 								releases.map((r) => {
 									const yours = !author && r.tag === mine
-									const pickable = !author && !yours && atLeast(r.tag, FIRST_VERSION)
+									const pickable = !author && !yours && atLeast(r.tag, FIRST_SCRIPTS)
+									const scriptsOnly = !atLeast(r.tag, FIRST_VERSION)
 									return (
 										<div key={r.tag} className={styles.release}>
 											<div className={styles.releaseHead}>
 												<span className={styles.tag}>{r.tag}</span>
 												{yours && <span className={styles.current}>Your version</span>}
-												<span className={styles.date}>{day(r.date)}</span>
 												{pickable && (
 													<button
 														className={styles.use}
 														data-busy={switching === r.tag ? "" : undefined}
 														disabled={!!switching || running}
-														title={blocked ?? "Puts this release's launcher and scripts in place and keeps them there"}
+														title={
+															blocked ??
+															(scriptsOnly
+																? "Puts this release's scripts in place and keeps them there. Your launcher stays: launchers this old can't stay on a version."
+																: "Puts this release's launcher and scripts in place and keeps them there")
+														}
 														onClick={() => pickVersion(r.tag)}
 													>
 														{switching === r.tag ? (
@@ -282,6 +291,7 @@ export function UpdatesPage() {
 														{switching === r.tag ? "Switching…" : "Use this version"}
 													</button>
 												)}
+												<span className={styles.date}>{day(r.date)}</span>
 											</div>
 											<div className={styles.notes}>
 												<Markdown source={whatsNew(r.notes)} />

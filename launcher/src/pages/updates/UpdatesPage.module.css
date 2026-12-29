@@ -225,6 +225,7 @@
 	display: inline-flex;
 	align-items: center;
 	gap: 5px;
+	margin-left: auto;
 	height: 22px;
 	padding: 0 8px;
 	border: 1px solid var(--line-2);
@@ -236,6 +237,10 @@
 	cursor: pointer;
 	opacity: 0;
 	transition: opacity 0.12s;
+}
+
+.use + .date {
+	margin-left: 0;
 }
 
 .release:hover .use,

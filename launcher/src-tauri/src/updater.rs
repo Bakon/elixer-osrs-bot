@@ -44,8 +44,12 @@ const BRANCH: &str = "main";
 const MANIFEST: &str = ".elixer-manifest.json";
 const STAGING: &str = ".update-staging";
 const EXE_ASSET: &str = "elixer-launcher.exe";
-// Older launchers can't hold a version (they update the scripts by themselves).
+// Older launchers can't hold a version (they update the scripts by themselves),
+// so a release from before this keeps the launcher and only its scripts go in.
 const FIRST_VERSION: (u64, u64, u64) = (2, 2, 30);
+// Older runtimes lack what this launcher relies on (giving the client back
+// after a stop).
+const FIRST_SCRIPTS: (u64, u64, u64) = (2, 2, 12);
 
 // One update at a time: the silent one and a click share the staging folder
 // and the manifest.
@@ -575,8 +579,9 @@ fn write_manifest(simba: &Path, manifest: &Manifest) -> Result<(), String> {
 }
 
 // Puts the launcher and the scripts and libraries of release `tag` in place
-// and holds them there; without a tag, back to the latest of both. A launcher
-// that differs restarts the app into it, so then this doesn't return.
+// and holds them there (a release from before FIRST_VERSION: only its scripts);
+// without a tag, back to the latest of both. A launcher that differs restarts
+// the app into it, so then this doesn't return.
 #[tauri::command(async)]
 pub fn set_version(
     app: AppHandle,
@@ -588,7 +593,7 @@ pub fn set_version(
         return Err("This is the development copy: it follows git".into());
     }
     if let Some(tag) = &tag {
-        if !parse_version(tag).is_some_and(|v| v >= FIRST_VERSION) {
+        if !parse_version(tag).is_some_and(|v| v >= FIRST_SCRIPTS) {
             return Err(format!("{tag} can't be picked"));
         }
     }
@@ -600,7 +605,10 @@ pub fn set_version(
     }
     // Where the launcher goes: that release's exe, or the latest if newer.
     let swap = match &tag {
-        Some(tag) if parse_version(tag) != parse_version(&app.package_info().version.to_string()) => {
+        Some(tag)
+            if parse_version(tag).is_some_and(|v| v >= FIRST_VERSION)
+                && parse_version(tag) != parse_version(&app.package_info().version.to_string()) =>
+        {
             let release = get_json(&format!(
                 "https://api.github.com/repos/{REPO}/releases/tags/{}",
                 encode_path(tag)
