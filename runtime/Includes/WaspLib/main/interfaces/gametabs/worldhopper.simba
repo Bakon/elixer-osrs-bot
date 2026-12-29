@@ -342,6 +342,42 @@ end;
 var
   WorldHopper: TWorldHopper;
 
+// osrs-bot: the new login screen has no "Click to switch" box, so SRL's
+// LoginPlayer can't pick a world there and plays on whatever world the client
+// shows. Read that world above the "Mode: Main game" line, and when it isn't
+// one of the account's worlds, hop to one right after logging in.
+function TLogin.GetMenuWorld(): Int32;
+var
+  b: TBox;
+begin
+  if Self.FindText('Main game', b) then
+    Result := OCR.RecognizeNumber([Max(Self.Bounds.X1, b.X1 - 50), b.Y1 - 34, b.X2 + 18, b.Y1 - 3], Self.WhiteOCRFilter, FONT_BOLD_12);
+end;
+
+function TLogin.LoginPlayer(): Boolean; override;
+var
+  worlds: TIntegerArray;
+  shown, attempt: Int32;
+begin
+  if InRange(Self.PlayerIndex, 0, High(Self.Players)) then
+    worlds := Self.Players[Self.PlayerIndex].Worlds;
+  if (worlds <> []) and not Self.IsOpen() then
+    shown := Self.GetMenuWorld();
+
+  Result := inherited();
+  if not Result or (shown = 0) or (shown in worlds) then
+    Exit;
+
+  Self.DebugLn('Logged in on world ' + ToStr(shown) + ', hopping to ' + ToStr(worlds));
+  for attempt := 1 to 3 do
+  begin
+    if WorldHopper.Hop(worlds) then
+      Break;
+    WaitUntil(WorldHopper.Cooldown.IsFinished(), 500, 10000);
+  end;
+  Inventory.Open();
+end;
+
 procedure TGameClient.ClientModeChanged(); override;
 begin
   inherited;
