@@ -129,6 +129,16 @@
 	color: var(--text-1);
 }
 
+/* What the new version is, after the arrow */
+.versionNote {
+	margin-left: 2px;
+	padding: 2px 5px;
+	border: 1px solid var(--gold-line);
+	border-radius: var(--r-pill);
+	background: var(--gold-soft);
+	font-size: var(--fs-micro);
+}
+
 .version[data-state="updating"] {
 	color: var(--text-2);
 }

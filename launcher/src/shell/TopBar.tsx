@@ -27,8 +27,8 @@ export function TopBar() {
 		getVersion().then(setVersion).catch(console.error)
 	}, [])
 
-	// The version shows what updates are doing: putting new scripts in place,
-	// just did, or a new launcher waiting for a click.
+	// The version shows what updates are doing: updating, the scripts or the
+	// launcher just updated, or a new launcher waiting for a click.
 	const versionState = updates.busy || updates.applying
 		? "updating"
 		: updates.justUpdated
@@ -81,19 +81,24 @@ export function TopBar() {
 						versionState === "new"
 							? `New launcher ${updates.info?.launcher}: click to update`
 							: versionState === "updating"
-								? "Updating the scripts…"
+								? "Updating…"
 								: versionState === "updated"
-									? "Scripts updated: see what changed"
+									? "Updated: see what changed"
 									: "Launcher version: updates and what changed"
 					}
 				>
 					{version && `v${version}`}
-					{versionState === "new" && ` → ${updates.info?.launcher}`}
+					{versionState === "new" && (
+						<>
+							{` → ${updates.info?.launcher}`}
+							<span className={styles.versionNote}>Launcher update</span>
+						</>
+					)}
 					{versionState === "updating" && <RefreshCw size={11} className={styles.spin} />}
 					{versionState === "updated" && (
 						<>
 							<Check size={12} />
-							updated
+							{updates.justUpdated === "launcher" ? "Launcher updated" : "Scripts updated"}
 						</>
 					)}
 				</NavLink>
