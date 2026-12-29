@@ -613,3 +613,60 @@ button.cell:hover {
 .dayHead:first-of-type {
 	margin-top: 0;
 }
+
+.skillIcons {
+	display: inline-flex;
+	align-items: center;
+	gap: 3px;
+	flex: none;
+}
+
+.skillIcons img {
+	width: 14px;
+	height: 14px;
+	object-fit: contain;
+	image-rendering: pixelated;
+}
+
+/* A heatmap day on hover */
+.dayCard {
+	position: fixed;
+	z-index: 50;
+	display: flex;
+	flex-direction: column;
+	gap: 6px;
+	width: 280px;
+	padding: 10px 12px;
+	border-radius: var(--r-md);
+	background: var(--surface-3);
+	box-shadow: var(--shadow-pop);
+	font-size: var(--fs-sm);
+	pointer-events: none;
+	transform: translate(-50%, -100%);
+}
+
+.dayCard[data-below] {
+	transform: translate(-50%, 0);
+}
+
+.dayCardDate {
+	color: var(--text-1);
+	font-weight: 600;
+}
+
+.dayCardSum {
+	color: var(--text-3);
+}
+
+.dayCardRow {
+	display: grid;
+	grid-template-columns: 12px minmax(0, max-content) minmax(0, 1fr) auto auto;
+	align-items: center;
+	gap: 6px;
+	color: var(--text-2);
+}
+
+.dayCardNum {
+	text-align: right;
+	font-variant-numeric: tabular-nums;
+}

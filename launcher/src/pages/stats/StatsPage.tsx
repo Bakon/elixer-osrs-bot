@@ -103,6 +103,12 @@ interface Row {
 	account: string | null
 }
 
+// One account's share of a day or period, and the skills it trained.
+interface Slice {
+	t: Totals
+	skills: Set<string>
+}
+
 interface Account {
 	key: string
 	name: string // the name it was last seen under
@@ -121,6 +127,7 @@ export function StatsPage() {
 	const [activity, setActivity] = useState<string | null>(null)
 	const [allRuns, setAllRuns] = useState(false)
 	const [view, setView] = useState<"overview" | "history">("overview")
+	const [hover, setHover] = useState<{ day: number; rect: DOMRect } | null>(null)
 	const [showNames, setShowNamesState] = useState(namesShown)
 	const setShowNames = (on: boolean) => {
 		namesShown = on
@@ -202,11 +209,19 @@ export function StatsPage() {
 	const picked = act ? filtered.filter((r) => r.session.script === act) : filtered
 
 	const days = new Map<number, Totals>()
+	const dayAccounts = new Map<number, Map<string, Slice>>()
 	for (const r of picked) {
 		for (let d = startOfDay(Math.max(r.session.start, firstDay)); d < r.session.end; d = nextDay(d)) {
 			const t = days.get(d) ?? emptyTotals()
 			addSpan(t, r.session, d, nextDay(d))
 			days.set(d, t)
+			if (!r.account) continue
+			const byAccount = dayAccounts.get(d) ?? new Map<string, Slice>()
+			const a = byAccount.get(r.account) ?? { t: emptyTotals(), skills: new Set<string>() }
+			addSpan(a.t, r.session, d, nextDay(d))
+			a.skills.add(r.skill)
+			byAccount.set(r.account, a)
+			dayAccounts.set(d, byAccount)
 		}
 	}
 
@@ -236,6 +251,22 @@ export function StatsPage() {
 	const activityList = [...activities.values()]
 		.filter((a) => a.t.runs > 0 || a.key === act)
 		.sort((a, b) => b.t.total - a.t.total)
+
+	// Every account in view with what it trained; the picked one stays listed
+	// so it can be let go.
+	const accountRows = new Map<string, Slice & { key: string }>()
+	for (const r of inRange) {
+		if (!r.account || (skill && r.skill !== skill) || (act && r.session.script !== act)) continue
+		if (!inView(r) && r.account !== account) continue
+		const a = accountRows.get(r.account) ?? { key: r.account, t: emptyTotals(), skills: new Set<string>() }
+		if (inView(r)) {
+			addSpan(a.t, r.session, from, to)
+			a.t.runs++
+			a.skills.add(r.skill)
+		}
+		accountRows.set(r.account, a)
+	}
+	const accountTable = [...accountRows.values()].sort((a, b) => b.t.total - a.t.total)
 
 	// A clicked activity lists its runs: in order on a day, latest first over the year.
 	const runs = [...shown]
@@ -343,7 +374,7 @@ export function StatsPage() {
 			</aside>
 
 			<main className={frame.panel}>
-				<div className={styles.scroll}>
+				<div className={styles.scroll} onScroll={() => setHover(null)}>
 					<div className={styles.page}>
 						<div className={styles.views}>
 							{(["overview", "history"] as const).map((v) => (
@@ -447,6 +478,7 @@ export function StatsPage() {
 						</header>
 
 						<div className={styles.tiles}>
+							<Tile label="XP gained" value={formatXp(totals)} sub={xpSub(totals)} zero={!totals.hasXp} />
 							<Tile
 								label="Total"
 								value={formatHours(totals.total)}
@@ -481,7 +513,6 @@ export function StatsPage() {
 								sub={percent(totals.sleeps, totals.total)}
 								zero={totals.sleeps < NOTHING_MS}
 							/>
-							<Tile label="XP gained" value={formatXp(totals)} sub={xpSub(totals)} zero={!totals.hasXp} />
 						</div>
 
 						<section className={styles.card}>
@@ -509,7 +540,9 @@ export function StatsPage() {
 															className={styles.cell}
 															data-level={level(t)}
 															data-selected={day === d ? "" : undefined}
-															title={dayTitle(d, t)}
+															aria-label={dayTitle(d, t)}
+															onMouseEnter={(e) => setHover({ day: d, rect: e.currentTarget.getBoundingClientRect() })}
+															onMouseLeave={() => setHover(null)}
 															onClick={() => setDay(day === d ? null : d)}
 														/>
 													)
@@ -519,6 +552,15 @@ export function StatsPage() {
 									</div>
 								</div>
 							</div>
+							{hover && (
+								<DayCard
+									day={hover.day}
+									rect={hover.rect}
+									t={days.get(hover.day)}
+									accounts={dayAccounts.get(hover.day)}
+									label={label}
+								/>
+							)}
 							<div className={styles.legend}>
 								<span>Less</span>
 								{[0, 1, 2, 3, 4].map((l) => (
@@ -532,14 +574,52 @@ export function StatsPage() {
 							<Timeline rows={shown} from={from} to={to} label={label} />
 						)}
 
+						{accountTable.length > 0 && (
+							<section className={styles.card}>
+								<div className={styles.tableHead}>
+									<span>Accounts</span>
+									<span>XP</span>
+									<span>Total</span>
+									<span>Active</span>
+									<span>Breaks</span>
+									<span>Sleeps</span>
+								</div>
+								{accountTable.map((a) => (
+									<button
+										key={a.key}
+										className={`${styles.tableRow} ${styles.pick}`}
+										data-selected={account === a.key ? "" : undefined}
+										title={account === a.key ? "Show every account again" : "Show only this account"}
+										onClick={() => setAccount(account === a.key ? null : a.key)}
+									>
+										<span className={styles.activity}>
+											<span className={styles.rowIcon}>
+												<User size={14} />
+											</span>
+											<span className={frame.truncate}>{label(a.key)}</span>
+											<SkillIcons skills={a.skills} />
+											<span className={styles.runs}>
+												{a.t.runs} run{a.t.runs === 1 ? "" : "s"}
+											</span>
+										</span>
+										<span>{formatXp(a.t)}</span>
+										<span>{formatHours(a.t.total)}</span>
+										<span className={styles.strong}>{formatHours(active(a.t))}</span>
+										<span>{formatHours(a.t.breaks)}</span>
+										<span>{formatHours(a.t.sleeps)}</span>
+									</button>
+								))}
+							</section>
+						)}
+
 						<section className={styles.card}>
 							<div className={styles.tableHead}>
 								<span>Activity</span>
+								<span>XP</span>
 								<span>Total</span>
 								<span>Active</span>
 								<span>Breaks</span>
 								<span>Sleeps</span>
-								<span>XP</span>
 							</div>
 							{activityList.length === 0 ? (
 								<p className={styles.empty}>
@@ -568,11 +648,11 @@ export function StatsPage() {
 													{a.t.runs} run{a.t.runs === 1 ? "" : "s"}
 												</span>
 											</span>
+											<span>{formatXp(a.t)}</span>
 											<span>{formatHours(a.t.total)}</span>
 											<span className={styles.strong}>{formatHours(active(a.t))}</span>
 											<span>{formatHours(a.t.breaks)}</span>
 											<span>{formatHours(a.t.sleeps)}</span>
-											<span>{formatXp(a.t)}</span>
 										</button>
 									)
 								})
@@ -584,11 +664,11 @@ export function StatsPage() {
 							<section className={styles.card}>
 								<div className={styles.tableHead}>
 									<span>Runs</span>
+									<span>XP</span>
 									<span>Total</span>
 									<span>Active</span>
 									<span>Breaks</span>
 									<span>Sleeps</span>
-									<span>XP</span>
 								</div>
 								{listedRuns.map(({ r, t }) => {
 									const cat = CATEGORIES[r.skill]
@@ -602,11 +682,11 @@ export function StatsPage() {
 													{r.account ? ` · ${label(r.account)}` : ""}
 												</span>
 											</span>
+											<span>{formatXp(t)}</span>
 											<span>{formatHours(t.total)}</span>
 											<span className={styles.strong}>{formatHours(active(t))}</span>
 											<span>{formatHours(t.breaks)}</span>
 											<span>{formatHours(t.sleeps)}</span>
-											<span>{formatXp(t)}</span>
 										</div>
 									)
 								})}
@@ -721,11 +801,11 @@ function History({ rows, label, onDay }: { rows: Row[]; label: (key: string) => 
 		<section className={styles.card}>
 			<div className={styles.tableHead}>
 				<span>Run</span>
+				<span>XP</span>
 				<span>Total</span>
 				<span>Active</span>
 				<span>Breaks</span>
 				<span>Sleeps</span>
-				<span>XP</span>
 			</div>
 			{list.slice(0, shownDays).map(([d, runs]) => {
 				const sum = emptyTotals()
@@ -743,11 +823,11 @@ function History({ rows, label, onDay }: { rows: Row[]; label: (key: string) => 
 							onClick={() => onDay(d)}
 						>
 							<span className={styles.activity}>{longDate(d)}</span>
+							<span>{formatXp(sum)}</span>
 							<span>{formatHours(sum.total)}</span>
 							<span className={styles.strong}>{formatHours(active(sum))}</span>
 							<span>{formatHours(sum.breaks)}</span>
 							<span>{formatHours(sum.sleeps)}</span>
-							<span>{formatXp(sum)}</span>
 						</button>
 						{lines.map(({ r, t }) => {
 							const cat = CATEGORIES[r.skill]
@@ -761,11 +841,11 @@ function History({ rows, label, onDay }: { rows: Row[]; label: (key: string) => 
 											{r.account ? ` · ${label(r.account)}` : ""}
 										</span>
 									</span>
+									<span>{formatXp(t)}</span>
 									<span>{formatHours(t.total)}</span>
 									<span className={styles.strong}>{formatHours(active(t))}</span>
 									<span>{formatHours(t.breaks)}</span>
 									<span>{formatHours(t.sleeps)}</span>
-									<span>{formatXp(t)}</span>
 								</div>
 							)
 						})}
@@ -878,13 +958,72 @@ function level(t?: Totals) {
 	return 4
 }
 
+function shortDate(day: number) {
+	return new Date(day).toLocaleDateString("en-GB", { weekday: "short", day: "numeric", month: "short", year: "numeric" })
+}
+
+// The skills an account trained, as their icons.
+function SkillIcons({ skills }: { skills: Set<string> }) {
+	return (
+		<span className={styles.skillIcons}>
+			{[...skills].map((k) => {
+				const cat = CATEGORIES[k]
+				return cat ? <img key={k} src={cat.icon} alt={cat.name} title={cat.name} /> : null
+			})}
+		</span>
+	)
+}
+
+// A heatmap day on hover: its time and XP, and per account what it did.
+function DayCard({
+	day,
+	rect,
+	t,
+	accounts,
+	label
+}: {
+	day: number
+	rect: DOMRect
+	t?: Totals
+	accounts?: Map<string, Slice>
+	label: (key: string) => string
+}) {
+	const below = rect.top < 200
+	const left = Math.min(Math.max(rect.left + rect.width / 2, 150), window.innerWidth - 150)
+	const list = [...(accounts?.entries() ?? [])].sort((a, b) => b[1].t.total - a[1].t.total)
+	return (
+		<div
+			className={styles.dayCard}
+			data-below={below ? "" : undefined}
+			style={{ left, top: below ? rect.bottom + 8 : rect.top - 8 }}
+			role="tooltip"
+		>
+			<span className={styles.dayCardDate}>{shortDate(day)}</span>
+			{!t || t.total <= 0 ? (
+				<span className={styles.dayCardSum}>Nothing ran</span>
+			) : (
+				<>
+					<span className={styles.dayCardSum}>
+						{t.hasXp ? `${formatXp(t)} XP · ` : ""}
+						{formatHours(t.total)} · {formatHours(active(t))} active
+					</span>
+					{list.map(([key, a]) => (
+						<span key={key} className={styles.dayCardRow}>
+							<User size={12} />
+							<span className={frame.truncate}>{label(key)}</span>
+							<SkillIcons skills={a.skills} />
+							<span className={styles.dayCardNum}>{a.t.hasXp ? `${formatXp(a.t)} XP` : ""}</span>
+							<span className={styles.dayCardNum}>{formatHours(a.t.total)}</span>
+						</span>
+					))}
+				</>
+			)}
+		</div>
+	)
+}
+
 function dayTitle(day: number, t?: Totals) {
-	const date = new Date(day).toLocaleDateString("en-GB", {
-		weekday: "short",
-		day: "numeric",
-		month: "short",
-		year: "numeric"
-	})
+	const date = shortDate(day)
 	if (!t || t.total <= 0) return `${date} · nothing ran`
 	return `${date} · ${formatHours(t.total)} (${formatHours(active(t))} active, ${formatHours(t.breaks)} breaks, ${formatHours(t.sleeps)} sleeps)${t.hasXp ? ` · ${formatXp(t)} XP` : ""}`
 }
