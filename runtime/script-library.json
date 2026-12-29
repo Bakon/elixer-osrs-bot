@@ -10,7 +10,7 @@
 		"9bc73a97-4b58-47c9-a43a-f20c182fcd86": "works",
 		"a17eeda7-b3e7-4aba-9d9a-cc2d338e41ba": "broken",
 		"a3626cb3-395a-4b68-a793-921c8f3c20f0": "works",
-		"b97a7bdf-4d8b-4cfb-ae20-736a5f238c1e": "broken",
+		"b97a7bdf-4d8b-4cfb-ae20-736a5f238c1e": "partial",
 		"cooking": "works",
 		"f2a05a97-631a-4283-81c0-690b828402ca": "works",
 		"f4e5d8e1-468c-496c-ac9c-504331e0ea4e": "works",
@@ -20,6 +20,9 @@
 		"mining": "works",
 		"runecrafter": "works",
 		"woodcutter": "works"
+	},
+	"verdictNotes": {
+		"b97a7bdf-4d8b-4cfb-ae20-736a5f238c1e": "Overloads don't work: the script doesn't drink them. Everything else works."
 	},
 	"disabled": [
 		"354a829c-192a-49cf-afa3-e1dff830a5cf"

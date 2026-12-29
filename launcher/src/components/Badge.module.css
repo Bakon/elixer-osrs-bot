@@ -37,6 +37,11 @@
 	background-color: var(--ok-soft);
 	color: var(--ok-text);
 }
+.badge[data-color="warning"] {
+	border-color: var(--warn-line);
+	background-color: var(--warn-soft);
+	color: var(--warn-text);
+}
 .badge[data-color="error"] {
 	border-color: var(--bad-line);
 	background-color: var(--bad-soft);

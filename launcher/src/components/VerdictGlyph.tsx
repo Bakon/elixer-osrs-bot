@@ -1,15 +1,16 @@
 import type { ScriptVerdict } from "../lib/library"
 
-const COLORS = { works: "var(--ok)", broken: "var(--bad)", untested: "var(--text-4)" }
+const COLORS = { works: "var(--ok)", partial: "var(--warn)", broken: "var(--bad)", untested: "var(--text-4)" }
 export const VERDICT_LABELS = {
 	works: "Recently used, the script works",
+	partial: "The script runs, but part of it doesn't work",
 	broken: "The script does not run properly",
 	untested: "Not used recently, and the script has been updated since then"
 }
 
-// Tick in a ring = works, cross = broken, dashed ring = not tested yet.
+// Tick in a ring = works, ! = partly broken, cross = broken, dashed ring = not tested yet.
 export function VerdictGlyph({ verdict, size = 12 }: { verdict?: ScriptVerdict; size?: number }) {
-	const kind = verdict ?? "untested"
+	const kind = verdict && verdict in COLORS ? verdict : "untested"
 	return (
 		<svg
 			width={size}
@@ -41,7 +42,13 @@ export function VerdictGlyph({ verdict, size = 12 }: { verdict?: ScriptVerdict; 
 						strokeWidth="1.1"
 					/>
 					<path
-						d={kind === "works" ? "M3.7 6.1 5.3 7.7 8.4 4.5" : "M4.3 4.3 7.7 7.7M7.7 4.3 4.3 7.7"}
+						d={
+							kind === "works"
+								? "M3.7 6.1 5.3 7.7 8.4 4.5"
+								: kind === "partial"
+									? "M6 3.5V6.4M6 8.4v.05"
+									: "M4.3 4.3 7.7 7.7M7.7 4.3 4.3 7.7"
+						}
 						fill="none"
 						stroke="currentColor"
 						strokeWidth="1.35"

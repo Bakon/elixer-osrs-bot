@@ -1,6 +1,6 @@
 import { useEffect, useState, type ChangeEvent } from "react"
 import { Navigate, useParams } from "react-router-dom"
-import { Ban, Check, EyeOff, Pencil, Star, X } from "lucide-react"
+import { Ban, Check, EyeOff, Pencil, Star, TriangleAlert, X } from "lucide-react"
 import { categorize, CATEGORIES } from "../../lib/categories"
 import { defaultTitle, scriptOrder } from "./display"
 import { library } from "../../lib/library"
@@ -31,6 +31,7 @@ export function ScriptDetail() {
 	const [editDescription, setEditDescription] = useState("")
 	const [editImage, setEditImage] = useState("")
 	const [authorOpen, setAuthorOpen] = useState(false)
+	const [noteDraft, setNoteDraft] = useState("")
 
 	// Remember the open script so the app reopens on it next time.
 	useEffect(() => {
@@ -39,6 +40,10 @@ export function ScriptDetail() {
 
 	const script = scripts.find((s) => s.id === slug)
 	const author = library.author
+
+	// The note being typed follows the open script and what's saved for it.
+	const savedNote = (slug && library.verdictNotes[slug]) || ""
+	useEffect(() => setNoteDraft(savedNote), [slug, savedNote])
 
 	// E opens Edit details (author only).
 	useEffect(() => {
@@ -66,6 +71,8 @@ export function ScriptDetail() {
 	const description = override.description ?? generated
 	const image = override.image ?? ""
 	const verdict = library.verdicts[script.id]
+	const flagged = verdict === "partial" || verdict === "broken"
+	const note = flagged ? (library.verdictNotes[script.id] ?? "") : ""
 	const favorite = library.isFavorite(script.id)
 	const disabled = library.isDisabled(script.id)
 
@@ -120,6 +127,12 @@ export function ScriptDetail() {
 								Broken
 							</Badge>
 						)}
+						{verdict === "partial" && (
+							<Badge color="warning" className={styles.flag} title="The script runs, but part of it doesn't work right now">
+								<VerdictGlyph verdict="partial" size={11} />
+								Partly broken
+							</Badge>
+						)}
 						{disabled && (
 							<Badge color="error" className={styles.flag} title="Disabled for other users">
 								<EyeOff size={11} />
@@ -156,6 +169,12 @@ export function ScriptDetail() {
 
 			<div className={styles.body}>
 				<article className={styles.about}>
+					{note && (
+						<div className={styles.notice} data-kind={verdict}>
+							<VerdictGlyph verdict={verdict} size={14} />
+							<p>{note}</p>
+						</div>
+					)}
 					{description ? (
 						<Markdown source={description} />
 					) : (
@@ -197,6 +216,18 @@ export function ScriptDetail() {
 								</button>
 								<button
 									className={styles.segBtn}
+									data-on={verdict === "partial" ? "partial" : undefined}
+									title={
+										verdict === "partial"
+											? "Partly broken (click again to clear)"
+											: "Mark as partly broken: it runs, but part of it doesn't work"
+									}
+									onClick={async () => await library.setVerdict(script.id, "partial")}
+								>
+									<TriangleAlert size={13} /> Partly
+								</button>
+								<button
+									className={styles.segBtn}
 									data-on={verdict === "broken" ? "broken" : undefined}
 									title={verdict === "broken" ? "Broken (click again to clear)" : "Mark as broken"}
 									onClick={async () => await library.setVerdict(script.id, "broken")}
@@ -205,6 +236,21 @@ export function ScriptDetail() {
 								</button>
 							</div>
 						</div>
+						{flagged && (
+							<div>
+								<p className={styles.fieldLabel}>What doesn't work</p>
+								<Textarea
+									rows={3}
+									value={noteDraft}
+									placeholder="e.g. Overloads aren't drunk"
+									onChange={(e) => setNoteDraft(e.target.value)}
+									onBlur={() => {
+										if (noteDraft.trim() !== note) void library.setVerdictNote(script.id, noteDraft)
+									}}
+								/>
+								<p className={styles.fieldHint}>Shown at the top of the script's page.</p>
+							</div>
+						)}
 						<label
 							className={styles.toggleRow}
 							title="Hide this script from everyone else's launcher"

@@ -2,7 +2,7 @@ import type { HTMLAttributes } from "react"
 import styles from "./Badge.module.css"
 
 export interface BadgeProps extends HTMLAttributes<HTMLSpanElement> {
-	color?: "tonal" | "primary" | "success" | "error" | "surface"
+	color?: "tonal" | "primary" | "success" | "warning" | "error" | "surface"
 	round?: boolean
 }
 

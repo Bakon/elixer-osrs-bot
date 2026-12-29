@@ -1,8 +1,9 @@
 // osrs-bot: script library state, in two layers.
 //
 // Shared (runtime/script-library.json, ships with the repo and the release
-// zip): display names, skills, descriptions, images, works/broken verdicts and
-// the scripts disabled for other users. Every install shows the same catalog;
+// zip): display names, skills, descriptions, images, works/partly broken/broken
+// verdicts with a note on what doesn't work, and the scripts disabled for other
+// users. Every install shows the same catalog;
 // only the author's install (the runtime inside the git checkout) can edit it.
 //
 // Personal (library.json via the Tauri store, per install): favorites,
@@ -11,7 +12,7 @@ import { invoke } from "@tauri-apps/api/core"
 import { load as storeLoad, type Store as TauriStore } from "@tauri-apps/plugin-store"
 import { Store } from "./store"
 
-export type ScriptVerdict = "works" | "broken"
+export type ScriptVerdict = "works" | "partial" | "broken"
 
 export interface ScriptOverride {
 	title?: string
@@ -40,6 +41,7 @@ class Library extends Store {
 	lastViewed = ""
 	// shared
 	verdicts: Record<string, ScriptVerdict> = {}
+	verdictNotes: Record<string, string> = {} // what doesn't work, for partly broken or broken
 	overrides: Record<string, ScriptOverride> = {}
 	disabled: string[] = []
 	author = false
@@ -70,6 +72,7 @@ class Library extends Store {
 		try {
 			const shared = file.content ? JSON.parse(file.content) : {}
 			this.verdicts = shared.verdicts ?? {}
+			this.verdictNotes = shared.verdictNotes ?? {}
 			this.overrides = shared.overrides ?? {}
 			this.disabled = shared.disabled ?? []
 		} catch (e) {
@@ -83,6 +86,7 @@ class Library extends Store {
 		const content = JSON.stringify(
 			{
 				verdicts: sortedRecord(this.verdicts),
+				verdictNotes: sortedRecord(this.verdictNotes),
 				disabled: [...this.disabled].sort(),
 				overrides: sortedRecord(this.overrides)
 			},
@@ -196,6 +200,23 @@ class Library extends Store {
 			next[id] = verdict
 		}
 		this.verdicts = next
+		// A script that works (again) has nothing left to note.
+		if (next[id] !== "partial" && next[id] !== "broken" && id in this.verdictNotes) {
+			const notes = { ...this.verdictNotes }
+			delete notes[id]
+			this.verdictNotes = notes
+		}
+		this.emit()
+		await this.#saveShared()
+	}
+
+	async setVerdictNote(id: string, note: string) {
+		if (!this.author) return
+		await this.loadShared()
+		const notes = { ...this.verdictNotes }
+		if (note.trim()) notes[id] = note.trim()
+		else delete notes[id]
+		this.verdictNotes = notes
 		this.emit()
 		await this.#saveShared()
 	}

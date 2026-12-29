@@ -53,6 +53,10 @@
 	--bad-text: #f19a9a;
 	--bad-soft: rgba(236, 106, 106, 0.09);
 	--bad-line: rgba(236, 106, 106, 0.34);
+	--warn: #ee8a45;
+	--warn-text: #f5b386;
+	--warn-soft: rgba(238, 138, 69, 0.1);
+	--warn-line: rgba(238, 138, 69, 0.36);
 	--idle: #60606a;
 	--fav: var(--gold);
 
