@@ -16,7 +16,8 @@
 				"width": 1280,
 				"height": 720,
 				"resizable": true,
-				"theme": "Dark"
+				"theme": "Dark",
+				"backgroundColor": "#0b0b0d"
 			}
 		],
 		"security": {
