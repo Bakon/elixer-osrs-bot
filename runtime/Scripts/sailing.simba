@@ -307,6 +307,40 @@ begin
   end;
 end;
 
+// A spell or item left selected turns every next click into "Cast ... ->" or
+// "Use ... ->", and an open menu swallows the next click: clear both first.
+procedure TSailing.ClearSelection();
+begin
+  if ChooseOption.IsOpen() then
+    ChooseOption.Close();
+  if Inventory.IsOpen() and (Inventory.GetSelectedSlot() > -1) then
+    Inventory.SetSelectedSlot(-1);
+  if MainScreen.IsUpText(['Cast'], 0) then
+    Magic.Deselect();
+end;
+
+// With High Level Alchemy selected: the mouse text starts with "Cast", which
+// stays readable when a plugin banner covers the rest of it.
+function TSailing.AlchSlot(slot: Int32): Boolean;
+var
+  count: Int32;
+begin
+  if not Inventory.MouseSlot(slot) then
+    Exit;
+  count := Inventory.Items.Count();
+  if MainScreen.IsUpText(['Cast'], 300) then
+    Mouse.Click(MOUSE_LEFT)
+  else if not ChooseOption.Select('Cast') then
+    Exit;
+
+  // An item worth more than its alch value can ask for confirmation first.
+  if WaitUntil(Chat.GetOptions() <> [], 100, 600) then
+    Chat.ClickOption('Proceed');
+
+  // The spellbook comes back after an alch.
+  Result := WaitUntil(Magic.IsOpen() or (Inventory.Items.Count() < count), 100, 2500);
+end;
+
 // Alches the green-boxed items one after another. Casting shows the inventory,
 // where the boxes are read again, and the spellbook comes back after each alch.
 function TSailing.AlchBoxed(): Boolean;
@@ -323,32 +357,50 @@ begin
       Self.ReadChat();
       if Self.NoRunes then
         Self.Stop('Can''t cast High Level Alchemy: no runes or too low Magic level.');
+      Self.ClearSelection();
       Exit;
     end;
 
     if not WaitUntil(Inventory.IsOpen(), 50, 1500) then
+    begin
+      Self.ClearSelection();
       Exit;
+    end;
     Wait(Random(60, 220));
     Self.ScanBoxes();
     left := Length(Self.AlchSlots);
-    if left = 0 then
+    if (left = 0) or not Self.AlchSlot(Self.AlchSlots[0]) then
+    begin
+      Self.ClearSelection();
       Exit;
-    if not Inventory.MouseSlot(Self.AlchSlots[0]) then
-      Exit;
-    Mouse.Click(MOUSE_LEFT);
+    end;
     Self.NextAlch := GetTickCount() + Random(3000, 3400);
     Result := True;
 
-    // An item worth more than its alch value can ask for confirmation first.
-    if WaitUntil(Chat.GetOptions() <> [], 100, 600) then
-      Chat.ClickOption('Proceed');
-
-    if not WaitUntil(Magic.IsOpen(), 100, 2500) then
-      Break;
     Self.ReadChat();
     if Self.NoRunes then
       Self.Stop('Can''t cast High Level Alchemy: no runes or too low Magic level.');
   until left <= 1;
+end;
+
+// Drop from the menu when the mouse text doesn't lead with it: that works
+// whatever the shift-click setting, and is checked per item.
+procedure TSailing.DropBoxed();
+var
+  slot: Int32;
+begin
+  Self.SetAction('Dropping');
+  Self.ClearSelection();
+  for slot in Self.DropSlots do
+  begin
+    if not Inventory.ClickSlot(slot, 'Drop') then
+    begin
+      Self.ClearSelection();
+      Continue;
+    end;
+    WaitUntil(not Inventory.IsSlotUsed(slot), 50, 1200);
+    Wait(Random(80, 260));
+  end;
 end;
 
 // Alches and drops what AFK Shipwrecks boxed. Until those are gone the plugin
@@ -360,8 +412,7 @@ begin
     if not Self.Drop then
       Self.Stop('AFK Shipwrecks boxed an item red (drop), but "Drop items boxed red" is off. ' +
                 'Tick it, or take the Drop mark off the item in AFK Shipwrecks (shift + right-click it).');
-    Self.SetAction('Dropping');
-    Inventory.ShiftDrop(Self.DropSlots);
+    Self.DropBoxed();
     Exit(True);
   end;
 
@@ -524,8 +575,10 @@ begin
   else
     p := first;
 
+  // "Withdraw" leads the mouse text; the item name can sit under a plugin
+  // banner.
   Mouse.Move(p, 8);
-  if not MainScreen.IsUpText('salvage', 300) then
+  if not MainScreen.IsUpText(['salvage', 'Withdraw'], 300) then
   begin
     Self.DebugLn('No salvage found in the cargo hold window');
     Exit;
