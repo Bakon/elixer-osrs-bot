@@ -234,10 +234,17 @@ Minimap.SetCompassAngle(180);
 procedure TMinimap.SetCompassAngleEx(degrees, accuracy: Double);
 const
   DEG_PER_PIXEL = 2.83;
+  // osrs-bot: the last degrees go with the arrow keys: a short middle-mouse
+  // drag (~10 degrees) doesn't turn the camera at all.
+  ARROW_DEGREES = 30;
+  ARROW_MS_PER_DEGREE = 9;
 var
-  Available: TBox;
-  Remaining: Int32;
-  LeftToRight: Boolean;
+  Available, Start: TBox;
+  Top: Int32;
+  Remaining, Previous: Int32;
+  LeftToRight, ArrowsFlipped: Boolean;
+  Key: Int32;
+  Hold: Int32;
   Destination: TPoint;
   MousePosition: TPoint;
   Pixels: Int32;
@@ -252,7 +259,20 @@ begin
   CustomMouse.Gravity := 20;
   CustomMouse.wind := 0;
 
-  Available := GetClientBounds().Expand(-10);
+  // osrs-bot: drag inside the game world. Started on the minimap or a side
+  // panel (the old top-right corner of the client), the drag barely turns
+  // the camera. In resizable mode the drag stays below the minimap.
+  if GameClient.Mode = EClientMode.FIXED then
+  begin
+    Available := [RootInterface.Bounds.X1 + 4, RootInterface.Bounds.Y1 + 4, RootInterface.Bounds.X1 + 515, RootInterface.Bounds.Y1 + 337];
+    Available := Available.Expand(-10);
+    Top := Available.Y1;
+  end else
+  begin
+    Available := RootInterface.Bounds.Expand(-10);
+    Top := Max(Available.Y1, Self.Bounds.Y2 + 10);
+  end;
+
   degrees := FixD(degrees);
   Angle := Self.GetCompassAngle();
   Remaining := Round(SRL.DeltaAngle(Angle, degrees));
@@ -276,35 +296,65 @@ begin
       Exit;
     end;
 
-    Pixels := Round(Abs(SRL.DeltaAngle(Self.GetCompassAngle(), degrees)) * DEG_PER_PIXEL);
     LeftToRight := ((Remaining > 0) and (Abs(Remaining) <= 180)) or ((Remaining < 0) and (Abs(Remaining) > 180));
+
+    if Abs(Remaining) <= ARROW_DEGREES then
+    begin
+      // Which way an arrow key turns is learnt: turned the wrong way, the
+      // other key is used from then on.
+      if LeftToRight xor ArrowsFlipped then
+        Key := VK_RIGHT
+      else
+        Key := VK_LEFT;
+      Hold := Max(40, Min(400, Abs(Remaining) * ARROW_MS_PER_DEGREE));
+
+      Trace += ' | key ' + IntToStr(Key) + ' ' + IntToStr(Hold) + 'ms';
+      Keyboard.KeyDown(Key);
+      Wait(Hold);
+      Keyboard.KeyUp(Key);
+
+      Wait(150, 300, wdLeft);
+
+      Previous := Remaining;
+      Angle := Self.GetCompassAngle();
+      Remaining := Round(SRL.DeltaAngle(Angle, degrees));
+      Trace += ', read ' + IntToStr(Round(Angle));
+
+      if Abs(Remaining) > Abs(Previous) + 2 then
+        ArrowsFlipped := not ArrowsFlipped;
+
+      Continue;
+    end;
+
+    // At most two thirds of the game world wide, so the drag stays in it;
+    // a bigger turn takes another drag.
+    Pixels := Min(Round(Abs(SRL.DeltaAngle(Self.GetCompassAngle(), degrees)) * DEG_PER_PIXEL), Integer(Available.Width() * 2 div 3) - 10);
 
     MousePosition := CustomMouse.Position();
 
     if LeftToRight then
     begin
-      if (not Available.Contains(MousePosition)) or ((MousePosition.Y + 200 > Available.Y2) or (MousePosition.X + Pixels > Available.X2)) then
+      Start := [Available.X1, Top, Available.X1 + Integer(Available.Width() div 3), Top + (Available.Y2 - Top) div 3];
+      if (not Available.Contains(MousePosition)) or (MousePosition.Y < Start.Y1) or (MousePosition.Y > Start.Y2) or (MousePosition.X + Pixels > Available.X2) then
       begin
-        CustomMouse.Move([Available.X1, Available.Y1, Available.X1 + 200, Available.Y1 + 200]);
-
+        CustomMouse.Move(Start);
         MousePosition := CustomMouse.Position();
       end;
 
       Destination.X := MousePosition.X + Pixels;
-      Destination.Y := Random(MousePosition.Y + 100, Available.Y2);
     end
     else
     begin
-      if (not Available.Contains(MousePosition)) or ((MousePosition.Y + 200 > Available.Y2) or (MousePosition.X - Pixels < Available.X1)) then
+      Start := [Available.X2 - Integer(Available.Width() div 3), Top, Available.X2, Top + (Available.Y2 - Top) div 3];
+      if (not Available.Contains(MousePosition)) or (MousePosition.Y < Start.Y1) or (MousePosition.Y > Start.Y2) or (MousePosition.X - Pixels < Available.X1) then
       begin
-        CustomMouse.Move([Available.X2 - 200, Available.Y1, Available.X2, Available.Y1 + 200]);
-
+        CustomMouse.Move(Start);
         MousePosition := CustomMouse.Position();
       end;
 
       Destination.X := MousePosition.X - Pixels;
-      Destination.Y := Random(MousePosition.Y + 200, Available.Y2);
     end;
+    Destination.Y := Random(MousePosition.Y + (Available.Y2 - MousePosition.Y) div 3, Available.Y2);
 
     Trace += ' | drag ' + IntToStr(Pixels) + 'px (' + IntToStr(MousePosition.X) + ',' + IntToStr(MousePosition.Y) + ')';
     CustomMouse.Hold(MOUSE_MIDDLE);
