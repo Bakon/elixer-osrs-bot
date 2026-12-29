@@ -442,33 +442,25 @@ end;
 
 (* Cargo hold *)
 
-function TSailing.HoldTitle(out b: TBox): Boolean;
-var
-  area: TBox;
+// The cargo hold window sits in the interface area like the bank does. Places in
+// it are counted from the middle of that area's top edge.
+function TSailing.HoldPoint(dx, dy: Int32): TPoint;
 begin
-  area := InterfaceArea.Bounds;
-  area.Y2 := Min(area.Y2, area.Y1 + 45);
-  Result := OCR.LocateText(area, 'Cargo Hold', FONT_BOLD_12, TOCRColorFilter.Create([HOLD_TITLE_COLOR]), b) > 0.9;
+  Result.X := (InterfaceArea.Bounds.X1 + InterfaceArea.Bounds.X2) div 2 + dx;
+  Result.Y := InterfaceArea.Bounds.Y1 + dy;
 end;
 
+// Only the cargo hold: other windows you open yourself are left alone.
 function TSailing.HoldIsOpen(): Boolean;
 var
-  b: TBox;
+  title: TBox;
 begin
-  Result := Self.HoldTitle(b);
-end;
-
-// Where things sit in the cargo hold window: across from the middle of the
-// interface area, down from the title.
-function TSailing.HoldPoint(dx, dy: Int32; out p: TPoint): Boolean;
-var
-  b: TBox;
-begin
-  if not Self.HoldTitle(b) then
+  if not InterfaceArea.IsOpen(EInterfaceType.CLASSIC) then
     Exit;
-  p.X := (InterfaceArea.Bounds.X1 + InterfaceArea.Bounds.X2) div 2 + dx;
-  p.Y := b.Y1 + dy;
-  Result := True;
+  title := InterfaceArea.Bounds;
+  title.Y1 += 11;
+  title.Y2 := title.Y1 + 25;
+  Result := 'Hold' in OCR.Recognize(title, TOCRColorFilter.Create([HOLD_TITLE_COLOR]), FONT_BOLD_12);
 end;
 
 procedure TSailing.LogHoldCount();
@@ -477,8 +469,7 @@ var
   orange: TOCRColorFilter;
   used, total: Int32;
 begin
-  if not Self.HoldPoint(-245, -10, p) then
-    Exit;
+  p := Self.HoldPoint(-245, 8);
   orange := TOCRColorFilter.Create([HOLD_TITLE_COLOR]);
   used := OCR.RecognizeNumber([p.X, p.Y, p.X + 26, p.Y + 13], orange, FONT_PLAIN_11);
   total := OCR.RecognizeNumber([p.X, p.Y + 13, p.X + 26, p.Y + 26], orange, FONT_PLAIN_11);
@@ -486,14 +477,10 @@ begin
     Self.DebugLn('Cargo hold: ' + ToStr(used) + '/' + ToStr(total));
 end;
 
+// The X, or Escape when that's turned on in the launcher.
 procedure TSailing.CloseHold();
-var
-  p: TPoint;
 begin
-  if not Self.HoldPoint(235, 5, p) then
-    Exit;
-  Mouse.Click(p, 6, MOUSE_LEFT);
-  WaitUntil(not Self.HoldIsOpen(), 100, 2000);
+  InterfaceArea.Close();
 end;
 
 function TSailing.DepositBoxed(): Boolean;
@@ -526,8 +513,7 @@ var
   tpa: TPointArray;
   count: Int32;
 begin
-  if not Self.HoldPoint(-195, 85, first) then
-    Exit;
+  first := Self.HoldPoint(-195, 103);
   area := [first.X - 24, first.Y - 21, first.X + 394, first.Y + 165];
 
   SRL.FindColors(tpa, CTS2(BGR(RGB_HOLD_SALVAGE), 30, 0.2, 1.5), area);
@@ -544,7 +530,9 @@ begin
     Exit;
   end;
 
-  count := Inventory.Count();
+  // Not Inventory.Count(): that opens the inventory tab first, which the
+  // cargo hold window hides.
+  count := Inventory.Items.Count();
   if MainScreen.IsUpText(['Withdraw-All', 'Withdraw-all']) then
     Mouse.Click(MOUSE_LEFT)
   else
@@ -553,21 +541,14 @@ begin
     if not ChooseOption.Select('withdraw-all', MOUSE_LEFT, False) then
       Exit;
   end;
-  Result := WaitUntil(Inventory.Count() > count, 100, 3000);
+  Result := WaitUntil(Inventory.Items.Count() > count, 100, 3000);
 end;
 
 // The hold is outlined to deposit what's boxed blue, else to take out salvage
 // to sort.
 function TSailing.UseHold(hull: TPointArray): Boolean;
-var
-  deposit: Boolean;
 begin
-  deposit := Self.DepositSlots <> [];
-  if deposit then
-    Self.SetAction('Depositing in the cargo hold')
-  else
-    Self.SetAction('Taking salvage from the cargo hold');
-
+  Self.SetAction('Opening the cargo hold');
   if not Self.ClickHull(hull, ['Open'], 'Open') then
     Exit;
   Self.AtHook := False;
@@ -577,10 +558,17 @@ begin
   Wait(Random(200, 500));
 
   Self.LogHoldCount();
-  if deposit then
-    Result := Self.DepositBoxed()
+  Self.ScanBoxes(True);
+  if Self.DepositSlots <> [] then
+  begin
+    Self.SetAction('Depositing in the cargo hold');
+    Result := Self.DepositBoxed();
+  end
   else
+  begin
+    Self.SetAction('Taking salvage from the cargo hold');
     Result := Self.WithdrawSalvage();
+  end;
 
   Wait(Random(150, 450));
   Self.CloseHold();
