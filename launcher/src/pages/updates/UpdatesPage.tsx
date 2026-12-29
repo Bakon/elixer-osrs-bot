@@ -33,6 +33,9 @@ interface Release {
 
 // Older launchers can't hold a version (they update the scripts by themselves),
 // so a release from before this keeps the launcher and only its scripts go in.
+// Updates on this PC listed at first, and how many more each "Show older" adds
+const LOG_SHOWN = 5
+
 const FIRST_VERSION = "2.2.30"
 // Older runtimes lack what this launcher relies on (giving the client back
 // after a stop).
@@ -76,6 +79,7 @@ export function UpdatesPage() {
 	const [status, setStatus] = useState<UpdateStatus | null>(null)
 	const [releases, setReleases] = useState<Release[] | null>(null)
 	const [failed, setFailed] = useState(false)
+	const [logShown, setLogShown] = useState(LOG_SHOWN)
 	const [loading, setLoading] = useState(false)
 	// the version being switched to ("latest" for back to the latest)
 	const [switching, setSwitching] = useState<string | null>(null)
@@ -245,7 +249,14 @@ export function UpdatesPage() {
 							{updates.log.length === 0 ? (
 								<p className={styles.empty}>No updates yet. Every update from now on is listed here.</p>
 							) : (
-								updates.log.map((e) => <Entry key={`${e.at}-${e.kind}`} entry={e} fresh={e.at > seenAt} />)
+								updates.log
+									.slice(0, logShown)
+									.map((e) => <Entry key={`${e.at}-${e.kind}`} entry={e} fresh={e.at > seenAt} />)
+							)}
+							{logShown < updates.log.length && (
+								<button className={styles.more} onClick={() => setLogShown((n) => n + LOG_SHOWN)}>
+									Show older ({updates.log.length - logShown} more)
+								</button>
 							)}
 						</section>
 
