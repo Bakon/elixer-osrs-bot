@@ -77,7 +77,7 @@
 	color: var(--gold);
 }
 
-/* Running and Updates: a status dot, green when on */
+/* Running and Updates: a status dot, green when on, gold breathing while updating */
 .dot {
 	width: 6px;
 	height: 6px;
@@ -88,6 +88,24 @@
 
 .dot[data-state="on"] {
 	background: var(--ok);
+}
+
+.dot[data-state="updating"] {
+	background: var(--gold);
+	animation: breathe 1.6s ease-in-out infinite;
+}
+
+@keyframes breathe {
+	0%,
+	100% {
+		opacity: 0.35;
+		transform: scale(0.8);
+	}
+	50% {
+		opacity: 1;
+		transform: scale(1.2);
+		box-shadow: 0 0 6px var(--gold-glow);
+	}
 }
 
 /* Launcher version next to the name; opens the Updates tab */

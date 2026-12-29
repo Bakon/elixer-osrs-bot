@@ -32,7 +32,7 @@ export interface UpdateReport {
 
 const MAX_ENTRIES = 200
 const NOTE_MS = 8000
-const JUST_UPDATED_MS = 10_000
+const JUST_UPDATED_MS = 5_000
 
 class Updates extends Store {
 	log: UpdateEntry[] = [] // newest first
