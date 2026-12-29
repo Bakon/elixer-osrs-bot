@@ -200,7 +200,7 @@ var
                              ];
 procedure TScript.WriteMsg(Message: String);
 begin
-  WriteLn(SRL.TimeStamp() + '[Redwoods]: '+ Message);
+  WriteLn(SRL.LogPrefix('Redwoods'), Message);
 end;
 
 procedure TIniConfig.Init();
@@ -560,7 +560,7 @@ begin
   if not self.IsUnloadedVisible(blackTPA) then
     Exit(False);
 
-  WriteLn('clicking into unloaded minimap region');
+  WriteLn(SRL.LogPrefix('Minimap'), 'clicking into unloaded minimap region');
   Mouse.Click(blackTPA.RandomMean(), MOUSE_LEFT);
   if Mainscreen.DidRedClick() then
     Debug(Mainscreen.Bounds);
@@ -574,7 +574,7 @@ begin
   Sender^.ScreenWalk := SRL.Dice(45);
 
   if Minimap.FRClickIntoUnloaded() then
-    Writeln('We had to click into unloaded');
+    WriteLn(SRL.LogPrefix('Minimap'), 'We had to click into unloaded');
 
   Position := [];
   Destination := [];
@@ -1163,13 +1163,13 @@ begin
   else
   begin
     if not playerNearbyCountdown.IsFinished() and not playerNearbyCountdown.IsPaused() then
-      WriteLn 'Player left before we were crashed';
+      WriteLn(SRL.LogPrefix('Redwoods'), 'Player left before we were crashed');
     playerNearbyCountdown.Restart();
     playerNearbyCountdown.Pause();
     Exit(False);
   end;
 
-  WriteLn 'Player nearby. Will hop in ' + ToString(playerNearbyCountdown.TimeRemaining()) + 'ms if they remain';
+  WriteLn(SRL.LogPrefix('Redwoods'), 'Player nearby. Will hop in ' + ToString(playerNearbyCountdown.TimeRemaining()) + 'ms if they remain');
   if playerNearbyCountdown.IsFinished then
     Exit(True);
 end;
@@ -1210,58 +1210,42 @@ begin
 end;
 
 procedure TScript.Report();
+var
+  progress: TScriptReport;
+  wcExp, fletchExp, magicExp: Int64;
 begin
-  WriteLn('|==============================|');
-  WriteLn('|-------- ~ Redwoods ~ --------|');
-  WriteLn('|==============================|');
-  WriteLn(padR('| Runtime: ' + SRL.MsToTime(GetTimeRunning, Time_Short), 31, ' ') + '|');
-  WriteLn(padR('| Chopped: ' + IntToStr(Round(LogCount)), 31, ' ') + '|');
-  WriteLn(padR('| Chopped/Hr: ' + IntToStr(Round(LogCount / (GetTimeRunning() / 3600000))), 31, ' ') + '|');
-  Writeln(padR('| WC XP Gained: ' + IntToStr(Round(LogCount *(Self.ExpAmount))), 31, ' ') + '|');
-  WriteLn(padR('| WC XP/Hr: ' + IntToStr(Round((LogCount *(Self.ExpAmount)) / (GetTimeRunning() / 3600000))), 31, ' ') + '|');
+  wcExp := Round(LogCount * Self.ExpAmount);
   if Self.DoFletch then
   begin
     Case Self.FletchFor of
-    '105 arrow shafts':
-    begin
-      Writeln(padR('| Fletch XP Gained: ' + IntToStr(Round(LogCount *(35))), 31, ' ') + '|');
-      WriteLn(padR('| Fletch XP/Hr: ' + IntToStr(Round((LogCount *(35)) / (GetTimeRunning() / 3600000))), 31, ' ') + '|');
-    end;
-
-    'Redwood shield':
-    begin
-      Writeln(padR('| Fletch XP Gained: ' + IntToStr(Round(ShieldCount *(216))), 31, ' ') + '|');
-      WriteLn(padR('| Fletch XP/Hr: ' + IntToStr(Round((ShieldCount *(216)) / (GetTimeRunning() / 3600000))), 31, ' ') + '|');
-    end;
-
-    'Redwood hiking staff':
-    begin
-      Writeln(padR('| Fletch XP Gained: ' + IntToStr(Round(StaffCount *(10.5))), 31, ' ') + '|');
-      WriteLn(padR('| Fletch XP/Hr: ' + IntToStr(Round((StaffCount *(10.5)) / (GetTimeRunning() / 3600000))), 31, ' ') + '|');
-    end;
+      '105 arrow shafts':     fletchExp := Round(LogCount * 35);
+      'Redwood shield':       fletchExp := Round(ShieldCount * 216);
+      'Redwood hiking staff': fletchExp := Round(StaffCount * 10.5);
     end;
   end;
-  if self.DoAlch then
-  begin
-      Writeln(padR('| Magic XP Gained: ' + IntToStr(Round(ShieldCount *(65))), 31, ' ') + '|');
-      WriteLn(padR('| Magic XP/Hr: ' + IntToStr(Round((ShieldCount *(65)) / (GetTimeRunning() / 3600000))), 31, ' ') + '|');
-  end;
-  WriteLn(padR('| Playtime: ' + Antiban.ElixerTimeText(Antiban.ElixerPlaytime()), 31, ' ') + '|');
-  WriteLn(padR('| Total time: ' + Antiban.ElixerTimeText(Antiban.ElixerTotalTime()), 31, ' ') + '|');
-  WriteLn(padR('| Break time: ' + Antiban.ElixerTimeText(Antiban.BreakTotalMs), 31, ' ') + '|');
-  WriteLn(padR('| Sleep time: ' + Antiban.ElixerTimeText(Antiban.SleepTotalMs), 31, ' ') + '|');
-  WriteLn(padR('| Next break: ' + Antiban.ElixerNextBreak(), 31, ' ') + '|');
-  WriteLn(padR('| Next sleep: ' + Antiban.ElixerNextSleep(), 31, ' ') + '|');
-  if self.DoBHRuns then
-    WriteLn(padR('| Next BH run: ' + SRL.MsToTime(BirdHouseRunner.ScriptIntervalTimer.TimeRemaining(), TTimeFormat.Time_Short), 31, ' ') + '|');
-  if self.DoFarmRuns then
-    WriteLn(padR('| Next farm run: ' + SRL.MsToTime(FarmRunner.ReadyTimer.TimeRemaining(), TTimeFormat.Time_Short), 31, ' ') + '|');
-  if Self.ShutdownTime > 0 then
-    WriteLn(padR('| Shutdown: ' + ToStr(SRL.MsToTime(Self.ShutdownTime - GetTimeRunning, Time_Short)), 31, ' ') + '|');
-  WriteLn('|==============================|');
+  if Self.DoAlch then
+    magicExp := Round(ShieldCount * 65);
 
+  progress.Action := ToStr(Self.State);
+  progress.Runtime := GetTimeRunning();
+  progress.TotalActions := Round(LogCount);
+  progress.ActionLimit := Self.TotalLimit;
+  progress.TotalExp := wcExp + fletchExp + magicExp;
+  if Self.DoFletch or Self.DoAlch then
+    progress.Add('WC exp', SRL.FormatNumber(wcExp, 2));
+  if Self.DoFletch then
+    progress.Add('Fletch exp', SRL.FormatNumber(fletchExp, 2));
+  if Self.DoAlch then
+    progress.Add('Magic exp', SRL.FormatNumber(magicExp, 2));
   if Self.UsingFellingAxe then
-    Writeln('NOTE: XP when using a Felling Axe is an estimate');
+    progress.Add('Note', 'Felling Axe exp is an estimate');
+  if self.DoBHRuns then
+    progress.Add('Next BH run', SRL.MsToTime(BirdHouseRunner.ScriptIntervalTimer.TimeRemaining(), TTimeFormat.Time_Short));
+  if self.DoFarmRuns then
+    progress.Add('Next farm run', SRL.MsToTime(FarmRunner.ReadyTimer.TimeRemaining(), TTimeFormat.Time_Short));
+  if Self.ShutdownTime > 0 then
+    progress.Add('Shutdown', SRL.MsToTime(Self.ShutdownTime - GetTimeRunning, Time_Short));
+  progress.Print();
 end;
 
 procedure TScript.WalkToSpot();

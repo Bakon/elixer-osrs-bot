@@ -542,7 +542,7 @@ end;
 
 procedure TBirdhouseRunner.WriteDebug(Message: String);
 begin
-  WriteLn(SRL.TimeStamp() + ':[' + 'Birdhouses' + ']: ' + Message);
+  WriteLn(SRL.LogPrefix('Birdhouses'), Message);
 end;
 
 procedure TBirdhouseRunner.Init(Items: TItemArray; Amounts: TIntegerArray);
@@ -917,7 +917,7 @@ end;
 
 procedure TFarmRunner.WriteDebug(Message: String);
 begin
-  WriteLn(SRL.TimeStamp() + ':[' + 'Farming' + ']: ' + Message);
+  WriteLn(SRL.LogPrefix('Farming'), Message);
 end;
 
 function TFarmRunner.CanDoRun(): Boolean;
@@ -2343,7 +2343,7 @@ end;
 
 procedure WriteDebug(Message: String);
 begin
-  WriteLn(SRL.TimeStamp(), ':[Script]: ', Message);
+  WriteLn(SRL.LogPrefix('Script'), Message);
 end;
 
 procedure ResetRumour();
@@ -2674,26 +2674,15 @@ end;
 
 procedure PrintProgress();
 var
-  Total, Hourly: String;
-  Hours: Double;
+  progress: TScriptReport;
 begin
-  Hours := GetTimeRunning() / 3600000;
-  Total := ToStr(Round((GainedXP/1000), 0), ' k ');
-  Hourly := ToStr('(', Round((GainedXP/(Hours*1000)), 1), ' k / hr)');
-  WriteLn(SRL.TimeStamp(), ':[Experience]: ', Total, Hourly);
-
+  progress.Action := ToStr(Current);
+  progress.Runtime := GetTimeRunning();
+  // Actions are the completed rumours; other modes have no action count.
   if Mode = Rumours then
-  begin
-    Total := ToStr(Completed, ' ');
-    Hourly := ToStr('(', Round((Completed/Hours), 1), ' / hr)');
-    WriteLn(SRL.TimeStamp(), ':[Rumours]: ', Total, Hourly);
-  end;
-
-  WriteLn(SRL.TimeStamp(), ':[Playtime]: ', Antiban.ElixerTimeText(Antiban.ElixerPlaytime()),
-          ' (total ', Antiban.ElixerTimeText(Antiban.ElixerTotalTime()),
-          ', breaks ', Antiban.ElixerTimeText(Antiban.BreakTotalMs),
-          ', sleeps ', Antiban.ElixerTimeText(Antiban.SleepTotalMs), ')');
-  WriteLn(SRL.TimeStamp(), ':[Next]: break ', Antiban.ElixerNextBreak(), ', sleep ', Antiban.ElixerNextSleep());
+    progress.TotalActions := Completed;
+  progress.TotalExp := GainedXP;
+  progress.Print();
 
   ReportTimer.Reset();
 end;

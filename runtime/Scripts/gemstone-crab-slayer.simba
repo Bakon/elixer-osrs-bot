@@ -332,7 +332,7 @@ begin
   Self.ScheduleNextStatsCache();
 
   if DEBUGMODE then
-    WriteLn('[STOP AT LEVEL] Stats cache refreshed. Next refresh in: ' +
+    WriteLn(SRL.LogPrefix('Stop At Level'), 'Stats cache refreshed. Next refresh in: ' +
             SRL.MsToTime(Self.NextStatsCacheTime - GetTickCount(), Time_Short));
 end;
 
@@ -382,14 +382,13 @@ begin
   end;
 end;
 
-procedure TStopAtLevel.WriteReport();
+// One report line per skill with a stop-at-level goal.
+procedure TStopAtLevel.AddReportLines(var progress: TScriptReport);
 var
   i, goal, current: Int32;
   skill: ESkill;
 begin
   if not Self.HasActiveGoals() then Exit;
-
-  WriteLn('   Stop at level enabled:');
 
   for i := 0 to High(STOP_AT_LEVEL_GRID) do
   begin
@@ -401,9 +400,9 @@ begin
 
     current := Stats.GetLevel(skill, True);
     if current > 0 then
-      WriteLn('     ' + PadR(SKILLNAMES[skill], 12) + ToStr(current) + '/' + ToStr(goal))
+      progress.Add(SKILLNAMES[skill], 'stop at ' + ToStr(goal) + ' (now ' + ToStr(current) + ')')
     else
-      WriteLn('     ' + PadR(SKILLNAMES[skill], 12) + '-> ' + ToStr(goal));
+      progress.Add(SKILLNAMES[skill], 'stop at ' + ToStr(goal));
   end;
 end;
 
@@ -648,12 +647,12 @@ begin
 
   if Inventory.CountEmptySlots() < 2 then
   begin
-    writeln('[FARM] Ensure you have not selected to many patches/teleport options');
-    writeln('[FARM] We need at least 1 empty slot for farm runs');
+    WriteLn(SRL.LogPrefix('Farm'), 'Ensure you have not selected to many patches/teleport options');
+    WriteLn(SRL.LogPrefix('Farm'), 'We need at least 1 empty slot for farm runs');
     TerminateScript('[FARM] Inventory has no empty slots to withdraw item' + item);
   end;
 
-  WriteLn('[FARM] Attempting to withdraw ' + item);
+  WriteLn(SRL.LogPrefix('Farm'), 'Attempting to withdraw ' + item);
 
   for I := 0 to High(Self.BankItems) do
   begin
@@ -681,16 +680,16 @@ begin
 
     if WaitUntil(Self.GetInventoryItemQuantity(item) >= quant, 35, 3000) then
     begin
-      WriteLn('[FARM] Successfully withdrew ' + ToStr(quant) + 'x "' + item + '"');
+      WriteLn(SRL.LogPrefix('Farm'), 'Successfully withdrew ' + ToStr(quant) + 'x "' + item + '"');
       Exit(True);
     end;
 
-    WriteLn('[FARM] Item "' + item + '" not in inventory after withdraw attempt ' + ToStr(attempts + 1) + '/3');
+    WriteLn(SRL.LogPrefix('Farm'), 'Item "' + item + '" not in inventory after withdraw attempt ' + ToStr(attempts + 1) + '/3');
     if attempts < 2 then
       Wait(Random(500, 1000));
   end;
 
-  WriteLn('[FARM] Failed to withdraw "' + item + '" after 3 attempts');
+  WriteLn(SRL.LogPrefix('Farm'), 'Failed to withdraw "' + item + '" after 3 attempts');
   TerminateScript('Failed to withdraw "' + item + '" after 3 attempts');
 end;
 
@@ -771,7 +770,7 @@ begin
   
   if not Bank.ClearSearch() then
   begin
-    WriteLn('[FARM] Failed to clear existing search');
+    WriteLn(SRL.LogPrefix('Farm'), 'Failed to clear existing search');
     Exit(False);
   end;
   
@@ -784,10 +783,10 @@ begin
     if Bank.FindItem(item, itemBox) then
     begin
       Result := True;
-      WriteLn('[FARM] Found item "' + item + '" without search');
+      WriteLn(SRL.LogPrefix('Farm'), 'Found item "' + item + '" without search');
       Exit;
     end;
-    WriteLn('[FARM] Failed to open bank search interface');
+    WriteLn(SRL.LogPrefix('Farm'), 'Failed to open bank search interface');
     Exit(False);
   end;
   
@@ -806,17 +805,17 @@ begin
     
     if not Bank.IsSearchOpen(1200) then
     begin
-      WriteLn('[FARM] Search closed unexpectedly, reopening and retyping...');
+      WriteLn(SRL.LogPrefix('Farm'), 'Search closed unexpectedly, reopening and retyping...');
       
       if not Bank.ClearSearch() then
       begin
-        WriteLn('[FARM] Failed to clear search during retry');
+        WriteLn(SRL.LogPrefix('Farm'), 'Failed to clear search during retry');
         Exit(False);
       end;
       
       if not Bank.OpenSearch(Random(2000, 2500)) then
       begin
-        WriteLn('[FARM] Failed to reopen bank search interface');
+        WriteLn(SRL.LogPrefix('Farm'), 'Failed to reopen bank search interface');
         Exit(False);
       end;
       
@@ -853,17 +852,17 @@ begin
       end;}
       
       Result := True;
-      WriteLn('[FARM] Found item "' + item + '" after typing: "' + currentSearch + '"');
+      WriteLn(SRL.LogPrefix('Farm'), 'Found item "' + item + '" after typing: "' + currentSearch + '"');
       Exit;
     end;
   end;
   
-  WriteLn('[FARM] Item "' + item + '" not found even after typing full name');
+  WriteLn(SRL.LogPrefix('Farm'), 'Item "' + item + '" not found even after typing full name');
 end;
 
 procedure GemStoneCrabSlayer.SetupObjects();
 begin
-  writeln('[MAP] Setting up objects...');
+  WriteLn(SRL.LogPrefix('Map'), 'Setting up objects...');
 
   with GemStoneCrabNorth do
   begin
@@ -929,7 +928,7 @@ begin
     Renu.DotType := EMinimapDot.NPC;
   end;
 
-  writeln('[MAP] Objects setup complete');
+  WriteLn(SRL.LogPrefix('Map'), 'Objects setup complete');
 end;
 
 // DTM dots to improve detection as the TImage one fails
@@ -988,7 +987,7 @@ var
   player: TLoginPlayer;
   isLauncher: Boolean;
 begin
-  WriteLn('Logging in player');
+  WriteLn(SRL.LogPrefix('Script'), 'Logging in player');
 
   timeout := GetTickCount() + 40000;
 
@@ -1002,7 +1001,7 @@ begin
 
     if GetTickCount() > timeout then
     begin
-      WriteLn('Timed out waiting for the loginscreen to be ready.');
+      WriteLn(SRL.LogPrefix('Script'), 'Timed out waiting for the loginscreen to be ready.');
       Exit;
     end;
   end;
@@ -1011,17 +1010,17 @@ begin
   isLauncher := Self.UsingLauncher();
 
   if isLauncher then
-    WriteLn('Jagex Launcher login detected.')
+    WriteLn(SRL.LogPrefix('Script'), 'Jagex Launcher login detected.')
   else
   begin
-    WriteLn('Legacy login detected.');
+    WriteLn(SRL.LogPrefix('Script'), 'Legacy login detected.');
     if (player.User = '') or (player.Password = '') then
       Self.Fatal('Player has no username or password');
   end;
 
   while Self.IsOpen() and (attempts < 10) do
   begin
-    WriteLn('Attempt ' + ToString(attempts + 1));
+    WriteLn(SRL.LogPrefix('Script'), 'Attempt ' + ToString(attempts + 1));
 
     if player.Worlds <> [] then
       if not (Self.GetCurrentWorld() in player.Worlds) or SRL.Dice(30) then
@@ -1111,11 +1110,11 @@ begin
   countdown.Init(Abs(Round(SRL.GaussRand(task.Length, task.Length * task.StdVar))));
   breakMs := countdown.TimeRemaining();
 
-  WriteLn('Taking a break for ' + SRL.MsToTime(countdown.TimeRemaining(), TIME_FORMAL));
+  WriteLn(SRL.LogPrefix('Script'), 'Taking a break for ' + SRL.MsToTime(countdown.TimeRemaining(), TIME_FORMAL));
 
   if GemStoneCrabBot.UseQuickPrayers and Minimap.IsPrayerEnabled() then
   begin
-    WriteLn('[PRAYER] Disabling quick prayers during break');
+    WriteLn(SRL.LogPrefix('Prayer'), 'Disabling quick prayers during break');
     Minimap.EnablePrayer();
   end;
 
@@ -1126,13 +1125,13 @@ begin
   begin
     if Random() < task.LogoutChance then
     begin
-      WriteLn('Logging out');
+      WriteLn(SRL.LogPrefix('Script'), 'Logging out');
       Logout.ClickLogout();
     end;
   end
   else
   begin
-    WriteLn('In combat - skipping logout chance');
+    WriteLn(SRL.LogPrefix('Script'), 'In combat - skipping logout chance');
   end;
 
   if Random() < 0.50 then
@@ -1142,7 +1141,7 @@ begin
   while not countdown.IsFinished() do
   begin
     if (Inc(i) mod 12 = 0) then
-      WriteLn('Break time remaining: ' + ToString(countdown.TimeRemaining() div 60000) + ' minutes');
+      WriteLn(SRL.LogPrefix('Script'), 'Break time remaining: ' + ToString(countdown.TimeRemaining() div 60000) + ' minutes');
 
     if (@Self.OnBreaking <> nil) then
       Self.OnBreaking(@task, countdown);
@@ -1157,13 +1156,13 @@ begin
   if (breakMs >= 4 * ONE_MINUTE) and GameClient.IsLoggedIn() then
   begin
     waitMs := Max(20 * ONE_SECOND, 5 * ONE_MINUTE + 20 * ONE_SECOND - breakMs);
-    WriteLn('Waiting up to ' + ToString(waitMs div 1000) + 's for the idle logout');
+    WriteLn(SRL.LogPrefix('Script'), 'Waiting up to ' + ToString(waitMs div 1000) + 's for the idle logout');
     idleLogout.Init(waitMs);
     while GameClient.IsLoggedIn() and not idleLogout.IsFinished() do
       Wait(1000, 2000);
   end;
 
-  WriteLn('Break finished');
+  WriteLn(SRL.LogPrefix('Script'), 'Break finished');
 
   // Real break length (incl. the idle-logout wait) for the progress report,
   // like the library's TakeBreak.
@@ -1257,7 +1256,7 @@ begin
   ]);
 
   if Result then
-    WriteLn('Out of ammo detected in chat messages');
+    WriteLn(SRL.LogPrefix('Script'), 'Out of ammo detected in chat messages');
 end;
 
 function GemStoneCrabSlayer.TryEnchantBolts(): Boolean;
@@ -1280,7 +1279,7 @@ begin
   begin
     if not Magic.Open() then
     begin
-      WriteLn('[BOLT ENCHANTING] Failed to open magic interface');
+      WriteLn(SRL.LogPrefix('Bolt Enchanting'), 'Failed to open magic interface');
       Exit;
     end;
     Wait(200, 400);
@@ -1288,14 +1287,14 @@ begin
 
   if not Magic.CanActivate(ESpell.ENCHANT_CROSSBOW_BOLT) then
   begin
-    WriteLn('[BOLT ENCHANTING] Cannot cast Enchant Crossbow Bolt - out of runes or bolts');
+    WriteLn(SRL.LogPrefix('Bolt Enchanting'), 'Cannot cast Enchant Crossbow Bolt - out of runes or bolts');
     ENABLEBOLTENCHANTING := False;
     Exit;
   end;
 
   if Chat.FindMessage('no bolts', [CHAT_COLOR_BLACK]) or Chat.FindMessage('not have enough', [CHAT_COLOR_BLACK]) then
   begin
-    WriteLn('[BOLT ENCHANTING] Chat message for bolts - disabling bolt enchanting');
+    WriteLn(SRL.LogPrefix('Bolt Enchanting'), 'Chat message for bolts - disabling bolt enchanting');
     ENABLEBOLTENCHANTING := False;
     Exit;
   end;
@@ -1310,7 +1309,7 @@ begin
   end
   else
   begin
-    WriteLn('[BOLT ENCHANTING] Failed to cast Enchant Crossbow Bolt');
+    WriteLn(SRL.LogPrefix('Bolt Enchanting'), 'Failed to cast Enchant Crossbow Bolt');
   end;
 
   KeyUp(VK_SPACE);
@@ -1332,7 +1331,7 @@ begin
   // Replace with actual words when we find out
   if Messages.ContainsAny(['Degrade', 'degrade', 'DEGRADE']) then
   begin
-    WriteLn('Dharoks armour degradation detected!');
+    WriteLn(SRL.LogPrefix('Script'), 'Dharoks armour degradation detected!');
 
     if ENABLEWEBHOOKS then
     begin
@@ -1340,13 +1339,13 @@ begin
         Discord.Webhook.Content := '**DHAROKS ARMOUR DEGRADED** :warning: Your Dharoks armour has degraded and the script will terminate.';
         Discord.SendScreenshot(False);
       except
-        WriteLn('[Discord] Failed to send degradation notification');
+        WriteLn(SRL.LogPrefix('Discord'), 'Failed to send degradation notification');
       end;
     end;
 
     if STOPONDEGRADE then
     begin
-      WriteLn('Stop on degrade enabled - terminating script');
+      WriteLn(SRL.LogPrefix('Script'), 'Stop on degrade enabled - terminating script');
       Self.TakeScreenshot('_DharoksDegraded');
       Logout.ClickLogout();
       TerminateScript('Dharoks armour degraded');
@@ -1385,7 +1384,7 @@ begin
     begin
       if TimeSinceLastReduction > 3000 then
       begin
-        WriteLn('Dharoks: HP at ', CurrentHP, ' is above target ', TargetHP, ' - reducing to target');
+        WriteLn(SRL.LogPrefix('Script'), 'Dharoks: HP at ', CurrentHP, ' is above target ', TargetHP, ' - reducing to target');
         Result := True;
       end;
     end;
@@ -1410,11 +1409,11 @@ begin
 
   if CurrentHP <= TargetHP then
   begin
-    WriteLn('Already at or below target HP (', CurrentHP, ' <= ', TargetHP, ')');
+    WriteLn(SRL.LogPrefix('Script'), 'Already at or below target HP (', CurrentHP, ' <= ', TargetHP, ')');
     Exit(True);
   end;
 
-  WriteLn('Dharoks: Reducing HP from ', CurrentHP, ' to target ', TargetHP, ' or lower...');
+  WriteLn(SRL.LogPrefix('Script'), 'Dharoks: Reducing HP from ', CurrentHP, ' to target ', TargetHP, ' or lower...');
 
   if not Inventory.IsOpen() then
     Inventory.Open();
@@ -1428,7 +1427,7 @@ begin
     // Try Locator orb
     if Inventory.FindItem('Locator orb', Slot) then
     begin
-      WriteLn('Using Locator orb to reduce HP (10 damage per click)');
+      WriteLn(SRL.LogPrefix('Script'), 'Using Locator orb to reduce HP (10 damage per click)');
       if Inventory.ClickSlot(Slot) then
       begin
         Wait(800, 1200);
@@ -1446,7 +1445,7 @@ begin
       // When HP = 2, we need to use "Guzzle" to get 1 damage
       if (ExpectedDamage = 1) and (CurrentHP > 2) then
       begin
-        WriteLn('Using Dwarven rock cake (Eat)');
+        WriteLn(SRL.LogPrefix('Script'), 'Using Dwarven rock cake (Eat)');
         if Inventory.ClickSlot(Slot, 'Eat') then
         begin
           Wait(800, 1200);
@@ -1457,7 +1456,7 @@ begin
       end
       else
       begin
-        WriteLn('Using Dwarven rock cake (Guzzle) to reduce HP (', ExpectedDamage, ' damage expected)');
+        WriteLn(SRL.LogPrefix('Script'), 'Using Dwarven rock cake (Guzzle) to reduce HP (', ExpectedDamage, ' damage expected)');
         if Inventory.ClickSlot(Slot, 'Guzzle') then
         begin
           Wait(800, 1200);
@@ -1467,7 +1466,7 @@ begin
         end
         else
         begin
-          WriteLn('Guzzle failed, trying Eat option (1 damage per click)');
+          WriteLn(SRL.LogPrefix('Script'), 'Guzzle failed, trying Eat option (1 damage per click)');
           if Inventory.ClickSlot(Slot, 'Eat') then
           begin
             Wait(800, 1200);
@@ -1480,28 +1479,28 @@ begin
     end
     else
     begin
-      WriteLn('ERROR: No HP reduction items found in inventory!');
-      WriteLn('Please ensure you have either a "Locator orb" or "Dwarven rock cake" in your inventory.');
+      WriteLn(SRL.LogPrefix('Script'), 'ERROR: No HP reduction items found in inventory!');
+      WriteLn(SRL.LogPrefix('Script'), 'Please ensure you have either a "Locator orb" or "Dwarven rock cake" in your inventory.');
       USEDHAROKS := False;
       Exit(False);
     end;
 
-    WriteLn('Failed to click HP reduction item, retrying...');
+    WriteLn(SRL.LogPrefix('Script'), 'Failed to click HP reduction item, retrying...');
     Dec(AttemptsLeft);
   end;
 
   if Minimap.GetHPLevel() <= TargetHP then
   begin
-    WriteLn('Successfully reduced HP to ', Minimap.GetHPLevel(), ' (at or below target ', TargetHP, ')');
+    WriteLn(SRL.LogPrefix('Script'), 'Successfully reduced HP to ', Minimap.GetHPLevel(), ' (at or below target ', TargetHP, ')');
     Self.IsAttacking := False;
     Self.InCombat := False;
     Result := True;
   end
   else
   begin
-    WriteLn('Failed to reduce HP to target, current HP: ', Minimap.GetHPLevel());
+    WriteLn(SRL.LogPrefix('Script'), 'Failed to reduce HP to target, current HP: ', Minimap.GetHPLevel());
     if AttemptsLeft <= 0 then
-      WriteLn('Stopped due to safety limit');
+      WriteLn(SRL.LogPrefix('Script'), 'Stopped due to safety limit');
   end;
 end;
 
@@ -1515,7 +1514,7 @@ begin
   if Self.DharoksInitialized then
     Exit(True);
 
-  WriteLn('Initializing Dharoks setup...');
+  WriteLn(SRL.LogPrefix('Script'), 'Initializing Dharoks setup...');
 
   // Check if we have the required items
   if not Inventory.IsOpen() then
@@ -1523,8 +1522,8 @@ begin
 
   if not (Inventory.ContainsItem('Locator orb') or Inventory.ContainsItem('Dwarven rock cake')) then
   begin
-    WriteLn('ERROR: Dharoks mode enabled but no HP reduction items found!');
-    WriteLn('Please add either a "Locator orb" or "Dwarven rock cake" to your inventory.');
+    WriteLn(SRL.LogPrefix('Script'), 'ERROR: Dharoks mode enabled but no HP reduction items found!');
+    WriteLn(SRL.LogPrefix('Script'), 'Please add either a "Locator orb" or "Dwarven rock cake" to your inventory.');
     USEDHAROKS := False;
     Exit(False);
   end;
@@ -1533,12 +1532,12 @@ begin
   if Self.TryReduceHP() then
   begin
     Self.DharoksInitialized := True;
-    WriteLn('Dharoks setup complete - ready for combat at target HP ', DHAROKSTARGETHPS, ' or lower!');
+    WriteLn(SRL.LogPrefix('Script'), 'Dharoks setup complete - ready for combat at target HP ', DHAROKSTARGETHPS, ' or lower!');
     Result := True;
   end
   else
   begin
-    WriteLn('Failed to initialize Dharoks setup');
+    WriteLn(SRL.LogPrefix('Script'), 'Failed to initialize Dharoks setup');
     USEDHAROKS := False;
   end;
 end;
@@ -1571,12 +1570,12 @@ begin
   begin
     lateMs := Random(4000, 28000);
     deferUntil := GetTickCount() + UInt64(lateMs);
-    WriteLn('[ANTIBAN] ', buffName, ' antiban: acting late (~', ToStr(lateMs div 1000), 's).');
+    WriteLn(SRL.LogPrefix('Antiban'), '', buffName, ' antiban: acting late (~', ToStr(lateMs div 1000), 's).');
     Exit(False);
   end;
 
   deferUntil := GetTickCount() + UInt64(cycleMs);
-  WriteLn('[ANTIBAN] ', buffName, ' antiban: skipping this cycle (~', ToStr(cycleMs div 1000), 's).');
+  WriteLn(SRL.LogPrefix('Antiban'), '', buffName, ' antiban: skipping this cycle (~', ToStr(cycleMs div 1000), 's).');
   Exit(False);
 end;
 
@@ -1627,13 +1626,13 @@ begin
       UPKEEP_DHAROKS:
         if USEDHAROKS and Self.ShouldReduceHP() then
         begin
-          WriteLn('Dharoks: Reducing HP during combat');
+          WriteLn(SRL.LogPrefix('Script'), 'Dharoks: Reducing HP during combat');
           Self.TryReduceHP();
         end;
       UPKEEP_DBA:
         if Self.ShouldUseDragonBattleaxe() then
         begin
-          WriteLn('Using Dragon Battleaxe special attack');
+          WriteLn(SRL.LogPrefix('Script'), 'Using Dragon Battleaxe special attack');
           Self.UseDragonBattleaxeSpecial();
         end;
       UPKEEP_SPEC:
@@ -1655,20 +1654,20 @@ begin
           if (Minimap.GetPrayerLevel <= 0) and not Inventory.ContainsAny(CONSUMABLE_ARRAYS[EConsumable.PRAYER]) then
           begin
             useQuickPrayers := False;
-            WriteLn('[PRAYER] Prayer level below 0 and no prayer potions in inventory - disabling quick prayers');
+            WriteLn(SRL.LogPrefix('Prayer'), 'Prayer level below 0 and no prayer potions in inventory - disabling quick prayers');
             Exit;
           end;
 
           if Minimap.GetPrayerLevel > 0 then
           begin
-            WriteLn('[PRAYER] Enabling quick prayers during combat');
+            WriteLn(SRL.LogPrefix('Prayer'), 'Enabling quick prayers during combat');
             Minimap.EnablePrayer();
           end;
         end;
       UPKEEP_FLICK:
         if Self.ShouldFlickPrayer() then
         begin
-          WriteLn('Prayer flicking: Timer finished, flicking prayer');
+          WriteLn(SRL.LogPrefix('Script'), 'Prayer flicking: Timer finished, flicking prayer');
           Self.FlickPrayer();
         end;
       UPKEEP_BOLTS:
@@ -1688,30 +1687,30 @@ begin
   RandomVariation := Random(-30, 30);
   Result := BaseInterval + Round(BaseInterval * (RandomVariation / 100.0));
 
-  WriteLn('Next world hop scheduled in: ' + SRL.MsToTime(Result, Time_Short) +
+  WriteLn(SRL.LogPrefix('Script'), 'Next world hop scheduled in: ' + SRL.MsToTime(Result, Time_Short) +
           ' (Base: ' + IntToStr(WORLDHOPINTERVAL) + 'min, Variation: ' + IntToStr(RandomVariation) + '%)');
 end;
 
 procedure GemStoneCrabSlayer.SetupWorldHopping();
 begin
-  WriteLn('[ANTIBAN] Setting up world hopping...');
+  WriteLn(SRL.LogPrefix('Antiban'), 'Setting up world hopping...');
 
   if not ENABLEWORLDHOPPING then
   begin
-    WriteLn('[ANTIBAN] World hopping is disabled.');
+    WriteLn(SRL.LogPrefix('Antiban'), 'World hopping is disabled.');
     Exit;
   end;
 
   if Length(Login.GetPlayer().Worlds) < 2 then
   begin
-    WriteLn('[ANTIBAN] ERROR: World hopping is enabled but you have less than 2 worlds configured!');
-    WriteLn('Please configure at least 2 worlds in your player setup or disable world hopping.');
+    WriteLn(SRL.LogPrefix('Antiban'), 'ERROR: World hopping is enabled but you have less than 2 worlds configured!');
+    WriteLn(SRL.LogPrefix('Script'), 'Please configure at least 2 worlds in your player setup or disable world hopping.');
     Logout.ClickLogout();
     TerminateScript();
   end;
 
   Self.NextWorldHopTime := GetTickCount() + Self.GetRandomWorldHopTime();
-  WriteLn('[ANTIBAN] World hopping enabled. Next hop in: ' + SRL.MsToTime(Self.NextWorldHopTime - GetTickCount(), Time_Short));
+  WriteLn(SRL.LogPrefix('Antiban'), 'World hopping enabled. Next hop in: ' + SRL.MsToTime(Self.NextWorldHopTime - GetTickCount(), Time_Short));
 end;
 
 function GemStoneCrabSlayer.ShouldHopWorld(): Boolean;
@@ -1736,7 +1735,7 @@ begin
 
   if Self.UseQuickPrayers and Minimap.IsPrayerEnabled() then
   begin
-    WriteLn('[PRAYER] Disabling quick prayers.');
+    WriteLn(SRL.LogPrefix('Prayer'), 'Disabling quick prayers.');
     Minimap.DisablePrayer();
   end;
 
@@ -1747,7 +1746,7 @@ begin
   begin
     TimeToWait := RequiredCombatCooldown - TimeSinceLastCombat;
     TimeToWait := TimeToWait + UInt64(Random(0, 3000));
-    WriteLn('Waiting ' + IntToStr(TimeToWait div 1000) + ' seconds out of combat before hopping...');
+    WriteLn(SRL.LogPrefix('Script'), 'Waiting ' + IntToStr(TimeToWait div 1000) + ' seconds out of combat before hopping...');
     Wait(TimeToWait);
   end;
 
@@ -1768,19 +1767,19 @@ begin
 
   if Self.InCombat or Self.IsAttacking then
   begin
-    WriteLn('Skipping world hop - currently in combat');
+    WriteLn(SRL.LogPrefix('Script'), 'Skipping world hop - currently in combat');
     Exit;
   end;
 
   Self.CheckSystemUpdate();
 
-  WriteLn('Time to hop worlds!');
+  WriteLn(SRL.LogPrefix('Script'), 'Time to hop worlds!');
 
   playerWorlds := Login.GetPlayer().Worlds;
 
   if not Logout.Open() then
   begin
-    WriteLn('Failed to open logout menu');
+    WriteLn(SRL.LogPrefix('Script'), 'Failed to open logout menu');
     Self.NextWorldHopTime := GetTickCount() + UInt64(Random(90000, 180000));
     Exit;
   end;
@@ -1789,8 +1788,8 @@ begin
     Logout.GetButton(ELogoutButton.WORLD_SWITCHER).Click(MOUSE_LEFT);
   WaitUntil((currentWorld := WorldHopper.GetCurrentWorld()) <> 0, 65, 20000);
 
-  WriteLn('Current world: ' + ToStr(currentWorld));
-  WriteLn('Available worlds: ' + ToStr(playerWorlds));
+  WriteLn(SRL.LogPrefix('Script'), 'Current world: ' + ToStr(currentWorld));
+  WriteLn(SRL.LogPrefix('Script'), 'Available worlds: ' + ToStr(playerWorlds));
 
   availableWorlds := [];
   for i := 0 to High(playerWorlds) do
@@ -1801,17 +1800,17 @@ begin
 
   if Length(availableWorlds) = 0 then
   begin
-    WriteLn('No other worlds available to hop to, disabling world hopping!');
+    WriteLn(SRL.LogPrefix('Script'), 'No other worlds available to hop to, disabling world hopping!');
     ENABLEWORLDHOPPING := False;
     Exit;
   end;
 
   targetWorld := availableWorlds[Random(Length(availableWorlds))];
-  WriteLn('Randomly selected target world: ' + ToStr(targetWorld));
+  WriteLn(SRL.LogPrefix('Script'), 'Randomly selected target world: ' + ToStr(targetWorld));
 
   if WorldHopper.Hop([targetWorld]) then
   begin
-    WriteLn('Successfully hopped to world ' + ToStr(targetWorld) + '!');
+    WriteLn(SRL.LogPrefix('Script'), 'Successfully hopped to world ' + ToStr(targetWorld) + '!');
 
     Inc(Self.WorldHopsCompleted);
     Self.LastWorldHopTime := GetTickCount();
@@ -1822,11 +1821,11 @@ begin
     Self.IsAttacking := False;
 
     Self.NextWorldHopTime := GetTickCount() + Self.GetRandomWorldHopTime();
-    WriteLn('Next world hop in: ' + SRL.MsToTime(Self.NextWorldHopTime - GetTickCount(), Time_Short));
+    WriteLn(SRL.LogPrefix('Script'), 'Next world hop in: ' + SRL.MsToTime(Self.NextWorldHopTime - GetTickCount(), Time_Short));
   end
   else
   begin
-    WriteLn('World hop to ' + ToStr(targetWorld) + ' failed, trying again soon');
+    WriteLn(SRL.LogPrefix('Script'), 'World hop to ' + ToStr(targetWorld) + ' failed, trying again soon');
     Self.NextWorldHopTime := GetTickCount() + UInt64(Random(90000, 180000));
   end;
 end;
@@ -1910,7 +1909,7 @@ begin
     newZoom := EnsureRange(SRL.SkewedRand(zoom, Self.MinZoom, Self.MaxZoom), Self.MinZoom, Self.MaxZoom);
   until Abs(zoom - newZoom) > Min(15, (Self.MinZoom - Self.MaxZoom) div 2);
 
-  //WriteLn('Adjust zoom: ' + ToString(newZoom));
+  //WriteLn(SRL.LogPrefix('Script'), 'Adjust zoom: ' + ToString(newZoom));
   RSMouseZoom.SetZoomLevel(newZoom);
 end;
 
@@ -1933,7 +1932,7 @@ begin
   
   if GlobeButton.Contains(MousePos) then
   begin
-    WriteLn('[ANTIBAN] Mouse detected on globe button (', MousePos.X, ', ', MousePos.Y, '), moving to mainscreen');
+    WriteLn(SRL.LogPrefix('Antiban'), 'Mouse detected on globe button (', MousePos.X, ', ', MousePos.Y, '), moving to mainscreen');
     Mouse.Move(Mainscreen.Bounds);
   end;
 
@@ -1941,7 +1940,7 @@ begin
   SRL.FindColors(YellowChatbox, CTS2(10551295, 1, 0.01, 0.01), Minimap.Bounds);
   if Length(YellowChatbox) > 2000 then
   begin
-    WriteLn('[ANTIBAN] Yellow chatbox detected on minimap, waiting');
+    WriteLn(SRL.LogPrefix('Antiban'), 'Yellow chatbox detected on minimap, waiting');
     Wait(Random(1500, 2500));
   end;
 end;
@@ -1963,9 +1962,9 @@ begin
 
   if OVERRIDEBREAKS then
   begin
-    WriteLn('[ANTIBAN] Custom break override enabled:');
-    WriteLn('  - Break Interval: ', CUSTOMBREAKINTERVAL, ' minutes');
-    WriteLn('  - Break Duration: ', CUSTOMBREAKDURATION, ' minutes');
+    WriteLn(SRL.LogPrefix('Antiban'), 'Custom break override enabled:');
+    WriteLn(SRL.LogPrefix('Script'), '  - Break Interval: ', CUSTOMBREAKINTERVAL, ' minutes');
+    WriteLn(SRL.LogPrefix('Script'), '  - Break Duration: ', CUSTOMBREAKDURATION, ' minutes');
 
     // Clear the default breaks so we can use our own
     Self.Breaks := [];
@@ -1973,11 +1972,11 @@ begin
     // now we add our custom tbreaks
     Self.AddBreak(CUSTOMBREAKINTERVAL * ONE_MINUTE, CUSTOMBREAKDURATION * ONE_MINUTE, 0.33, 0.15);
 
-    WriteLn('[ANTIBAN] Custom breaks initialized successfully');
+    WriteLn(SRL.LogPrefix('Antiban'), 'Custom breaks initialized successfully');
   end
   else
   begin
-    WriteLn('[ANTIBAN] Using default break system');
+    WriteLn(SRL.LogPrefix('Antiban'), 'Using default break system');
   end;
 end;
 
@@ -4687,7 +4686,7 @@ begin
 
   if Chat.CheckSystemUpdate(SystemUpdateThreshold) then
   begin
-    WriteLn('SYSTEM UPDATE DETECTED! Server going down in ' + IntToStr(SystemUpdateThreshold) + ' minutes or less!');
+    WriteLn(SRL.LogPrefix('Script'), 'SYSTEM UPDATE DETECTED! Server going down in ' + IntToStr(SystemUpdateThreshold) + ' minutes or less!');
 
     if not Self.SystemUpdateWarningShown then
     begin
@@ -4699,7 +4698,7 @@ begin
           Discord.Webhook.Content := '**SYSTEM UPDATE DETECTED** :warning: Server going down in ' + IntToStr(SystemUpdateThreshold) + ' minutes or less! Preparing to logout...';
           Discord.Send();
         except
-          WriteLn('[Discord] Failed to send system update warning');
+          WriteLn(SRL.LogPrefix('Discord'), 'Failed to send system update warning');
         end;
       end;
     end;
@@ -4707,7 +4706,7 @@ begin
     // Only logout if we're NOT in combat
     if not (Self.InCombat or Self.IsAttacking) then
     begin
-      WriteLn('Not in combat - logging out safely for system update');
+      WriteLn(SRL.LogPrefix('Script'), 'Not in combat - logging out safely for system update');
 
       if ENABLEWEBHOOKS then
       begin
@@ -4715,7 +4714,7 @@ begin
           Discord.Webhook.Content := '**SAFE LOGOUT** :white_check_mark: Successfully logged out before system update. Runtime: ' + SRL.MsToTime(GetTimeRunning(), Time_Short);
           Discord.SendScreenshot(False);
         except
-          WriteLn('[Discord] Failed to send safe logout notification');
+          WriteLn(SRL.LogPrefix('Discord'), 'Failed to send safe logout notification');
         end;
       end;
 
@@ -4724,8 +4723,8 @@ begin
     end
     else
     begin
-      WriteLn('Currently in combat - CANNOT logout during combat! Waiting for combat to end...');
-      WriteLn('WARNING: Server will shutdown soon! Combat must end naturally before logout!');
+      WriteLn(SRL.LogPrefix('Script'), 'Currently in combat - CANNOT logout during combat! Waiting for combat to end...');
+      WriteLn(SRL.LogPrefix('Script'), 'WARNING: Server will shutdown soon! Combat must end naturally before logout!');
     end;
   end;
 end;
@@ -4761,11 +4760,11 @@ begin
                                                     'Birdhouse Runs Completed: ' + IntToStr(BirdHouseRunner.RunsCompleted);
 
     if Discord.Send() then
-      WriteLn('[Discord] Hourly report sent!')
+      WriteLn(SRL.LogPrefix('Discord'), 'Hourly report sent!')
     else
-      WriteLn('[Discord] Failed to send hourly report: ' + Discord.LastError);
+      WriteLn(SRL.LogPrefix('Discord'), 'Failed to send hourly report: ' + Discord.LastError);
   except
-    WriteLn('[Discord] Error sending hourly report: ' + GetExceptionMessage);
+    WriteLn(SRL.LogPrefix('Discord'), 'Error sending hourly report: ' + GetExceptionMessage);
   end;
 end;
 
@@ -4799,11 +4798,11 @@ begin
                                                     'Birdhouse Runs Completed: ' + IntToStr(BirdHouseRunner.RunsCompleted);
 
     if Discord.SendScreenshot(False) then
-      WriteLn('[Discord] Session summary sent!')
+      WriteLn(SRL.LogPrefix('Discord'), 'Session summary sent!')
     else
-      WriteLn('[Discord] Failed to send session summary: ' + Discord.LastError);
+      WriteLn(SRL.LogPrefix('Discord'), 'Failed to send session summary: ' + Discord.LastError);
   except
-    WriteLn('[Discord] Error sending session summary: ' + GetExceptionMessage);
+    WriteLn(SRL.LogPrefix('Discord'), 'Error sending session summary: ' + GetExceptionMessage);
   end;
 end;
 
@@ -4819,14 +4818,14 @@ begin
     try
       CreateDirectory('Screenshots/');
     except
-      WriteLn('[Screenshot] Failed to create Screenshots directory');
+      WriteLn(SRL.LogPrefix('Screenshot'), 'Failed to create Screenshots directory');
       Exit;
     end;
 
     try
       FileCount := Length(GetFiles('Screenshots/', 'png'));
     except
-      WriteLn('[Screenshot] Failed to count existing screenshots, dfault to 0');
+      WriteLn(SRL.LogPrefix('Screenshot'), 'Failed to count existing screenshots, dfault to 0');
       FileCount := 0;
     end;
 
@@ -4834,13 +4833,13 @@ begin
 
     try
       SaveScreenshot(ScreenshotPath);
-      WriteLn('[Screenshot] Successfully saved: ' + ScreenshotPath);
+      WriteLn(SRL.LogPrefix('Screenshot'), 'Successfully saved: ' + ScreenshotPath);
     except
-      WriteLn('[Screenshot] Failed to save screenshot - skipping');
+      WriteLn(SRL.LogPrefix('Screenshot'), 'Failed to save screenshot - skipping');
     end;
 
   except
-    WriteLn('[Screenshot] Error in TakeScreenshot - skipping');
+    WriteLn(SRL.LogPrefix('Screenshot'), 'Error in TakeScreenshot - skipping');
   end;
 end;
 
@@ -4865,7 +4864,7 @@ begin
   UseWalk := DistanceToTarget > 50.0;
   LabelPrefix := UpperCase(CrabLocation) + ': ';
 
-  WriteLn('Attacking ', CrabLocation, ' crab (', FloatToStr(DistanceToTarget), ' tiles, walk=', BoolToStr(UseWalk), ')');
+  WriteLn(SRL.LogPrefix('Script'), 'Attacking ', CrabLocation, ' crab (', FloatToStr(DistanceToTarget), ' tiles, walk=', BoolToStr(UseWalk), ')');
 
   if Random() < 0.25 then
     Wait(Random(500, 1800));
@@ -4877,7 +4876,7 @@ begin
 
   if not Attacked then
   begin
-    WriteLn('Failed to attack ', CrabLocation, ' crab, retrying...');
+    WriteLn(SRL.LogPrefix('Script'), 'Failed to attack ', CrabLocation, ' crab, retrying...');
     if UseWalk then
       Attacked := Crab.WalkSelectOption(['Attack'])
     else
@@ -4895,13 +4894,13 @@ begin
   end
   else
   begin
-    WriteLn('Failed to attack ', CrabLocation, ' crab after retry');
+    WriteLn(SRL.LogPrefix('Script'), 'Failed to attack ', CrabLocation, ' crab after retry');
     if not Self.AttackOptionChecked then
     begin
-      WriteLn('Checking NPC attack option...');
+      WriteLn(SRL.LogPrefix('Script'), 'Checking NPC attack option...');
       if Options.GetNPCAttackOption() <> EAttackOption.ALWAYS_LEFT_CLICK then
       begin
-        WriteLn('Setting NPC attack option to ALWAYS_LEFT_CLICK');
+        WriteLn(SRL.LogPrefix('Script'), 'Setting NPC attack option to ALWAYS_LEFT_CLICK');
         Options.SetNPCAttackOption(EAttackOption.ALWAYS_LEFT_CLICK);
       end;
       Self.AttackOptionChecked := True;
@@ -4924,28 +4923,28 @@ begin
   EastDistance := CurrentPos.DistanceTo(Point(1316, 37982));
   SouthDistance := CurrentPos.DistanceTo(Point(860, 38258));
 
-  //WriteLn('Distances - North: ', FloatToStr(NorthDistance), ', East: ', FloatToStr(EastDistance), ', South: ', FloatToStr(SouthDistance));
+  //WriteLn(SRL.LogPrefix('Script'), 'Distances - North: ', FloatToStr(NorthDistance), ', East: ', FloatToStr(EastDistance), ', South: ', FloatToStr(SouthDistance));
 
   if (NorthDistance <= EastDistance) and (NorthDistance <= SouthDistance) then
   begin
     Result.Location := 'North';
     Result.SpawnPoint := Point(996, 37738);
     Result.Distance := NorthDistance;
-    //WriteLn('North spawn is closest (', FloatToStr(NorthDistance), ' tiles)');
+    //WriteLn(SRL.LogPrefix('Script'), 'North spawn is closest (', FloatToStr(NorthDistance), ' tiles)');
   end
   else if (EastDistance <= NorthDistance) and (EastDistance <= SouthDistance) then
   begin
     Result.Location := 'East';
     Result.SpawnPoint := Point(1316, 37982);
     Result.Distance := EastDistance;
-    //WriteLn('East spawn is closest (', FloatToStr(EastDistance), ' tiles)');
+    //WriteLn(SRL.LogPrefix('Script'), 'East spawn is closest (', FloatToStr(EastDistance), ' tiles)');
   end
   else
   begin
     Result.Location := 'South';
     Result.SpawnPoint := Point(860, 38258);
     Result.Distance := SouthDistance;
-    //WriteLn('South spawn is closest (', FloatToStr(SouthDistance), ' tiles)');
+    //WriteLn(SRL.LogPrefix('Script'), 'South spawn is closest (', FloatToStr(SouthDistance), ' tiles)');
   end;
 end;
 
@@ -4974,7 +4973,7 @@ begin
        ((name = 'East') and GemStoneCrabEast.IsVisible()) or
        ((name = 'South') and GemStoneCrabSouth.IsVisible()) then
     begin
-      WriteLn(name, ' crab is visible - attempting to attack...');
+      WriteLn(SRL.LogPrefix('Script'), name, ' crab is visible - attempting to attack...');
       if Self.AttackClosestCrab(name, StartXP) then
       begin
         Result := True;
@@ -4990,25 +4989,25 @@ begin
   begin
     GemStoneCrabNorth.Filter.Minimap := Enable;
     {if Enable then
-      WriteLn('Enabled minimap filter for North crab')
+      WriteLn(SRL.LogPrefix('Script'), 'Enabled minimap filter for North crab')
     else
-      WriteLn('Disabled minimap filter for North crab');}
+      WriteLn(SRL.LogPrefix('Script'), 'Disabled minimap filter for North crab');}
   end
   else if CrabLocation = 'East' then
   begin
     GemStoneCrabEast.Filter.Minimap := Enable;
     {if Enable then
-      WriteLn('Enabled minimap filter for East crab')
+      WriteLn(SRL.LogPrefix('Script'), 'Enabled minimap filter for East crab')
     else
-      WriteLn('Disabled minimap filter for East crab');}
+      WriteLn(SRL.LogPrefix('Script'), 'Disabled minimap filter for East crab');}
   end
   else if CrabLocation = 'South' then
   begin
     GemStoneCrabSouth.Filter.Minimap := Enable;
     {if Enable then
-      WriteLn('Enabled minimap filter for South crab')
+      WriteLn(SRL.LogPrefix('Script'), 'Enabled minimap filter for South crab')
     else
-      WriteLn('Disabled minimap filter for South crab');}
+      WriteLn(SRL.LogPrefix('Script'), 'Disabled minimap filter for South crab');}
   end;
 end;
 
@@ -5069,13 +5068,13 @@ begin
     if Self.CurrentBossHealth > 0 then
     begin
       Result := 2;
-      WriteLn('[BOSS HEALTH BAR] Boss health bar not visible, going to cave');
+      WriteLn(SRL.LogPrefix('Boss Health Bar'), 'Boss health bar not visible, going to cave');
       Self.CurrentBossHealth := 0;
     end
     else
     begin
       Result := 0;
-      //WriteLn('[BOSS HEALTH BAR] Disabled/Not visible - no colors detected');
+      //WriteLn(SRL.LogPrefix('Boss Health Bar'), 'Disabled/Not visible - no colors detected');
     end;
   end
 
@@ -5088,12 +5087,12 @@ begin
   else if RedCount > 0 then
   begin
     Result := 2;
-    WriteLn('[BOSS HEALTH BAR] No combat - only red damage bar visible, no green health Boss dead');
+    WriteLn(SRL.LogPrefix('Boss Health Bar'), 'No combat - only red damage bar visible, no green health Boss dead');
   end
   else
   begin
     Result := 0;
-    WriteLn('[BOSS HEALTH BAR] Unexpected state - should not reach here');
+    WriteLn(SRL.LogPrefix('Boss Health Bar'), 'Unexpected state - should not reach here');
   end;
 end;
 
@@ -5120,7 +5119,7 @@ begin
   // If too far from any spawn, walk closer first
   if CrabInfo.Distance > 50 then
   begin
-    WriteLn('Too far from ', CrabInfo.Location, ' spawn (', FloatToStr(CrabInfo.Distance), ' tiles) - walking closer...');
+    WriteLn(SRL.LogPrefix('Script'), 'Too far from ', CrabInfo.Location, ' spawn (', FloatToStr(CrabInfo.Distance), ' tiles) - walking closer...');
     Self.WalkToCrabSpawn();
 
     if Self.FindAndAttackVisibleCrab(StartXP) then
@@ -5133,13 +5132,13 @@ begin
   case BossHealthBarStatus of
     0:
       begin
-        WriteLn('[BOSS HEALTH BAR] Dead or not visible');
+        WriteLn(SRL.LogPrefix('Boss Health Bar'), 'Dead or not visible');
         AllowedToAttack := False;
       end;
 
     1:
       begin
-        WriteLn('[BOSS HEALTH BAR] Boss spawned - disabling minimap filters');
+        WriteLn(SRL.LogPrefix('Boss Health Bar'), 'Boss spawned - disabling minimap filters');
         Self.SetAllCrabMinimapFilters(False);
         MinimapFilterDisabled := True;
         AllowedToAttack := True;
@@ -5150,7 +5149,7 @@ begin
 
     2:
       begin
-        WriteLn('[BOSS HEALTH BAR] No combat - boss died, entering cave');
+        WriteLn(SRL.LogPrefix('Boss Health Bar'), 'No combat - boss died, entering cave');
         Self.CurrentBossHealth := 0;
         AllowedToAttack := False;
       end;
@@ -5162,7 +5161,7 @@ begin
     TimeSinceLastCaveExit := GetTickCount() - Self.LastCaveExitTime;
     if TimeSinceLastCaveExit > 20000 then
     begin
-      WriteLn('Cave exit timer stale (', TimeSinceLastCaveExit, 'ms) - resetting');
+      WriteLn(SRL.LogPrefix('Script'), 'Cave exit timer stale (', TimeSinceLastCaveExit, 'ms) - resetting');
       Self.LastCaveExitTime := 0;
     end;
   end;
@@ -5176,16 +5175,16 @@ begin
 
   // Log why we're entering cave
   if (Self.LastCaveExitTime > 0) and (TimeSinceLastCaveExit > 15000) then
-    WriteLn('Waited too long since cave exit, entering cave...')
+    WriteLn(SRL.LogPrefix('Script'), 'Waited too long since cave exit, entering cave...')
   else if not AllowedToAttack then
-    WriteLn('Boss not visible - entering cave...')
+    WriteLn(SRL.LogPrefix('Script'), 'Boss not visible - entering cave...')
   else
-    WriteLn('No crab visible - entering cave...');
+    WriteLn(SRL.LogPrefix('Script'), 'No crab visible - entering cave...');
 
   // Ranged mode needs a delay before cave entry
   if Self.RangedMode then
   begin
-    WriteLn('Ranged mode - waiting before cave entry...');
+    WriteLn(SRL.LogPrefix('Script'), 'Ranged mode - waiting before cave entry...');
     Wait(2000, 4000);
   end;
 
@@ -5199,11 +5198,11 @@ begin
     // Wait for cave exit animation
     if not WaitUntil(Minimap.PercentBlack() < 20, 65, 10000) then
     begin
-      WriteLn('Failed to exit cave within timeout');
+      WriteLn(SRL.LogPrefix('Script'), 'Failed to exit cave within timeout');
       Exit(False);
     end;
 
-    WriteLn('Exited cave, looking for crab...');
+    WriteLn(SRL.LogPrefix('Script'), 'Exited cave, looking for crab...');
     Self.LastCaveExitTime := GetTickCount();
     CrabInfo := Self.GetClosestCrabInfo();
 
@@ -5217,11 +5216,11 @@ begin
     if Self.FindAndAttackVisibleCrab(StartXP) then
       Exit(True);
 
-    WriteLn('Waiting for Mr Crabs');
+    WriteLn(SRL.LogPrefix('Script'), 'Waiting for Mr Crabs');
 
     // Wait for boss to spawn
     WaitStartTime := GetTickCount();
-    WriteLn('Waiting for boss to spawn...');
+    WriteLn(SRL.LogPrefix('Script'), 'Waiting for boss to spawn...');
 
     repeat
       NPCVisible := GemStoneCrabNorth.IsVisible() or GemStoneCrabEast.IsVisible() or GemStoneCrabSouth.IsVisible();
@@ -5230,7 +5229,7 @@ begin
         if Self.FindAndAttackVisibleCrab(StartXP) then
           Exit(True);
 
-        WriteLn('Attack failed after NPC appeared');
+        WriteLn(SRL.LogPrefix('Script'), 'Attack failed after NPC appeared');
         Break;
       end;
     until (GetTickCount() - WaitStartTime) >= UInt64(Self.BossSpawnWaitMs);
@@ -5239,7 +5238,7 @@ begin
     if Self.AttackWithMinimapDisabled(CrabInfo.Location, StartXP) then
       Exit(True);
 
-    WriteLn('Attack failed after wait timeout');
+    WriteLn(SRL.LogPrefix('Script'), 'Attack failed after wait timeout');
     Exit(False);
   end
   else
@@ -5247,7 +5246,7 @@ begin
     // Cave entry failed
     if Self.ConsecutiveBlockedCaveAttempts > 0 then
     begin
-      WriteLn('Cave was blocked - crab must be here');
+      WriteLn(SRL.LogPrefix('Script'), 'Cave was blocked - crab must be here');
       Self.SetAllCrabMinimapFilters(False);
       MinimapFilterDisabled := True;
 
@@ -5257,7 +5256,7 @@ begin
         if Map.Walker.WebWalk(Self.GetRandomSpawnApproachTile(Point(1316, 37982)), 12, 0.2) then
           Wait(600, 1000)
         else
-          WriteLn('[EAST CRAB] Failed to walk closer');
+          WriteLn(SRL.LogPrefix('East Crab'), 'Failed to walk closer');
       end;
 
       if Self.AttackWithMinimapDisabled(CrabInfo.Location, StartXP) then
@@ -5267,19 +5266,19 @@ begin
       end
       else
       begin
-        WriteLn('Failed to attack after cave blocked - retrying cave...');
+        WriteLn(SRL.LogPrefix('Script'), 'Failed to attack after cave blocked - retrying cave...');
         CaveEntered := Self.TryEnterCave();
         if CaveEntered then
-          WriteLn('Entered cave on retry');
+          WriteLn(SRL.LogPrefix('Script'), 'Entered cave on retry');
       end;
     end
     else
     begin
-      WriteLn('Cave entry failed (not blocked) - walk-clicking closest crab...');
+      WriteLn(SRL.LogPrefix('Script'), 'Cave entry failed (not blocked) - walk-clicking closest crab...');
       if Self.AttackWithMinimapDisabled(CrabInfo.Location, StartXP) then
         Exit(True);
 
-      WriteLn('Failed to walk-click closest crab');
+      WriteLn(SRL.LogPrefix('Script'), 'Failed to walk-click closest crab');
       Exit(False);
     end;
   end;
@@ -5287,7 +5286,7 @@ begin
   // Re-enable minimap filters if we disabled them
   if MinimapFilterDisabled then
   begin
-    WriteLn('Re-enabling minimap filters');
+    WriteLn(SRL.LogPrefix('Script'), 'Re-enabling minimap filters');
     Self.SetAllCrabMinimapFilters(True);
   end;
 end;
@@ -5306,10 +5305,10 @@ begin
     BossHealthBarStatus := Self.IsBossHealthBarVisible();
     if BossHealthBarStatus = 2 then
     begin
-      WriteLn(ModePrefix + '[COMBAT] Crab Dead');
+      WriteLn(SRL.LogPrefix('Combat'), ModePrefix + 'Crab Dead');
       Self.InCombat := False;
       Self.IsAttacking := False;
-      WriteLn(ModePrefix + '[Antiban] Waiting before next action...');
+      WriteLn(SRL.LogPrefix('Antiban'), ModePrefix + 'Waiting before next action...');
       Wait(Random(4000, 20000));
       Exit(False);
     end;
@@ -5340,13 +5339,13 @@ begin
 
       if Self.ShouldEatFood() and Self.HadFoodAtStart then
       begin
-        WriteLn('[FOOD] HP below threshold after XP gain - eating food');
+        WriteLn(SRL.LogPrefix('Food'), 'HP below threshold after XP gain - eating food');
         Self.TryConsumeAnyFood();
       end;
 
       if Self.ShouldDrinkPrayer() and Self.HadPrayerAtStart then
       begin
-        WriteLn('[PRAYER] Prayer below threshold after XP gain - drinking prayer potion');
+        WriteLn(SRL.LogPrefix('Prayer'), 'Prayer below threshold after XP gain - drinking prayer potion');
         Self.TryConsumeAnyPrayer();
       end;
 
@@ -5358,16 +5357,16 @@ begin
 
   until (GetTickCount() - TimeoutStart) > UInt64(XpTimeoutMs);
 
-  WriteLn(ModePrefix + 'No XP gained within ', XpTimeoutMs div 1000, ' seconds after attack');
+  WriteLn(SRL.LogPrefix('Combat'), ModePrefix + 'No XP gained within ', XpTimeoutMs div 1000, ' seconds after attack');
 
   Inc(Self.ConsecutiveFailedAttacks);
   Self.LastFailedAttackTime := GetTickCount();
-  WriteLn(ModePrefix + 'Attack failed to gain XP. Consecutive failed attacks: ', Self.ConsecutiveFailedAttacks, '/3');
+  WriteLn(SRL.LogPrefix('Combat'), ModePrefix + 'Attack failed to gain XP. Consecutive failed attacks: ', Self.ConsecutiveFailedAttacks, '/3');
 
   if Self.ConsecutiveFailedAttacks >= 3 then
   begin
-    WriteLn('3 consecutive boss attacks failed to gain XP!');
-    WriteLn('This likely means we are out of ammo/runes. Logging out and terminating script.');
+    WriteLn(SRL.LogPrefix('Script'), '3 consecutive boss attacks failed to gain XP!');
+    WriteLn(SRL.LogPrefix('Script'), 'This likely means we are out of ammo/runes. Logging out and terminating script.');
 
     Self.TakeScreenshot('_NoAmmoFailsafe');
 
@@ -5377,7 +5376,7 @@ begin
         Discord.Webhook.Content := 'Failed to gain XP! Script will logout and terminate. Please check your ammo/runes!';
         Discord.SendScreenshot(False);
       except
-        WriteLn('[Discord] Failed to send no ammo notification');
+        WriteLn(SRL.LogPrefix('Discord'), 'Failed to send no ammo notification');
       end;
     end;
 
@@ -5443,10 +5442,10 @@ begin
     BossHealthBarStatus := Self.IsBossHealthBarVisible();
     if BossHealthBarStatus = 2 then
     begin
-      WriteLn('[COMBAT] Crab Dead - Moving to cave');
+      WriteLn(SRL.LogPrefix('Combat'), 'Crab Dead - Moving to cave');
       Self.InCombat := False;
       Self.IsAttacking := False;
-      WriteLn('[Antiban] Waiting before moving to cave...');
+      WriteLn(SRL.LogPrefix('Antiban'), 'Waiting before moving to cave...');
       Wait(Random(4000, 20000));
       Result := False;
       Exit;
@@ -5456,7 +5455,7 @@ begin
     begin
       Self.LastHealthCheck := GetTickCount();
 
-      WriteLn('[COMBAT] Combat ended - no bars found - Turn on Boss Health Bar in game settings for faster kills.');
+      WriteLn(SRL.LogPrefix('Combat'), 'Combat ended - no bars found - Turn on Boss Health Bar in game settings for faster kills.');
       Self.InCombat := False;
       Self.IsAttacking := False;
       Self.CombatNoXpEndMs := 0;
@@ -5469,7 +5468,7 @@ begin
 
       if TimeSinceLastXP > UInt64(Self.CombatNoXpEndMs) then
       begin
-        WriteLn('[COMBAT] No XP for a period of time, assuming combat ended');
+        WriteLn(SRL.LogPrefix('Combat'), 'No XP for a period of time, assuming combat ended');
         Self.InCombat := False;
         Self.IsAttacking := False;
         Self.CombatNoXpEndMs := 0;
@@ -5522,7 +5521,7 @@ begin
   begin
     if Self.InCombat or Self.IsAttacking then
     begin
-      WriteLn('No XP for ', Self.CombatOutTimeoutMs div 1000, ' seconds - Out of combat?');
+      WriteLn(SRL.LogPrefix('Script'), 'No XP for ', Self.CombatOutTimeoutMs div 1000, ' seconds - Out of combat?');
       Self.InCombat := False;
       Self.IsAttacking := False;
       Self.CombatNoXpEndMs := 0;
@@ -5539,11 +5538,11 @@ begin
       (Self.ShouldDrinkPrayer() and Self.OutOfPrayer and Self.HadPrayerAtStart)) and not Self.BankingDisabled then
   begin
     if Self.OutOfPotions then
-      WriteLn('[SUPPLIES] Consume timer up and out of potions - heading to bank')
+      WriteLn(SRL.LogPrefix('Supplies'), 'Consume timer up and out of potions - heading to bank')
     else if Self.OutOfFood and Self.HadFoodAtStart then
-      WriteLn('[SUPPLIES] HP low and out of food - heading to bank')
+      WriteLn(SRL.LogPrefix('Supplies'), 'HP low and out of food - heading to bank')
     else if Self.OutOfPrayer and Self.HadPrayerAtStart then
-      WriteLn('[SUPPLIES] Prayer low and out of prayer potions - heading to bank');
+      WriteLn(SRL.LogPrefix('Supplies'), 'Prayer low and out of prayer potions - heading to bank');
 
     Self.HandleBanking();
 
@@ -5552,7 +5551,7 @@ begin
 
     if Self.HasSupplies then
     begin
-      WriteLn('[BANK] Successfully restocked supplies - continuing script');
+      WriteLn(SRL.LogPrefix('Bank'), 'Successfully restocked supplies - continuing script');
       Self.OutOfPotions := False;
       Self.OutOfFood := False;
       Self.OutOfPrayer := False;
@@ -5561,21 +5560,21 @@ begin
     end
     else
     begin
-      WriteLn('[BANK] Failed to restock all supplies, continuing.');
+      WriteLn(SRL.LogPrefix('Bank'), 'Failed to restock all supplies, continuing.');
       if Bank.IsOpen() then
         Bank.Close();
     end;
 
     CrabInfo := Self.GetClosestCrabInfo();
-    WriteLn('[NAVIGATION] Walking near ', CrabInfo.Location, ' spawn after banking...');
+    WriteLn(SRL.LogPrefix('Navigation'), 'Walking near ', CrabInfo.Location, ' spawn after banking...');
 
     for attempts := 1 to 5 do
     begin
-      WriteLn('[NAVIGATION] Attempt ', attempts, '/5: Walking near ', CrabInfo.Location, ' crab spawn...');
+      WriteLn(SRL.LogPrefix('Navigation'), 'Attempt ', attempts, '/5: Walking near ', CrabInfo.Location, ' crab spawn...');
 
       if Map.Walker.WebWalk(Self.GetRandomSpawnApproachTile(CrabInfo.SpawnPoint), 12, 0.2) then
       begin
-        WriteLn('[NAVIGATION] Successfully walked to ', CrabInfo.Location, ' crab spawn on attempt ', attempts);
+        WriteLn(SRL.LogPrefix('Navigation'), 'Successfully walked to ', CrabInfo.Location, ' crab spawn on attempt ', attempts);
         WL.Activity.Restart();
         Self.InCombat := False;
         Self.IsAttacking := False;
@@ -5583,23 +5582,23 @@ begin
       end
       else
       begin
-        WriteLn('[NAVIGATION] Failed to walk to ', CrabInfo.Location, ' crab spawn on attempt ', attempts, '/5');
+        WriteLn(SRL.LogPrefix('Navigation'), 'Failed to walk to ', CrabInfo.Location, ' crab spawn on attempt ', attempts, '/5');
 
         if attempts < 5 then
         begin
-          WriteLn('[NAVIGATION] Retrying to walk to ', CrabInfo.Location, ' crab spawn...');
+          WriteLn(SRL.LogPrefix('Navigation'), 'Retrying to walk to ', CrabInfo.Location, ' crab spawn...');
         end;
       end;
     end;
 
-    WriteLn('[NAVIGATION] Failed to walk to ', CrabInfo.Location, ' crab spawn after 5 attempts - continuing from current location');
+    WriteLn(SRL.LogPrefix('Navigation'), 'Failed to walk to ', CrabInfo.Location, ' crab spawn after 5 attempts - continuing from current location');
   end;
 
   if Self.IsInCombat() then
   begin
     if not Self.HandleCombat() then
     begin
-      WriteLn('Combat ended, resetting combat state');
+      WriteLn(SRL.LogPrefix('Script'), 'Combat ended, resetting combat state');
       Self.InCombat := False;
       Self.IsAttacking := False;
     end;
@@ -5608,19 +5607,19 @@ begin
   begin
     if Self.ShouldDrinkPrayer() and Self.HadPrayerAtStart then
     begin
-      WriteLn('[PRAYER] Prayer below threshold outside combat - drinking prayer potion');
+      WriteLn(SRL.LogPrefix('Prayer'), 'Prayer below threshold outside combat - drinking prayer potion');
       Self.TryConsumeAnyPrayer();
     end;
 
     if Self.ShouldEatFood() and Self.HadFoodAtStart then
     begin
-      WriteLn('[FOOD] HP below threshold outside combat - eating food');
+      WriteLn(SRL.LogPrefix('Food'), 'HP below threshold outside combat - eating food');
       Self.TryConsumeAnyFood();
     end;
 
     if USEDHAROKS and not Self.InitializeDharoks() then
     begin
-      WriteLn('Failed to initialize Dharoks - disabling Dharoks mode');
+      WriteLn(SRL.LogPrefix('Script'), 'Failed to initialize Dharoks - disabling Dharoks mode');
       USEDHAROKS := False;
     end;
 
@@ -5901,8 +5900,7 @@ end;
 
 procedure GemStoneCrabSlayer.Report();
 var
-  Runtime: Integer;
-  XPPerHour, XPPerHourExcludingBreaks: Integer;
+  progress: TScriptReport;
   CurrentTime: UInt64;
 begin
   CurrentTime := GetTickCount();
@@ -5922,71 +5920,62 @@ begin
 
   CurrentXP := Self.SafeReadXPBar();
   Self.GainedXP := CurrentXP - Self.StartXP;
-  Runtime := GetTimeRunning();
 
   XPBar.EarnedXP();
 
-  XPPerHour := Round((Self.GainedXP) / (RunningTime.ElapsedTime / 3600000));
-  XPPerHourExcludingBreaks := Round((Self.GainedXP) / (ActiveTimer.ElapsedTime / 3600000));
+  if Self.InCombat then
+    progress.Action := 'Fighting'
+  else
+    progress.Action := 'Finding crab';
+  progress.Runtime := RunningTime.ElapsedTime();
+  progress.TotalExp := Self.GainedXP;
+  progress.BreaksOff := not (WLSettings.GetObject('antiban').getBoolean('breaks') or OVERRIDEBREAKS);
 
-  WriteLn('========================================');
-  WriteLn('    Gemstone Crab Slayer   ');
-  WriteLn('========================================');
-  WriteLn('   Runtime: ' + SRL.MsToTime(Runtime, Time_Short));
-  WriteLn('   XP Gained: ' + FormatRoundedNumber(Self.GainedXP));
-  WriteLn('   XP/Hour (Active): ' + FormatRoundedNumber(XPPerHourExcludingBreaks));
-  WriteLn('   XP/Hour (Total): ' + FormatRoundedNumber(XPPerHour));
+  if ActiveTimer.ElapsedTime() > 0 then
+    progress.Add('Active Exp/Hr', SRL.FormatNumber(NumberPerHour(Self.GainedXP, ActiveTimer.ElapsedTime()), 2))
+  else
+    progress.Add('Active Exp/Hr', '0');
+
   if ENABLEWORLDHOPPING then
   begin
-    WriteLn('   Hops Completed: ' + IntToStr(Self.WorldHopsCompleted));
+    progress.Add('World hops', IntToStr(Self.WorldHopsCompleted));
     if Self.NextWorldHopTime > GetTickCount() then
-      WriteLn('   Next Hop: ' + SRL.MsToTime(Self.NextWorldHopTime - GetTickCount(), Time_Short))
+      progress.Add('Next hop', SRL.MsToTime(Self.NextWorldHopTime - GetTickCount(), Time_Short))
     else
-      WriteLn('   Next Hop: READY!');
+      progress.Add('Next hop', 'ready');
   end
 
   if USEBOOSTS then
   begin
     if Self.NextRepotTime > GetTickCount() then
-      WriteLn('   Next Boost: ' + SRL.MsToTime(Self.NextRepotTime - GetTickCount(), Time_Short))
+      progress.Add('Next boost', SRL.MsToTime(Self.NextRepotTime - GetTickCount(), Time_Short))
     else
-      WriteLn('   Next Boost: READY!');
+      progress.Add('Next boost', 'ready');
   end
 
   if USEDHAROKS then
   begin
-    WriteLn('   Dharoks Mode: (Target: ' + IntToStr(DHAROKSTARGETHPS) + ' HP)');
+    progress.Add('Dharoks', 'target ' + IntToStr(DHAROKSTARGETHPS) + ' HP');
   end
 
   if ENABLEFARMRUNS then
   begin
-    WriteLn('   Farm Runs Completed: ' + IntToStr(FarmRunner.RunsComplete));
-    WriteLn('   Next Farm Run: ' + Self.GetFarmRunTimeRemaining());
+    progress.Add('Farm runs', IntToStr(FarmRunner.RunsComplete));
+    progress.Add('Next farm run', Self.GetFarmRunTimeRemaining());
   end
 
   if BIRDHOUSEENABLED then
   begin
-    WriteLn('   Birdhouse Runs Completed: ' + IntToStr(BirdHouseRunner.RunsCompleted));
-    WriteLn('   Next Birdhouse Run: ' + Self.GetBirdhouseRunTimeRemaining());
+    progress.Add('BH runs', IntToStr(BirdHouseRunner.RunsCompleted));
+    progress.Add('Next BH run', Self.GetBirdhouseRunTimeRemaining());
   end
 
-  StopAtLevel.WriteReport();
-
-  WriteLn('   Playtime: ' + Antiban.ElixerTimeText(Antiban.ElixerPlaytime()));
-  WriteLn('   Total Time: ' + Antiban.ElixerTimeText(Antiban.ElixerTotalTime()));
-  WriteLn('   Break Time: ' + Antiban.ElixerTimeText(Antiban.BreakTotalMs));
-  WriteLn('   Sleep Time: ' + Antiban.ElixerTimeText(Antiban.SleepTotalMs));
-  WriteLn('   Next Break: ' + Antiban.ElixerNextBreak(WLSettings.GetObject('antiban').getBoolean('breaks') or OVERRIDEBREAKS));
-  WriteLn('   Next Sleep: ' + Antiban.ElixerNextSleep());
+  StopAtLevel.AddReportLines(progress);
 
   if Self.SystemUpdateWarningShown then
-    WriteLn('   WARNING: System update detected! Will logout when combat ends.');
+    progress.Add('Warning', 'system update, logging out after combat');
 
-  WriteLn('========================================');
-  WriteLn('    Gemstone Crab Slayer   ');
-  WriteLn('    Revision: ' + {$MACRO SCRIPT_REVISION});
-  WriteLn('    Elixer v' + ELIXER_VERSION);
-  WriteLn('========================================');
+  progress.Print();
 end;
 
 procedure GemStoneCrabSlayer.Init(MaxActions: UInt32; MaxTime: UInt64); override;
@@ -6005,15 +5994,15 @@ begin
 
   if (CompareVersions(Self.SRLTVersion, '7.21.1') < 0) then
   begin
-    WriteLn('[FAILSAFE] ERROR: SRL-T version ', Self.SRLTVersion, ' is below required version 7.21.1');
-    WriteLn('Please update SRL-T to version 7.21.1 or higher using Elixer');
+    WriteLn(SRL.LogPrefix('Failsafe'), 'ERROR: SRL-T version ', Self.SRLTVersion, ' is below required version 7.21.1');
+    WriteLn(SRL.LogPrefix('Script'), 'Please update SRL-T to version 7.21.1 or higher using Elixer');
     TerminateScript('SRL-T version too old');
   end;
 
   if (CompareVersions(Self.LibVersion, '20.3.8') < 0) then
   begin
-    WriteLn('ERROR: library version ', Self.LibVersion, ' is below required version 20.3.8');
-    WriteLn('Please update the library to version 20.3.8 or higher');
+    WriteLn(SRL.LogPrefix('Script'), 'ERROR: library version ', Self.LibVersion, ' is below required version 20.3.8');
+    WriteLn(SRL.LogPrefix('Script'), 'Please update the library to version 20.3.8 or higher');
     TerminateScript('Library version too old');
   end;
 
@@ -6021,20 +6010,20 @@ begin
   // Failsafe for no worlds.
   if Length(Login.GetPlayer().Worlds) = 0 then
   begin
-    writeln('Worlds List Contains: ', Length(Login.GetPlayer().Worlds));
-    WriteLn('[FAILSAFE] ERROR: You have no worlds in your worlds list!');
-    WriteLn('Ensure you have pressed "UPDATE ACCOUNT" after adding your account and worlds in the GUI.');
-    WriteLn('You must have at least one world in your worlds list to use this script.');
+    WriteLn(SRL.LogPrefix('Script'), 'Worlds List Contains: ', Length(Login.GetPlayer().Worlds));
+    WriteLn(SRL.LogPrefix('Failsafe'), 'ERROR: You have no worlds in your worlds list!');
+    WriteLn(SRL.LogPrefix('Script'), 'Ensure you have pressed "UPDATE ACCOUNT" after adding your account and worlds in the GUI.');
+    WriteLn(SRL.LogPrefix('Script'), 'You must have at least one world in your worlds list to use this script.');
     TerminateScript('Worlds list is empty');
   end;
 
   if (GameClient.Mode <> EClientMode.FIXED) then
   begin
-    WriteLn('[FAILSAFE] ERROR: You are not using the FIXED CLASSIC screen mode. FIXED CLASSIC mode is the only supported mode for this script.');
+    WriteLn(SRL.LogPrefix('Failsafe'), 'ERROR: You are not using the FIXED CLASSIC screen mode. FIXED CLASSIC mode is the only supported mode for this script.');
     TerminateScript('Screen mode not supported');
   end;
 
-  writeln('[MAP]Setting up map');
+  WriteLn(SRL.LogPrefix('Map'), 'Setting up map');
   Map.SetupChunkEx([18, 49, 27, 47], [0, 1, 2]);
   Self.SetupObjects();
   Objects.Setup(Map.Objects(), @Map.Walker);
@@ -6097,12 +6086,12 @@ begin
         Self.HadPrayerAtStart := Inventory.ContainsAny(CONSUMABLE_ARRAYS[EConsumable.PRAYER]);
         Self.PrayFlickEnabled := True;
         Self.PrayFlickTimer.Setup(RandomRange(40000, 50000));
-        WriteLn('[PRAYER] Prayer flicking enabled - will flick Rapid Heal to prevent HP regeneration');
+        WriteLn(SRL.LogPrefix('Prayer'), 'Prayer flicking enabled - will flick Rapid Heal to prevent HP regeneration');
         QuickPrayer.SelectPrayer(EPrayer.RAPID_HEAL);
       end
       else
       begin
-        WriteLn('[PRAYER] Prayer flicking disabled - prayer level too low');
+        WriteLn(SRL.LogPrefix('Prayer'), 'Prayer flicking disabled - prayer level too low');
         Self.PrayFlickEnabled := False;
       end;
     end
@@ -6111,12 +6100,12 @@ begin
       Self.HadPrayerAtStart := Inventory.ContainsAny(CONSUMABLE_ARRAYS[EConsumable.PRAYER]);
       Self.PrayFlickEnabled := True;
       Self.PrayFlickTimer.Setup(RandomRange(40000, 50000));
-      WriteLn('[PRAYER] Prayer flicking enabled - will flick Rapid Heal to prevent HP regeneration');
+      WriteLn(SRL.LogPrefix('Prayer'), 'Prayer flicking enabled - will flick Rapid Heal to prevent HP regeneration');
     end;
   end
   else
   begin
-    WriteLn('[PRAYER] Prayer flicking disabled');
+    WriteLn(SRL.LogPrefix('Prayer'), 'Prayer flicking disabled');
     Self.PrayFlickEnabled := False;
   end;
 
@@ -6129,11 +6118,11 @@ begin
   Self.UseDragonBattleaxe := USEDRAGONBATTLEAXEGUI and Inventory.ContainsItem('Dragon battleaxe');
   if Self.UseDragonBattleaxe then
   begin
-    WriteLn('Dragon Battleaxe enabled - special attack boost enabled!');
+    WriteLn(SRL.LogPrefix('Script'), 'Dragon Battleaxe enabled - special attack boost enabled!');
   end
   else if USEDRAGONBATTLEAXEGUI then
   begin
-    WriteLn('Dragon Battleaxe enabled but no item found in inventory - disabled');
+    WriteLn(SRL.LogPrefix('Script'), 'Dragon Battleaxe enabled but no item found in inventory - disabled');
   end;
 
   Self.SpecialAttackEnabled := USESPECIALATTACKSGUI and not USEDRAGONBATTLEAXEGUI;
@@ -6147,22 +6136,22 @@ begin
   Self.RangedMode := RANGEDMODEGUI;
 
   if Self.RangedMode then
-    WriteLn('[RANGED] Ranged mode enabled - will wait 2-4 seconds before entering the cave');
+    WriteLn(SRL.LogPrefix('Ranged'), 'Ranged mode enabled - will wait 2-4 seconds before entering the cave');
 
   if Self.UseQuickPrayers then
   begin
-    WriteLn('[PRAYER] Quick prayers enabled - Checking for prayer potions.');
+    WriteLn(SRL.LogPrefix('Prayer'), 'Quick prayers enabled - Checking for prayer potions.');
     Self.HadPrayerAtStart := Inventory.ContainsAny(CONSUMABLE_ARRAYS[EConsumable.PRAYER]);
   end;
 
   if USEDRAGONBATTLEAXEGUI then
   begin
     Self.SpecialAttackEnabled := False;
-    WriteLn('[SPECIAL] Special attacks disabled - using Dragon Battleaxe mode');
+    WriteLn(SRL.LogPrefix('Special'), 'Special attacks disabled - using Dragon Battleaxe mode');
   end
   else if USESPECIALATTACKSGUI then
   begin
-    WriteLn('[SPECIAL] Special attack weapon detected - special attacks enabled');
+    WriteLn(SRL.LogPrefix('Special'), 'Special attack weapon detected - special attacks enabled');
   end
   else
   begin
@@ -6174,13 +6163,13 @@ begin
   begin
     if not Magic.IsSpellBook(ESpellBook.Standard) then
     begin
-      WriteLn('ERROR: Bolt enchanting enabled but not on standard spellbook!');
-      WriteLn('Please switch to the standard spellbook to use bolt enchanting.');
+      WriteLn(SRL.LogPrefix('Script'), 'ERROR: Bolt enchanting enabled but not on standard spellbook!');
+      WriteLn(SRL.LogPrefix('Script'), 'Please switch to the standard spellbook to use bolt enchanting.');
       ENABLEBOLTENCHANTING := False;
     end
     else
     begin
-      WriteLn('Bolt enchanting enabled - will enchant bolts during combat');
+      WriteLn(SRL.LogPrefix('Script'), 'Bolt enchanting enabled - will enchant bolts during combat');
     end;
   end;
 
@@ -6218,7 +6207,7 @@ begin
   Self.SpecPendingSince := 0;
   Self.SpecPendingLevel := 0;
 
-  WriteLn('[ANTIBAN] Food threshold: ', Self.FoodHPThreshold, ' HP, Prayer threshold: ', Self.PrayerThreshold, '%');
+  WriteLn(SRL.LogPrefix('Antiban'), 'Food threshold: ', Self.FoodHPThreshold, ' HP, Prayer threshold: ', Self.PrayerThreshold, '%');
 
   Self.FailedBankItems := [];
   Self.ConsecutiveXPFailures := 0;
@@ -6229,27 +6218,27 @@ begin
 
   if ENABLEFARMRUNS then
   begin
-    WriteLn('[FARM] Setting up farm runs... Please wait...');
+    WriteLn(SRL.LogPrefix('Farm'), 'Setting up farm runs... Please wait...');
     Self.FarmRunInProgress := False;
     ScriptWalker := nil;
     FarmRunner.Init();
-    WriteLn('[FARM] Farm runs setup completed.');
+    WriteLn(SRL.LogPrefix('Farm'), 'Farm runs setup completed.');
   end
   else
   begin
-    WriteLn('[FARM] Farm runs disabled');
+    WriteLn(SRL.LogPrefix('Farm'), 'Farm runs disabled');
   end;
 
   if BIRDHOUSEENABLED then
   begin
-    WriteLn('[BIRDHOUSE] Setting up birdhouse runs... Please wait...');
+    WriteLn(SRL.LogPrefix('Birdhouse'), 'Setting up birdhouse runs... Please wait...');
     Self.BirdhouseRunInProgress := False;
     BirdHouseRunner.Init();
-    WriteLn('[BIRDHOUSE] Birdhouse runs setup completed.');
+    WriteLn(SRL.LogPrefix('Birdhouse'), 'Birdhouse runs setup completed.');
   end
   else
   begin
-    WriteLn('[BIRDHOUSE] Birdhouse runs disabled');
+    WriteLn(SRL.LogPrefix('Birdhouse'), 'Birdhouse runs disabled');
   end;
 
   if GameClient.RemoteInput.IsSetup() then
@@ -6257,19 +6246,19 @@ begin
 
   if ENABLEFARMRUNS and FarmRunner.StartWithRun then
   begin
-    WriteLn('[FARM] Doing first farm run...');
+    WriteLn(SRL.LogPrefix('Farm'), 'Doing first farm run...');
     Self.RunFarmRunCycle();
-    WriteLn('[FARM] First farm run completed');
+    WriteLn(SRL.LogPrefix('Farm'), 'First farm run completed');
   end;
 
   if BIRDHOUSEENABLED and BirdHouseRunner.CanDoBirdHouseRun() then
   begin
-    WriteLn('[BIRDHOUSE] Doing first birdhouse run...');
+    WriteLn(SRL.LogPrefix('Birdhouse'), 'Doing first birdhouse run...');
     Self.RunBirdhouseRunCycle();
-    WriteLn('[BIRDHOUSE] First birdhouse run completed');
+    WriteLn(SRL.LogPrefix('Birdhouse'), 'First birdhouse run completed');
   end;
 
-  writeln('Ranged mode: ', RANGEDMODE);
+  WriteLn(SRL.LogPrefix('Script'), 'Ranged mode: ', RANGEDMODE);
 end;
 
 procedure TFarmRun.OnStart(); override;
@@ -6278,7 +6267,7 @@ var
   bankTimeout: TCountdown;
   needFire, needEarth, needLaw: Boolean;
 begin
-  WriteLn('[FARM] OnStart: Preparing for farm run...');
+  WriteLn(SRL.LogPrefix('Farm'), 'OnStart: Preparing for farm run...');
 
   for I := 0 to High(Antiban.tasks) do
     Antiban.Tasks[I].Countdown.Pause;
@@ -6299,15 +6288,15 @@ begin
 
   if not Bank.IsOpen() then
   begin
-    WriteLn('[FARM] Error: Could not open bank after timeout');
+    WriteLn(SRL.LogPrefix('Farm'), 'Error: Could not open bank after timeout');
     Exit;
   end;
 
-  WriteLn('[FARM] OnStart: Depositing all items...');
+  WriteLn(SRL.LogPrefix('Farm'), 'OnStart: Depositing all items...');
   Bank.DepositAll();
 
   if not WaitUntil(Inventory.CountEmptySlots() = 28, 65, 5000) then
-    WriteLn('[FARM] Inventory is not empty after deposit???');
+    WriteLn(SRL.LogPrefix('Farm'), 'Inventory is not empty after deposit???');
 
   inherited;
 
@@ -6333,11 +6322,11 @@ begin
 
   if not Bank.IsOpen() then
   begin
-    WriteLn('[FARM] Error: Could not open bank to withdraw return runes');
+    WriteLn(SRL.LogPrefix('Farm'), 'Error: Could not open bank to withdraw return runes');
     Exit;
   end;
 
-  WriteLn('[FARM] OnStart: Withdrawing return runes (1 fire, 1 earth, 2 law)');
+  WriteLn(SRL.LogPrefix('Farm'), 'OnStart: Withdrawing return runes (1 fire, 1 earth, 2 law)');
   if needFire then
     GemStoneCrabBot.WithdrawHelper('Fire rune', 1);
   if needEarth then
@@ -6362,31 +6351,31 @@ var
 begin
   if Map.Position.InBox(TAL_TEKLAN_BOX) then
   begin
-    WriteLn('[RUN] Already in Tal Teklan - skipping Renu interaction');
+    WriteLn(SRL.LogPrefix('Run'), 'Already in Tal Teklan - skipping Renu interaction');
     Exit(True);
   end;
 
   renuSuccess := False;
   for renuAttempts := 1 to MAX_RENU_ATTEMPTS do
   begin
-    WriteLn('[RUN] Renu interaction attempt ', renuAttempts, '/', MAX_RENU_ATTEMPTS);
+    WriteLn(SRL.LogPrefix('Run'), 'Renu interaction attempt ', renuAttempts, '/', MAX_RENU_ATTEMPTS);
     try
       SRL.FindColors(GreenTPA, CTS2(7828822, 3, 0.03, 0.02), TRAVEL_MAP_BOX);
       if GreenTPA.Len > 0 then
       begin
-        WriteLn('[RUN] Travel map open');
+        WriteLn(SRL.LogPrefix('Run'), 'Travel map open');
       end
       else
       begin
         if Self.Renu.WalkClick then
         begin
-          WriteLn('[RUN] Clicked Renu - waiting for travel map');
+          WriteLn(SRL.LogPrefix('Run'), 'Clicked Renu - waiting for travel map');
           Wait(Random(1200, 1800));
           SRL.FindColors(GreenTPA, CTS2(7828822, 3, 0.03, 0.02), TRAVEL_MAP_BOX);
         end
         else
         begin
-          WriteLn('[RUN] Failed to click Renu - attempt ', renuAttempts);
+          WriteLn(SRL.LogPrefix('Run'), 'Failed to click Renu - attempt ', renuAttempts);
           GreenTPA := [];
         end;
       end;
@@ -6394,33 +6383,33 @@ begin
       if GreenTPA.Len > 0 then
       begin
         Mouse.Move(GreenTPA.Mean);
-        writeln('Uptext is: ', MainScreen.GetUpText());
+        WriteLn(SRL.LogPrefix('Script'), 'Uptext is: ', MainScreen.GetUpText());
         if MainScreen.IsUpText(['Tal Teklan']) then
         begin
           Mouse.Click(MOUSE_LEFT);
-          WriteLn('[RUN] Selected Tal Teklan on travel map - waiting for arrival');
+          WriteLn(SRL.LogPrefix('Run'), 'Selected Tal Teklan on travel map - waiting for arrival');
           if WaitUntil(Map.Position.InBox(TAL_TEKLAN_BOX), 65, RENU_TRAVEL_TIMEOUT) then
           begin
             renuSuccess := True;
-            WriteLn('[RUN] Successfully traveled to Tal Teklan');
+            WriteLn(SRL.LogPrefix('Run'), 'Successfully traveled to Tal Teklan');
             Break;
           end
           else
-            WriteLn('[RUN] Travel map clicked but position failed - attempt ', renuAttempts);
+            WriteLn(SRL.LogPrefix('Run'), 'Travel map clicked but position failed - attempt ', renuAttempts);
         end
         else
-          WriteLn('[RUN] Travel map found but Tal Teklan uptext not found - attempt ', renuAttempts);
+          WriteLn(SRL.LogPrefix('Run'), 'Travel map found but Tal Teklan uptext not found - attempt ', renuAttempts);
       end
       else if GreenTPA.Len = 0 then
-        WriteLn('[RUN] Travel map not found - attempt ', renuAttempts);
+        WriteLn(SRL.LogPrefix('Run'), 'Travel map not found - attempt ', renuAttempts);
     except
-      WriteLn('[RUN] Exception during Renu interaction - attempt ', renuAttempts);
+      WriteLn(SRL.LogPrefix('Run'), 'Exception during Renu interaction - attempt ', renuAttempts);
     end;
 
     if Map.Position.InBox(TAL_TEKLAN_BOX) then
     begin
       renuSuccess := True;
-      WriteLn('[RUN] Successfully traveled back to Tal Teklan');
+      WriteLn(SRL.LogPrefix('Run'), 'Successfully traveled back to Tal Teklan');
       Break;
     end;
 
@@ -6436,7 +6425,7 @@ begin
     else
     begin
       Map.DebugPosition();
-      WriteLn('[RUN] ERROR: Failed to travel back to Tal Teklan after ', MAX_RENU_ATTEMPTS, ' attempts');
+      WriteLn(SRL.LogPrefix('Run'), 'ERROR: Failed to travel back to Tal Teklan after ', MAX_RENU_ATTEMPTS, ' attempts');
     end;
   end;
 
@@ -6450,43 +6439,43 @@ var
   bankAttempts, I: Int32;
   bankSuccess: Boolean;
 begin
-  WriteLn('[RUN] Opening bank after run.');
+  WriteLn(SRL.LogPrefix('Run'), 'Opening bank after run.');
   bankSuccess := False;
   for bankAttempts := 1 to MAX_BANK_ATTEMPTS do
   begin
-    WriteLn('[RUN] Bank opening attempt ', bankAttempts, '/', MAX_BANK_ATTEMPTS);
+    WriteLn(SRL.LogPrefix('Run'), 'Bank opening attempt ', bankAttempts, '/', MAX_BANK_ATTEMPTS);
 
     if Banks.WalkOpen() then
     begin
       bankSuccess := True;
-      WriteLn('[RUN] Bank opened successfully on attempt ', bankAttempts);
+      WriteLn(SRL.LogPrefix('Run'), 'Bank opened successfully on attempt ', bankAttempts);
       Break;
     end;
 
     if bankAttempts < MAX_BANK_ATTEMPTS then
     begin
-      WriteLn('[RUN] Bank opening failed, rotating camera and retrying...');
+      WriteLn(SRL.LogPrefix('Run'), 'Bank opening failed, rotating camera and retrying...');
       Antiban.RandomRotate();
     end;
   end;
 
   if not bankSuccess then
   begin
-    WriteLn('[RUN] ERROR: Failed to open bank after ', MAX_BANK_ATTEMPTS, ' attempts - going back to fight crab');
+    WriteLn(SRL.LogPrefix('Run'), 'ERROR: Failed to open bank after ', MAX_BANK_ATTEMPTS, ' attempts - going back to fight crab');
     Self.BankingDisabled := True;
     Exit;
   end;
 
-  WriteLn('[RUN] Bank opened successfully - depositing all items');
+  WriteLn(SRL.LogPrefix('Run'), 'Bank opened successfully - depositing all items');
 
   if Bank.DepositAll() then
-    WriteLn('[RUN] Successfully deposited all inventory items')
+    WriteLn(SRL.LogPrefix('Run'), 'Successfully deposited all inventory items')
   else
-    WriteLn('[RUN] WARNING: Failed to deposit all items - continuing anyway');
+    WriteLn(SRL.LogPrefix('Run'), 'WARNING: Failed to deposit all items - continuing anyway');
 
   Wait(700, 1000);
 
-  WriteLn('[RUN] Withdrawing normal loadout using HandleBankItems...');
+  WriteLn(SRL.LogPrefix('Run'), 'Withdrawing normal loadout using HandleBankItems...');
 
   Self.HandleBankItems();
 
@@ -6506,7 +6495,7 @@ begin
   if not Inventory.ContainsAny(Nests) then
     Exit;
 
-  WriteLn('[BIRDHOUSE] Searching bird nests');
+  WriteLn(SRL.LogPrefix('Birdhouse'), 'Searching bird nests');
   while Inventory.ContainsAny(Nests) and not Inventory.IsFull() do
   begin
     for i := 0 to High(Nests) do
@@ -6532,30 +6521,30 @@ var
   teleportAttempts: Int32;
   teleportSuccess: Boolean;
 begin
-  WriteLn('[FARM] OnComplete: Farm run completed - returning to mr crabs');
+  WriteLn(SRL.LogPrefix('Farm'), 'OnComplete: Farm run completed - returning to mr crabs');
 
   if Map.Position.InBox(TAL_TEKLAN_BOX) then
-    WriteLn('[FARM] Already in Tal Teklan - skipping return teleport')
+    WriteLn(SRL.LogPrefix('Farm'), 'Already in Tal Teklan - skipping return teleport')
   else
   begin
     teleportSuccess := False;
     for teleportAttempts := 1 to MAX_TELEPORT_ATTEMPTS do
     begin
-      WriteLn('[FARM] Teleport attempt ', teleportAttempts, '/', MAX_TELEPORT_ATTEMPTS);
+      WriteLn(SRL.LogPrefix('Farm'), 'Teleport attempt ', teleportAttempts, '/', MAX_TELEPORT_ATTEMPTS);
 
       if Magic.CastSpell(ESpell.CIVITAS_ILLA_FORTIS_TELEPORT) then
       begin
         if WaitUntil(Map.Position.InBox(CIVITAS_BOX), 65, CIVITAS_TELEPORT_TIMEOUT) then
         begin
           teleportSuccess := True;
-          WriteLn('[FARM] Successfully teleported to Civitas Illa Fortis');
+          WriteLn(SRL.LogPrefix('Farm'), 'Successfully teleported to Civitas Illa Fortis');
           Break;
         end
         else
-          WriteLn('[FARM] Teleport completed but position not in box - attempt ', teleportAttempts);
+          WriteLn(SRL.LogPrefix('Farm'), 'Teleport completed but position not in box - attempt ', teleportAttempts);
       end
       else
-        WriteLn('[FARM] Failed to cast teleport spell - attempt ', teleportAttempts);
+        WriteLn(SRL.LogPrefix('Farm'), 'Failed to cast teleport spell - attempt ', teleportAttempts);
 
       if teleportAttempts < MAX_TELEPORT_ATTEMPTS then
         Wait(Random(1000, 2000));
@@ -6563,7 +6552,7 @@ begin
 
     if not teleportSuccess then
     begin
-      WriteLn('[FARM] ERROR: Failed to teleport to Civitas Illa Fortis after ', MAX_TELEPORT_ATTEMPTS, ' attempts');
+      WriteLn(SRL.LogPrefix('Farm'), 'ERROR: Failed to teleport to Civitas Illa Fortis after ', MAX_TELEPORT_ATTEMPTS, ' attempts');
       TerminateScript('Teleport failure - unable to return from farm run');
     end;
 
@@ -6571,11 +6560,11 @@ begin
       TerminateScript('Renu travel failure');
   end;
 
-  WriteLn('[FARM] OnComplete: Successfully returned - farm run complete');
+  WriteLn(SRL.LogPrefix('Farm'), 'OnComplete: Successfully returned - farm run complete');
 
   GemStoneCrabBot.FinishRunAtBank();
 
-  WriteLn('[FARM] Farm run complete - returning to fight CRAB');
+  WriteLn(SRL.LogPrefix('Farm'), 'Farm run complete - returning to fight CRAB');
 end;
 
 // Custom birdhouse function to use reset option
@@ -6725,7 +6714,7 @@ var
   I: Int32;
   bankTimeout: TCountdown;
 begin
-  WriteLn('[BIRDHOUSE] OnStart: Preparing for birdhouse run...');
+  WriteLn(SRL.LogPrefix('Birdhouse'), 'OnStart: Preparing for birdhouse run...');
 
   for I := 0 to High(Antiban.tasks) do
     Antiban.Tasks[I].Countdown.Pause;
@@ -6753,20 +6742,20 @@ begin
 
   if not Bank.IsOpen() then
   begin
-    WriteLn('[BIRDHOUSE] Error: Could not open bank after timeout, disabling birdhouse runs');
+    WriteLn(SRL.LogPrefix('Birdhouse'), 'Error: Could not open bank after timeout, disabling birdhouse runs');
     BirdHouseRunner.IsDisabled := True;
     Exit(False);
   end;
 
-  WriteLn('[BIRDHOUSE] OnStart: Depositing all items...');
+  WriteLn(SRL.LogPrefix('Birdhouse'), 'OnStart: Depositing all items...');
   Bank.DepositAll();
 
   if not WaitUntil(Inventory.CountEmptySlots() = 28, 65, 5000) then
-    WriteLn('[BIRDHOUSE] Inventory is not empty after deposit???');
+    WriteLn(SRL.LogPrefix('Birdhouse'), 'Inventory is not empty after deposit???');
 
   if not Self.WithdrawNextRun() then
   begin
-    WriteLn('[BIRDHOUSE] Failed to get birdhouse run items from bank, disabling birdhouse runs.');
+    WriteLn(SRL.LogPrefix('Birdhouse'), 'Failed to get birdhouse run items from bank, disabling birdhouse runs.');
     BirdHouseRunner.IsDisabled := True;
     Bank.DepositAll();
     Exit(False);
@@ -6774,14 +6763,14 @@ begin
 
   if BHRETURNMETHOD = 'Runes' then
   begin
-    WriteLn('[BIRDHOUSE] Withdrawing return runes (1 fire, 1 earth, 2 law)');
+    WriteLn(SRL.LogPrefix('Birdhouse'), 'Withdrawing return runes (1 fire, 1 earth, 2 law)');
     GemStoneCrabBot.WithdrawHelper('Fire rune', 1);
     GemStoneCrabBot.WithdrawHelper('Earth rune', 1);
     GemStoneCrabBot.WithdrawHelper('Law rune', 2);
   end
   else
   begin
-    WriteLn('[BIRDHOUSE] Withdrawing return item: Perfected quetzal whistle(i)');
+    WriteLn(SRL.LogPrefix('Birdhouse'), 'Withdrawing return item: Perfected quetzal whistle(i)');
     GemStoneCrabBot.WithdrawHelper('Perfected quetzal whistle(i)', 1);
   end;
 
@@ -6807,7 +6796,7 @@ var
   GreenTPA: TPointArray;
   nestStage: Int32;
 begin
-  WriteLn('[BIRDHOUSE] OnComplete: Birdhouse run completed - returning to Tal Teklan');
+  WriteLn(SRL.LogPrefix('Birdhouse'), 'OnComplete: Birdhouse run completed - returning to Tal Teklan');
 
   ScriptWalker := @BirdHouseRunner.RSW;
 
@@ -6819,27 +6808,27 @@ begin
     GemStoneCrabBot.OpenBirdNests();
 
   if Map.Position.InBox(TAL_TEKLAN_BOX) then
-    WriteLn('[BIRDHOUSE] Already in Tal Teklan - skipping return teleport')
+    WriteLn(SRL.LogPrefix('Birdhouse'), 'Already in Tal Teklan - skipping return teleport')
   else if BHRETURNMETHOD = 'Runes' then
   begin
     teleportSuccess := False;
     for teleportAttempts := 1 to MAX_TELEPORT_ATTEMPTS do
     begin
-      WriteLn('[BIRDHOUSE] Teleport attempt ', teleportAttempts, '/', MAX_TELEPORT_ATTEMPTS);
+      WriteLn(SRL.LogPrefix('Birdhouse'), 'Teleport attempt ', teleportAttempts, '/', MAX_TELEPORT_ATTEMPTS);
 
       if Magic.CastSpell(ESpell.CIVITAS_ILLA_FORTIS_TELEPORT) then
       begin
         if WaitUntil(Map.Position.InBox(CIVITAS_BOX), 65, CIVITAS_TELEPORT_TIMEOUT) then
         begin
           teleportSuccess := True;
-          WriteLn('[BIRDHOUSE] Successfully teleported to Civitas Illa Fortis');
+          WriteLn(SRL.LogPrefix('Birdhouse'), 'Successfully teleported to Civitas Illa Fortis');
           Break;
         end
         else
-          WriteLn('[BIRDHOUSE] Teleport completed but position not in box - attempt ', teleportAttempts);
+          WriteLn(SRL.LogPrefix('Birdhouse'), 'Teleport completed but position not in box - attempt ', teleportAttempts);
       end
       else
-        WriteLn('[BIRDHOUSE] Failed to cast teleport spell - attempt ', teleportAttempts);
+        WriteLn(SRL.LogPrefix('Birdhouse'), 'Failed to cast teleport spell - attempt ', teleportAttempts);
 
       if teleportAttempts < MAX_TELEPORT_ATTEMPTS then
         Wait(Random(1000, 2000));
@@ -6847,7 +6836,7 @@ begin
 
     if not teleportSuccess then
     begin
-      WriteLn('[BIRDHOUSE] ERROR: Failed to teleport to Civitas Illa Fortis after ', MAX_TELEPORT_ATTEMPTS, ' attempts');
+      WriteLn(SRL.LogPrefix('Birdhouse'), 'ERROR: Failed to teleport to Civitas Illa Fortis after ', MAX_TELEPORT_ATTEMPTS, ' attempts');
       TerminateScript('Teleport failure - unable to return from birdhouse run');
     end;
 
@@ -6862,27 +6851,27 @@ begin
     if nestStage = 2 then
       GemStoneCrabBot.OpenBirdNests();
 
-    WriteLn('[BIRDHOUSE] Blowing Perfected quetzal whistle(i) to open travel map');
+    WriteLn(SRL.LogPrefix('Birdhouse'), 'Blowing Perfected quetzal whistle(i) to open travel map');
     if not Inventory.ClickItem('Perfected quetzal whistle(i)', 'Signal') then
     begin
-      WriteLn('[BIRDHOUSE] ERROR: Failed to blow Perfected quetzal whistle(i)');
+      WriteLn(SRL.LogPrefix('Birdhouse'), 'ERROR: Failed to blow Perfected quetzal whistle(i)');
       TerminateScript('Quetzal whistle failure - unable to return from birdhouse run');
     end;
 
     if not WaitUntil(SRL.FindColors(GreenTPA, CTS2(7828822, 3, 0.03, 0.02), TRAVEL_MAP_BOX) > 0, 100, 8000) then
-      WriteLn('[BIRDHOUSE] Travel map not detected yet after blowing whistle - falling back to Renu logic');
+      WriteLn(SRL.LogPrefix('Birdhouse'), 'Travel map not detected yet after blowing whistle - falling back to Renu logic');
 
     if not GemStoneCrabBot.SelectTalTeklanOnTravelMap() then
       TerminateScript('Quetzal travel failure');
   end;
 
-  WriteLn('[BIRDHOUSE] OnComplete: Successfully returned to Tal Teklan');
+  WriteLn(SRL.LogPrefix('Birdhouse'), 'OnComplete: Successfully returned to Tal Teklan');
 
   GemStoneCrabBot.OpenBirdNests();
 
   GemStoneCrabBot.FinishRunAtBank();
 
-  WriteLn('[BIRDHOUSE] Birdhouse run complete - returning to fight CRAB');
+  WriteLn(SRL.LogPrefix('Birdhouse'), 'Birdhouse run complete - returning to fight CRAB');
 end;
 
 procedure GemStoneCrabSlayer.DetectLeaguesPlayer();
@@ -6891,7 +6880,7 @@ const
 begin
   Self.IsLeagues := SRL.CountColor(CTS2(2162432, 1, 0.01, 0.01), NAME_LINE_BOX) > 1;
   if Self.IsLeagues then
-    WriteLn('[LEAGUES] Leagues player detected')
+    WriteLn(SRL.LogPrefix('Leagues'), 'Leagues player detected')
 end;
 
 function GemStoneCrabSlayer.SafeReadXPBar(): Integer;
@@ -6926,7 +6915,7 @@ begin
     // Check if XP bar is open because it was randomly closing??
     if not XPBar.IsOpen() then
     begin
-      WriteLn('XP bar not open, attempting to open...');
+      WriteLn(SRL.LogPrefix('Script'), 'XP bar not open, attempting to open...');
       XPBar.Open();
       Wait(500 + Random(500));
     end;
@@ -6935,12 +6924,12 @@ begin
 
     if XPValue <= 0 then
     begin
-      WriteLn('Invalid XP reading: ', XPValue, ' (zero or negative)');
+      WriteLn(SRL.LogPrefix('Script'), 'Invalid XP reading: ', XPValue, ' (zero or negative)');
       //Self.TakeScreenshot('XP_Invalid_Zero_Negative_' + IntToStr(XPValue));
     end
     else if XPValue < 500 then
     begin
-      WriteLn('Invalid XP reading: ', XPValue, ' (too low)');
+      WriteLn(SRL.LogPrefix('Script'), 'Invalid XP reading: ', XPValue, ' (too low)');
       //Self.TakeScreenshot('XP_Invalid_TooLow_' + IntToStr(XPValue));
     end
     else if (PreviousValidXP > 0) then
@@ -6962,12 +6951,12 @@ begin
 
         if XPDifference > MaxPossibleGain then
         begin
-          WriteLn('Invalid XP reading: ', XPValue, ' (impossible gain of ', XPDifference, ' XP in ', Round(TimeSinceLastRead/1000), 's)');
+          WriteLn(SRL.LogPrefix('Script'), 'Invalid XP reading: ', XPValue, ' (impossible gain of ', XPDifference, ' XP in ', Round(TimeSinceLastRead/1000), 's)');
           //Self.TakeScreenshot('XP_Invalid_ImpossibleGain_' + IntToStr(XPDifference) + 'XP');
         end
         else if XPDifference < -1000 then
         begin
-          WriteLn('Invalid XP reading: ', XPValue, ' (impossible loss of ', Abs(XPDifference), ' XP)');
+          WriteLn(SRL.LogPrefix('Script'), 'Invalid XP reading: ', XPValue, ' (impossible loss of ', Abs(XPDifference), ' XP)');
           //Self.TakeScreenshot('XP_Invalid_ImpossibleLoss_' + IntToStr(Abs(XPDifference)) + 'XP');
         end
         else
@@ -6989,13 +6978,13 @@ begin
     begin
       if AttemptCount < 3 then
       begin
-        WriteLn('Rotating camera for xp bar. Is your XP bar visible?!?!');
+        WriteLn(SRL.LogPrefix('Script'), 'Rotating camera for xp bar. Is your XP bar visible?!?!');
         Antiban.RandomRotate();
         Wait(500 + Random(1000));
       end
       else
       begin
-        WriteLn('Waiting before retry...');
+        WriteLn(SRL.LogPrefix('Script'), 'Waiting before retry...');
         Wait(1000 + Random(2000));
       end;
     end;
@@ -7004,14 +6993,14 @@ begin
   if not ValidReading then
   begin
     Inc(Self.ConsecutiveXPFailures);
-    WriteLn('Failed to get valid XP reading after 5 attempts. Consecutive failures: ', Self.ConsecutiveXPFailures);
+    WriteLn(SRL.LogPrefix('Script'), 'Failed to get valid XP reading after 5 attempts. Consecutive failures: ', Self.ConsecutiveXPFailures);
 
     if Self.ConsecutiveXPFailures >= 10 then
     begin
-      WriteLn('CRITICAL ERROR: XP bar reading failed!');
-      WriteLn('XP bar setup must be wrong. Please check your XP bar configuration.');
-      WriteLn('Ensure you have run settings searcher and your XP Bar is setup correctly.');
-      WriteLn('Terminating script.');
+      WriteLn(SRL.LogPrefix('Script'), 'CRITICAL ERROR: XP bar reading failed!');
+      WriteLn(SRL.LogPrefix('Script'), 'XP bar setup must be wrong. Please check your XP bar configuration.');
+      WriteLn(SRL.LogPrefix('Script'), 'Ensure you have run settings searcher and your XP Bar is setup correctly.');
+      WriteLn(SRL.LogPrefix('Script'), 'Terminating script.');
       Self.TakeScreenshot('XP_Bar_Setup_Error');
       TerminateScript();
     end;
@@ -7028,7 +7017,7 @@ procedure GemStoneCrabSlayer.RunFarmRunCycle();
 begin
   Self.InCombat := False;
   Self.IsAttacking := False;
-  WriteLn('[FARM] Starting farm run...');
+  WriteLn(SRL.LogPrefix('Farm'), 'Starting farm run...');
   Self.FarmRunInProgress := True;
 
   if GameClient.RemoteInput.IsSetup() then
@@ -7039,14 +7028,14 @@ begin
   FarmRunner.DoFarmRun();
 
   Self.FarmRunInProgress := False;
-  WriteLn('[FARM] Farm run completed');
+  WriteLn(SRL.LogPrefix('Farm'), 'Farm run completed');
 end;
 
 procedure GemStoneCrabSlayer.RunBirdhouseRunCycle();
 begin
   Self.InCombat := False;
   Self.IsAttacking := False;
-  WriteLn('[BIRDHOUSE] Starting birdhouse run...');
+  WriteLn(SRL.LogPrefix('Birdhouse'), 'Starting birdhouse run...');
   Self.BirdhouseRunInProgress := True;
 
   if GameClient.RemoteInput.IsSetup() then
@@ -7057,7 +7046,7 @@ begin
   BirdHouseRunner.DoBirdHouseRun();
 
   Self.BirdhouseRunInProgress := False;
-  WriteLn('[BIRDHOUSE] Birdhouse run completed');
+  WriteLn(SRL.LogPrefix('Birdhouse'), 'Birdhouse run completed');
 end;
 
 procedure GemStoneCrabSlayer.Run(MaxActions: UInt32; MaxTime: UInt64);
@@ -7104,7 +7093,7 @@ begin
     begin
       Self.TakeScreenshot('_PlayerDeath');
       WaitUntil(Minimap.PercentBlack() < 20, 65, 10000);
-      WriteLn('PLAYER HAS DIED! Terminating script');
+      WriteLn(SRL.LogPrefix('Script'), 'PLAYER HAS DIED! Terminating script');
 
       if ENABLEWEBHOOKS then
       begin
@@ -7112,7 +7101,7 @@ begin
           Discord.Webhook.Content := '**PLAYER DEATH** :skull: Script detected player death and is terminating.';
           Discord.SendScreenshot(False);
         except
-          WriteLn('[Discord] Failed to send death notification');
+          WriteLn(SRL.LogPrefix('Discord'), 'Failed to send death notification');
         end;
       end;
       Logout.ClickLogout();
@@ -7122,7 +7111,7 @@ begin
     // Check for out of ammo
     if Self.IsOutOfAmmo() then
     begin
-      WriteLn('OUT OF AMMO DETECTED! Terminating script');
+      WriteLn(SRL.LogPrefix('Script'), 'OUT OF AMMO DETECTED! Terminating script');
       Self.TakeScreenshot('_OutOfAmmo');
 
       if ENABLEWEBHOOKS then
@@ -7131,7 +7120,7 @@ begin
           Discord.Webhook.Content := '**OUT OF AMMO** :warning: Out of ammo detected, terminating script.';
           Discord.SendScreenshot(False);
         except
-          WriteLn('[Discord] Failed to send out of ammo notification');
+          WriteLn(SRL.LogPrefix('Discord'), 'Failed to send out of ammo notification');
         end;
       end;
       Logout.ClickLogout();
@@ -7184,7 +7173,7 @@ begin
 
     if WL.Activity.IsFinished() then
       begin
-      WriteLn('No activity detected in 5 minutes! Shutting down.');
+      WriteLn(SRL.LogPrefix('Script'), 'No activity detected in 5 minutes! Shutting down.');
       TerminateScript('No activity detected in 5 minutes');
     end;
 
@@ -7192,7 +7181,7 @@ begin
 
     if StopAtLevel.ShouldStop(goalSkill, curLvl, goalLvl) then
     begin
-      WriteLn('LEVEL REACHED: ' + SKILLNAMES[goalSkill] + ' ' + ToStr(curLvl) + '/' + ToStr(goalLvl) + '. Terminating script');
+      WriteLn(SRL.LogPrefix('Script'), 'LEVEL REACHED: ' + SKILLNAMES[goalSkill] + ' ' + ToStr(curLvl) + '/' + ToStr(goalLvl) + '. Terminating script');
       Self.TakeScreenshot('_LevelReached');
 
       if ENABLEWEBHOOKS then
@@ -7201,7 +7190,7 @@ begin
           Discord.Webhook.Content := '**LEVEL REACHED** :tada: ' + SKILLNAMES[goalSkill] + ' hit ' + ToStr(curLvl) + '/' + ToStr(goalLvl) + '. Logging out.';
           Discord.SendScreenshot(False);
         except
-          WriteLn('[Discord] Failed to send stop at level notification');
+          WriteLn(SRL.LogPrefix('Discord'), 'Failed to send stop at level notification');
         end;
       end;
 
@@ -7219,7 +7208,7 @@ begin
       Discord.Webhook.Content += '**Script finished** :checkered_flag: Runtime: ' + SRL.MsToTime(GetTimeRunning(), Time_Short);
       Discord.Send();
     except
-      WriteLn('[Discord] Failed to send completion notification');
+      WriteLn(SRL.LogPrefix('Discord'), 'Failed to send completion notification');
     end;
   end;
 end;
@@ -7239,24 +7228,24 @@ begin
 
   if Minimap.PercentBlack() > 10 then
   begin
-    Writeln('Minimap is 10% Black, Are we in cave?');
+    WriteLn(SRL.LogPrefix('Script'), 'Minimap is 10% Black, Are we in cave?');
     WaitUntil(Minimap.PercentBlack() < 10, 65, 10000);
   end;
 
   Result := False;
   RetryCount := 0;
 
-  WriteLn('Finding nearest cave entrance...');
+  WriteLn(SRL.LogPrefix('Script'), 'Finding nearest cave entrance...');
 
   CurrentPos := Map.Position;
-  WriteLn('Current position: ', CurrentPos.X, ', ', CurrentPos.Y);
+  WriteLn(SRL.LogPrefix('Script'), 'Current position: ', CurrentPos.X, ', ', CurrentPos.Y);
 
   // Calculate distances to each cave
   NorthDistance := CurrentPos.DistanceTo(Point(1020, 37758));
   EastDistance := CurrentPos.DistanceTo(Point(1312, 37934));
   SouthDistance := CurrentPos.DistanceTo(Point(892, 38286));
 
-  //WriteLn('Cave distances - North: ', FloatToStr(NorthDistance), ', East: ', FloatToStr(EastDistance), ', South: ', FloatToStr(SouthDistance));
+  //WriteLn(SRL.LogPrefix('Script'), 'Cave distances - North: ', FloatToStr(NorthDistance), ', East: ', FloatToStr(EastDistance), ', South: ', FloatToStr(SouthDistance));
 
   // Find the closest cave
   if (NorthDistance <= EastDistance) and (NorthDistance <= SouthDistance) then
@@ -7264,84 +7253,84 @@ begin
     ClosestCave := CaveNorth;
     CaveName := 'North';
     ClosestDistance := NorthDistance;
-    //WriteLn('North cave is closest (', FloatToStr(NorthDistance), ' tiles)');
+    //WriteLn(SRL.LogPrefix('Script'), 'North cave is closest (', FloatToStr(NorthDistance), ' tiles)');
   end
   else if (EastDistance <= NorthDistance) and (EastDistance <= SouthDistance) then
   begin
     ClosestCave := CaveEast;
     CaveName := 'East';
     ClosestDistance := EastDistance;
-    //WriteLn('East cave is closest (', FloatToStr(EastDistance), ' tiles)');
+    //WriteLn(SRL.LogPrefix('Script'), 'East cave is closest (', FloatToStr(EastDistance), ' tiles)');
   end
   else
   begin
     ClosestCave := CaveSouth;
     CaveName := 'South';
     ClosestDistance := SouthDistance;
-    //WriteLn('South cave is closest (', FloatToStr(SouthDistance), ' tiles)');
+    //WriteLn(SRL.LogPrefix('Script'), 'South cave is closest (', FloatToStr(SouthDistance), ' tiles)');
   end;
 
   if ClosestDistance > 1000 then
   begin
-    WriteLn('WARNING: Closest cave is ', FloatToStr(ClosestDistance), ' tiles away - this is too far!');
+    WriteLn(SRL.LogPrefix('Script'), 'WARNING: Closest cave is ', FloatToStr(ClosestDistance), ' tiles away - this is too far!');
     
     if RetryCount = 0 then
     begin
       Antiban.RandomRotate();
       
       CurrentPos := Map.Position;
-      WriteLn('New position after rotate: ', CurrentPos.X, ', ', CurrentPos.Y);
+      WriteLn(SRL.LogPrefix('Script'), 'New position after rotate: ', CurrentPos.X, ', ', CurrentPos.Y);
       
       NorthDistance := CurrentPos.DistanceTo(Point(1020, 37758));
       EastDistance := CurrentPos.DistanceTo(Point(1312, 37934));
       SouthDistance := CurrentPos.DistanceTo(Point(892, 38286));
       
-      //WriteLn('Recalculated distances - North: ', FloatToStr(NorthDistance), ', East: ', FloatToStr(EastDistance), ', South: ', FloatToStr(SouthDistance));
+      //WriteLn(SRL.LogPrefix('Script'), 'Recalculated distances - North: ', FloatToStr(NorthDistance), ', East: ', FloatToStr(EastDistance), ', South: ', FloatToStr(SouthDistance));
       
       if (NorthDistance <= EastDistance) and (NorthDistance <= SouthDistance) then
       begin
         ClosestCave := CaveNorth;
         CaveName := 'North';
         ClosestDistance := NorthDistance;
-        WriteLn('North cave is now closest (', FloatToStr(NorthDistance), ' tiles)');
+        WriteLn(SRL.LogPrefix('Script'), 'North cave is now closest (', FloatToStr(NorthDistance), ' tiles)');
       end
       else if (EastDistance <= NorthDistance) and (EastDistance <= SouthDistance) then
       begin
         ClosestCave := CaveEast;
         CaveName := 'East';
         ClosestDistance := EastDistance;
-        WriteLn('East cave is now closest (', FloatToStr(EastDistance), ' tiles)');
+        WriteLn(SRL.LogPrefix('Script'), 'East cave is now closest (', FloatToStr(EastDistance), ' tiles)');
       end
       else
       begin
         ClosestCave := CaveSouth;
         CaveName := 'South';
         ClosestDistance := SouthDistance;
-        WriteLn('South cave is now closest (', FloatToStr(SouthDistance), ' tiles)');
+        WriteLn(SRL.LogPrefix('Script'), 'South cave is now closest (', FloatToStr(SouthDistance), ' tiles)');
       end;
       
       RetryCount := RetryCount + 1;
       
       if ClosestDistance > 1000 then
       begin
-        WriteLn('[MAP]Cave distance still > 1000 tiles after retry (', FloatToStr(ClosestDistance), ' tiles)');
+        WriteLn(SRL.LogPrefix('Map'), 'Cave distance still > 1000 tiles after retry (', FloatToStr(ClosestDistance), ' tiles)');
         Map.DebugPosition();
         TerminateScript('[MAP] Position error - Cave distance exceeds 1000 tiles. Please report this on Discord.');
       end;
     end
     else
     begin
-      WriteLn('[MAP]CRITICAL ERROR: Cave distance > 1000 tiles (', FloatToStr(ClosestDistance), ' tiles)');
+      WriteLn(SRL.LogPrefix('Map'), 'CRITICAL ERROR: Cave distance > 1000 tiles (', FloatToStr(ClosestDistance), ' tiles)');
       Map.DebugPosition();
       TerminateScript('[MAP] Position error - Cave distance exceeds 1000 tiles. Please report this on Discord.');
     end;
   end;
 
-  WriteLn('[MAP] Attempting to enter ', CaveName, ' cave...');
+  WriteLn(SRL.LogPrefix('Map'), 'Attempting to enter ', CaveName, ' cave...');
 
   if ClosestCave.WalkSelectOption(['Cave']) then
   begin
-    WriteLn('Successfully clicked ', CaveName, ' cave entrance');
+    WriteLn(SRL.LogPrefix('Script'), 'Successfully clicked ', CaveName, ' cave entrance');
     StartTime := GetTickCount();
 
     repeat
@@ -7350,9 +7339,9 @@ begin
         // We need to CHECK the message because walker misclicks the rocks for mining
         if 'blockage' in Chat.GetChat() then
         begin
-          WriteLn('Cave is blocked!');
+          WriteLn(SRL.LogPrefix('Script'), 'Cave is blocked!');
           Self.ConsecutiveBlockedCaveAttempts := Self.ConsecutiveBlockedCaveAttempts + 1;
-          WriteLn('Consecutive blocked cave attempts: ', Self.ConsecutiveBlockedCaveAttempts);
+          WriteLn(SRL.LogPrefix('Script'), 'Consecutive blocked cave attempts: ', Self.ConsecutiveBlockedCaveAttempts);
 
           if Chat.HasContinue() then
             Chat.ClickContinue();
@@ -7361,7 +7350,7 @@ begin
 
           if self.ConsecutiveBlockedCaveAttempts = 2 then
           begin
-            WriteLn('[CAVE] Waiting longer before retrying...');
+            WriteLn(SRL.LogPrefix('Cave'), 'Waiting longer before retrying...');
             Wait(10000, 15000);
             Exit(False);
           end;
@@ -7369,7 +7358,7 @@ begin
           // FTerminate script if we've tried 3 times in a row
           if Self.ConsecutiveBlockedCaveAttempts >= 3 then
           begin
-            WriteLn('FAILSAFE TRIGGERED: 3 consecutive blocked cave attempts detected!');
+            WriteLn(SRL.LogPrefix('Script'), 'FAILSAFE TRIGGERED: 3 consecutive blocked cave attempts detected!');
             TerminateScript();
           end;
 
@@ -7377,16 +7366,16 @@ begin
         end
         else
         begin
-          WriteLn('Clicked wrong object, retrying cave');
+          WriteLn(SRL.LogPrefix('Script'), 'Clicked wrong object, retrying cave');
           Chat.ClickContinue();
           if ClosestCave.WalkSelectOption(['Cave']) then
           begin
-            WriteLn('Retried clicking ', CaveName, ' cave entrance');
+            WriteLn(SRL.LogPrefix('Script'), 'Retried clicking ', CaveName, ' cave entrance');
             StartTime := GetTickCount();
           end
           else
           begin
-            WriteLn('Failed to retry click ', CaveName, ' cave entrance');
+            WriteLn(SRL.LogPrefix('Script'), 'Failed to retry click ', CaveName, ' cave entrance');
             Exit(False);
           end;
         end;
@@ -7394,7 +7383,7 @@ begin
 
       if Minimap.PercentBlack() > 50 then
       begin
-        WriteLn('Entering cave...');
+        WriteLn(SRL.LogPrefix('Script'), 'Entering cave...');
         // Reset our cave count for people with entity hider
         Self.ConsecutiveBlockedCaveAttempts := 0;
         Exit(True);
@@ -7402,12 +7391,12 @@ begin
 
     until (GetTickCount() - StartTime) > 20000;
 
-    WriteLn('Cave timed out');
+    WriteLn(SRL.LogPrefix('Script'), 'Cave timed out');
     Exit(False);
   end
   else
   begin
-    WriteLn('Failed to click ', CaveName, ' cave entrance');
+    WriteLn(SRL.LogPrefix('Script'), 'Failed to click ', CaveName, ' cave entrance');
     Exit(False);
   end;
 end;
@@ -7454,11 +7443,11 @@ begin
   if Self.OutOfPotions then
   begin
     Self.HandleBanking();
-    WriteLn('[POTIONS] Out of boost potions, handled banking');
+    WriteLn(SRL.LogPrefix('Potions'), 'Out of boost potions, handled banking');
     Exit;
   end;
 
-  WriteLn('Time to boost!');
+  WriteLn(SRL.LogPrefix('Script'), 'Time to boost!');
 
   if Self.TryConsumeAnyBoost() then
   begin
@@ -7560,7 +7549,7 @@ begin
   if not USEBOOSTS then
     Exit;
 
-  WriteLn('[POTIONS] Attempting to consume boost potions');
+  WriteLn(SRL.LogPrefix('Potions'), 'Attempting to consume boost potions');
 
   if not Inventory.IsOpen() then
     Inventory.Open();
@@ -7574,13 +7563,13 @@ begin
     if not Inventory.ContainsAny(CONSUMABLE_ARRAYS[consumable]) then
       Continue;
 
-    WriteLn('[POTIONS] Found ', consumable, ' - attempting consumption');
+    WriteLn(SRL.LogPrefix('Potions'), 'Found ', consumable, ' - attempting consumption');
 
     for retryAttempts := 1 to 3 do
     begin
       if Inventory.Consume(consumable) then
       begin
-        WriteLn('[POTIONS] Successfully consumed ', consumable);
+        WriteLn(SRL.LogPrefix('Potions'), 'Successfully consumed ', consumable);
         Self.IsAttacking := False;
         Self.InCombat := False;
         Result := True;
@@ -7588,14 +7577,14 @@ begin
         Exit;
       end;
 
-      WriteLn('[POTIONS] Consumption failed, retry ', retryAttempts, '/3');
+      WriteLn(SRL.LogPrefix('Potions'), 'Consumption failed, retry ', retryAttempts, '/3');
       Wait(500, 800);
       Inventory.Open();
       Wait(200, 400);
 
       if not Inventory.ContainsAny(CONSUMABLE_ARRAYS[consumable]) then
       begin
-        WriteLn('[POTIONS] ', consumable, ' no longer in inventory');
+        WriteLn(SRL.LogPrefix('Potions'), '', consumable, ' no longer in inventory');
         Break;
       end;
     end;
@@ -7613,9 +7602,9 @@ begin
   end;
 
   if Self.OutOfPotions then
-    WriteLn('[POTIONS] No boost potions found in inventory')
+    WriteLn(SRL.LogPrefix('Potions'), 'No boost potions found in inventory')
   else
-    WriteLn('[POTIONS] Boost potions available but consumption failed????');
+    WriteLn(SRL.LogPrefix('Potions'), 'Boost potions available but consumption failed????');
 end;
 
 function GemStoneCrabSlayer.ShouldEatFood(): Boolean;
@@ -7634,7 +7623,7 @@ begin
 
   if currentHP <= 0 then
   begin
-    WriteLn('Current HP: ', currentHP);
+    WriteLn(SRL.LogPrefix('Script'), 'Current HP: ', currentHP);
     Exit(False);
   end;
 
@@ -7668,7 +7657,7 @@ begin
 
   if currentPrayerPercent <= 10 then
   begin
-    WriteLn('[PRAYER] Prayer low: ', currentPrayerPercent, '% - force drink potions');
+    WriteLn(SRL.LogPrefix('Prayer'), 'Prayer low: ', currentPrayerPercent, '% - force drink potions');
     Result := True;
     Exit;
   end;
@@ -7677,7 +7666,7 @@ begin
 
   if currentPrayerPercent <= randomThreshold then
   begin
-    WriteLn('[PRAYER] Prayer below threshold (', randomThreshold, '%): ', currentPrayerPercent, '% - will drink potions until above 70%');
+    WriteLn(SRL.LogPrefix('Prayer'), 'Prayer below threshold (', randomThreshold, '%): ', currentPrayerPercent, '% - will drink potions until above 70%');
     Result := True;
     Exit;
   end;
@@ -7698,13 +7687,13 @@ begin
   if not Inventory.IsOpen() then
     Inventory.Open();
 
-  WriteLn('[FOOD] Attempting to consume food');
+  WriteLn(SRL.LogPrefix('Food'), 'Attempting to consume food');
 
   for retryAttempts := 1 to 3 do
   begin
     if Inventory.Consume(EConsumable.FOOD) then
     begin
-      WriteLn('[FOOD] Successfully consumed food');
+      WriteLn(SRL.LogPrefix('Food'), 'Successfully consumed food');
       Result := True;
       Self.IsAttacking := False;
       Self.InCombat := False;
@@ -7712,19 +7701,19 @@ begin
       Exit;
     end;
 
-    WriteLn('[FOOD] Consumption failed, retry ', retryAttempts, '/3');
+    WriteLn(SRL.LogPrefix('Food'), 'Consumption failed, retry ', retryAttempts, '/3');
     Wait(500, 800);
     Inventory.Open();
     Wait(200, 400);
 
     if not Inventory.ContainsAny(CONSUMABLE_ARRAYS[EConsumable.FOOD]) then
     begin
-      WriteLn('[FOOD] Food no longer in inventory');
+      WriteLn(SRL.LogPrefix('Food'), 'Food no longer in inventory');
       Break;
     end;
   end;
 
-  WriteLn('[FOOD] Food consumption failed after all retry attempts');
+  WriteLn(SRL.LogPrefix('Food'), 'Food consumption failed after all retry attempts');
   Self.OutOfFood := True;
 end;
 
@@ -7746,14 +7735,14 @@ begin
   while (Minimap.GetPrayerPercent() < 70) and (Inventory.ContainsAny(CONSUMABLE_ARRAYS[EConsumable.PRAYER])) do
   begin
     currentPrayerPercent := Minimap.GetPrayerPercent();
-    WriteLn('[PRAYER] Current prayer: ', currentPrayerPercent, '% - drinking potion to reach above 70%');
+    WriteLn(SRL.LogPrefix('Prayer'), 'Current prayer: ', currentPrayerPercent, '% - drinking potion to reach above 70%');
 
     for retryAttempts := 1 to 3 do
     begin
       if Inventory.Consume(EConsumable.PRAYER) then
       begin
         Inc(potionsConsumed);
-        WriteLn('[PRAYER] Successfully consumed prayer potion #', potionsConsumed, ' (Prayer: ', Minimap.GetPrayerPercent(), '%)');
+        WriteLn(SRL.LogPrefix('Prayer'), 'Successfully consumed prayer potion #', potionsConsumed, ' (Prayer: ', Minimap.GetPrayerPercent(), '%)');
         Self.OutOfPrayer := False;
         Result := True;
 
@@ -7761,14 +7750,14 @@ begin
         Break;
       end;
 
-      WriteLn('[PRAYER] Consumption failed, retry ', retryAttempts, '/3');
+      WriteLn(SRL.LogPrefix('Prayer'), 'Consumption failed, retry ', retryAttempts, '/3');
       Wait(500, 800);
       Inventory.Open();
       Wait(200, 400);
 
       if not Inventory.ContainsAny(CONSUMABLE_ARRAYS[EConsumable.PRAYER]) then
       begin
-        WriteLn('[PRAYER] Prayer potion no longer in inventory');
+        WriteLn(SRL.LogPrefix('Prayer'), 'Prayer potion no longer in inventory');
         Break;
       end;
     end;
@@ -7781,17 +7770,17 @@ begin
   currentPrayerPercent := Minimap.GetPrayerPercent();
   if potionsConsumed > 0 then
   begin
-    WriteLn('[PRAYER] Successfully consumed ', potionsConsumed, ' prayer potions - prayer level: ', currentPrayerPercent, '%');
+    WriteLn(SRL.LogPrefix('Prayer'), 'Successfully consumed ', potionsConsumed, ' prayer potions - prayer level: ', currentPrayerPercent, '%');
     Self.OutOfPrayer := False;
   end
   else if not Inventory.ContainsAny(CONSUMABLE_ARRAYS[EConsumable.PRAYER]) then
   begin
-    WriteLn('[PRAYER] Out of prayer potions - prayer level: ', currentPrayerPercent, '%');
+    WriteLn(SRL.LogPrefix('Prayer'), 'Out of prayer potions - prayer level: ', currentPrayerPercent, '%');
     Self.OutOfPrayer := True;
   end
   else
   begin
-    WriteLn('[PRAYER] Prayer potion failed -prayer level: ', currentPrayerPercent, '%');
+    WriteLn(SRL.LogPrefix('Prayer'), 'Prayer potion failed -prayer level: ', currentPrayerPercent, '%');
   end;
 end;
 
@@ -7875,7 +7864,7 @@ begin
   // regen since): start over.
   if GetTickCount() - Self.SpecPendingSince > 10000 then
   begin
-    WriteLn('[SPECIAL] No special attack seen within 10s, trying again');
+    WriteLn(SRL.LogPrefix('Special'), 'No special attack seen within 10s, trying again');
     Self.SpecPendingSince := 0;
     Exit;
   end;
@@ -7888,14 +7877,14 @@ begin
   begin
     Self.SpecialAttackCost := Self.SpecPendingLevel - specNow;
     Self.SpecialAttackDiscovered := True;
-    WriteLn('[SPECIAL] Special attack cost discovered: ', Self.SpecialAttackCost, '%');
+    WriteLn(SRL.LogPrefix('Special'), 'Special attack cost discovered: ', Self.SpecialAttackCost, '%');
   end;
 
   Self.LastSpecialAttackTime := GetTickCount();
   Self.SpecPendingSince := 0;
 
   Self.NextSpecialAttackThreshold := Random(Min(Self.SpecialAttackCost + 1, 100), 100);
-  WriteLn('[SPECIAL] Next threshold set to: ', Self.NextSpecialAttackThreshold, '%');
+  WriteLn(SRL.LogPrefix('Special'), 'Next threshold set to: ', Self.NextSpecialAttackThreshold, '%');
 end;
 
 function GemStoneCrabSlayer.UseSpecialAttack(): Boolean;
@@ -7908,7 +7897,7 @@ begin
     Exit;
 
   specBefore := Minimap.GetSpecLevel();
-  WriteLn('[SPECIAL] Using special attack (', specBefore, '%)');
+  WriteLn(SRL.LogPrefix('Special'), 'Using special attack (', specBefore, '%)');
 
   if Self.SpecialAttackDiscovered then
     Result := Minimap.EnableSpec(Self.SpecialAttackCost)
@@ -7921,7 +7910,7 @@ begin
 
   if not Result then
   begin
-    WriteLn('[SPECIAL] Could not turn on the special attack, trying again in a few seconds');
+    WriteLn(SRL.LogPrefix('Special'), 'Could not turn on the special attack, trying again in a few seconds');
     Self.SpecDeferUntil := GetTickCount() + UInt64(Random(3000, 6000));
     Exit;
   end;
@@ -7942,23 +7931,23 @@ begin
   if not Self.ShouldBuff(Self.DbaDeferUntil, 90000, 'Dragon battleaxe') then
     Exit;
 
-  WriteLn('Dragon Battleaxe: Using special attack');
+  WriteLn(SRL.LogPrefix('Script'), 'Dragon Battleaxe: Using special attack');
 
   if not Inventory.IsOpen() then
     Inventory.Open();
 
   if not Inventory.FindItem('Dragon battleaxe', Self.DragonBattleaxeSlot) then
   begin
-    WriteLn('Dragon Battleaxe: Could not find Dragon battleaxe in inventory - disabling');
+    WriteLn(SRL.LogPrefix('Script'), 'Dragon Battleaxe: Could not find Dragon battleaxe in inventory - disabling');
     Self.UseDragonBattleaxe := False;
     Exit;
   end;
 
-  WriteLn('Dragon Battleaxe: Found Dragon battleaxe in slot ', Self.DragonBattleaxeSlot);
+  WriteLn(SRL.LogPrefix('Script'), 'Dragon Battleaxe: Found Dragon battleaxe in slot ', Self.DragonBattleaxeSlot);
 
   if not Inventory.ClickSlot(Self.DragonBattleaxeSlot) then
   begin
-    WriteLn('Dragon Battleaxe: Failed to equip Dragon battleaxe');
+    WriteLn(SRL.LogPrefix('Script'), 'Dragon Battleaxe: Failed to equip Dragon battleaxe');
     Exit;
   end;
 
@@ -7966,11 +7955,11 @@ begin
 
   if not WaitUntil(not Inventory.ContainsItem('Dragon battleaxe'), 65, 3000) then
   begin
-    WriteLn('Dragon Battleaxe: Timeout waiting for Dragon battleaxe to be equipped');
+    WriteLn(SRL.LogPrefix('Script'), 'Dragon Battleaxe: Timeout waiting for Dragon battleaxe to be equipped');
     Exit;
   end;
 
-  WriteLn('Dragon Battleaxe: Successfully equipped, activating special attack');
+  WriteLn(SRL.LogPrefix('Script'), 'Dragon Battleaxe: Successfully equipped, activating special attack');
 
   CurrentSpec := Minimap.GetSpecLevel();
 
@@ -7981,80 +7970,80 @@ begin
 
     if Minimap.EnableSpec(100) then
     begin
-      WriteLn('Dragon Battleaxe: Special attack activated (attempt ', Attempts, ')');
+      WriteLn(SRL.LogPrefix('Script'), 'Dragon Battleaxe: Special attack activated (attempt ', Attempts, ')');
       Wait(1000, 1200);
       Break;
     end
     else
     begin
-      WriteLn('Dragon Battleaxe: Failed to activate special attack (attempt ', Attempts, ')');
+      WriteLn(SRL.LogPrefix('Script'), 'Dragon Battleaxe: Failed to activate special attack (attempt ', Attempts, ')');
       Wait(1000, 1200);
     end;
   end;
 
   if WaitUntil(Minimap.GetSpecLevel() < CurrentSpec, 65, 3000) then
   begin
-    WriteLn('Dragon Battleaxe: Special attack used!');
+    WriteLn(SRL.LogPrefix('Script'), 'Dragon Battleaxe: Special attack used!');
     Wait(800, 1200);
 
     if Inventory.IsSlotUsed(Self.DragonBattleaxeSlot) then
     begin
-      WriteLn('Dragon Battleaxe: Re-equipping original weapon from slot ', Self.DragonBattleaxeSlot);
+      WriteLn(SRL.LogPrefix('Script'), 'Dragon Battleaxe: Re-equipping original weapon from slot ', Self.DragonBattleaxeSlot);
 
       ReEquipAttempts := 0;
       while (ReEquipAttempts < 5) and (not Inventory.ContainsItem('Dragon battleaxe')) do
       begin
         Inc(ReEquipAttempts);
-        WriteLn('Dragon Battleaxe: Re-equip attempt ', ReEquipAttempts, ' of 5');
+        WriteLn(SRL.LogPrefix('Script'), 'Dragon Battleaxe: Re-equip attempt ', ReEquipAttempts, ' of 5');
 
         if Inventory.ClickSlot(Self.DragonBattleaxeSlot) then
         begin
           if WaitUntil(Inventory.ContainsItem('Dragon battleaxe'), 65, 3000) then
           begin
-            WriteLn('Dragon Battleaxe: Successfully re-equipped original weapon on attempt ', ReEquipAttempts);
+            WriteLn(SRL.LogPrefix('Script'), 'Dragon Battleaxe: Successfully re-equipped original weapon on attempt ', ReEquipAttempts);
             Self.LastDragonBattleaxeUse := GetTickCount();
             Result := True;
             Break;
           end
           else
           begin
-            WriteLn('Dragon Battleaxe: Timeout waiting for Dragon battleaxe to return to inventory (attempt ', ReEquipAttempts, ')');
+            WriteLn(SRL.LogPrefix('Script'), 'Dragon Battleaxe: Timeout waiting for Dragon battleaxe to return to inventory (attempt ', ReEquipAttempts, ')');
             Wait(1200, 1600);
           end;
         end
         else
         begin
-          WriteLn('Dragon Battleaxe: Failed to click original weapon slot (attempt ', ReEquipAttempts, ')');
+          WriteLn(SRL.LogPrefix('Script'), 'Dragon Battleaxe: Failed to click original weapon slot (attempt ', ReEquipAttempts, ')');
           Wait(1200, 1600);
         end;
       end;
 
       if not Inventory.ContainsItem('Dragon battleaxe') then
       begin
-        WriteLn('Dragon Battleaxe: Warning - failed to re-equip original weapon after 5 attempts');
+        WriteLn(SRL.LogPrefix('Script'), 'Dragon Battleaxe: Warning - failed to re-equip original weapon after 5 attempts');
         Self.LastDragonBattleaxeUse := GetTickCount();
         Result := True;
       end;
     end
     else
     begin
-      WriteLn('Dragon Battleaxe: Warning - original weapon slot is empty');
+      WriteLn(SRL.LogPrefix('Script'), 'Dragon Battleaxe: Warning - original weapon slot is empty');
       Self.LastDragonBattleaxeUse := GetTickCount();
       Result := True;
     end;
   end
   else
   begin
-    WriteLn('Dragon Battleaxe: Special attack may not have worked we shouldnt be here???');
+    WriteLn(SRL.LogPrefix('Script'), 'Dragon Battleaxe: Special attack may not have worked we shouldnt be here???');
     Self.LastDragonBattleaxeUse := GetTickCount();
   end;
 
-  WriteLn('Dragon Battleaxe: Performing final check...');
+  WriteLn(SRL.LogPrefix('Script'), 'Dragon Battleaxe: Performing final check...');
   FinalCheckAttempts := 0;
   while (FinalCheckAttempts < 3) and (not Inventory.ContainsItem('Dragon battleaxe')) do
   begin
     Inc(FinalCheckAttempts);
-    WriteLn('Dragon Battleaxe: Final check attempt ', FinalCheckAttempts, ' of 3 - Dragon battleaxe not found in inventory');
+    WriteLn(SRL.LogPrefix('Script'), 'Dragon Battleaxe: Final check attempt ', FinalCheckAttempts, ' of 3 - Dragon battleaxe not found in inventory');
     Wait(1000, 1500);
 
     if not Inventory.IsOpen() then
@@ -8063,13 +8052,13 @@ begin
 
   if not Inventory.ContainsItem('Dragon battleaxe') then
   begin
-    WriteLn('Dragon Battleaxe: Dragon battleaxe is missing from inventory after special attack!');
+    WriteLn(SRL.LogPrefix('Script'), 'Dragon Battleaxe: Dragon battleaxe is missing from inventory after special attack!');
     Logout.ClickLogout();
     TerminateScript('Dragon battleaxe missing from inventory after special attack');
   end
   else
   begin
-    WriteLn('Dragon Battleaxe: Final check passed - Dragon battleaxe confirmed in inventory');
+    WriteLn(SRL.LogPrefix('Script'), 'Dragon Battleaxe: Final check passed - Dragon battleaxe confirmed in inventory');
   end;
 
   WL.Activity.Restart();
@@ -8090,7 +8079,7 @@ begin
 
   if Minimap.GetPrayerPercent() <= 0 then
   begin
-    WriteLn('Prayer flicking: Disabled - no prayer points remaining');
+    WriteLn(SRL.LogPrefix('Script'), 'Prayer flicking: Disabled - no prayer points remaining');
     Exit;
   end;
 
@@ -8104,41 +8093,41 @@ begin
   if not USEDHAROKS or not ENABLEPRAYERFLICK then
     Exit;
 
-  WriteLn('Prayer flicking: Toggling Rapid Heal prayer');
+  WriteLn(SRL.LogPrefix('Script'), 'Prayer flicking: Toggling Rapid Heal prayer');
 
   if USEQUICKPRAYERSGUI then
   begin
     if not Prayer.Open() then
     begin
-      WriteLn('Prayer flicking: Failed to open prayer tab');
+      WriteLn(SRL.LogPrefix('Script'), 'Prayer flicking: Failed to open prayer tab');
       Exit;
     end;
 
     if Prayer.ActivatePrayer(EPrayer.RAPID_HEAL) then
     begin
-      WriteLn('Prayer flicking: Activated Rapid Heal prayer');
+      WriteLn(SRL.LogPrefix('Script'), 'Prayer flicking: Activated Rapid Heal prayer');
 
       if WaitUntil(Prayer.IsPrayerActive(EPrayer.RAPID_HEAL), 35, 2000) then
       begin
         Wait(600, 1000);
         if Prayer.DisablePrayer(EPrayer.RAPID_HEAL) then
         begin
-          WriteLn('Prayer flicking: Deactivated Rapid Heal prayer');
+          WriteLn(SRL.LogPrefix('Script'), 'Prayer flicking: Deactivated Rapid Heal prayer');
           Result := True;
         end
         else
         begin
-          WriteLn('Prayer flicking: Failed to deactivate Rapid Heal prayer');
+          WriteLn(SRL.LogPrefix('Script'), 'Prayer flicking: Failed to deactivate Rapid Heal prayer');
         end;
       end
       else
       begin
-        WriteLn('Prayer flicking: Timeout waiting for Rapid Heal prayer to activate');
+        WriteLn(SRL.LogPrefix('Script'), 'Prayer flicking: Timeout waiting for Rapid Heal prayer to activate');
       end;
     end
     else
     begin
-      WriteLn('Prayer flicking: Failed to activate Rapid Heal prayer');
+      WriteLn(SRL.LogPrefix('Script'), 'Prayer flicking: Failed to activate Rapid Heal prayer');
     end;
   end
   else
@@ -8146,7 +8135,7 @@ begin
     if Minimap.IsPrayerEnabled() then
     begin
       Result := Minimap.DisablePrayer();
-      WriteLn('Prayer flicking: Disabled prayer');
+      WriteLn(SRL.LogPrefix('Script'), 'Prayer flicking: Disabled prayer');
     end
     else
     begin
@@ -8156,11 +8145,11 @@ begin
         begin
           Result := Minimap.DisablePrayer();
           Wait(800, 1000);
-          WriteLn('Prayer flicking: Enabled then disabled prayer');
+          WriteLn(SRL.LogPrefix('Script'), 'Prayer flicking: Enabled then disabled prayer');
         end
         else
         begin
-          WriteLn('Prayer flicking: Timeout waiting for prayer to enable');
+          WriteLn(SRL.LogPrefix('Script'), 'Prayer flicking: Timeout waiting for prayer to enable');
           Result := True;
         end;
       end;
@@ -8170,7 +8159,7 @@ begin
   if Result then
   begin
     Self.PrayFlickTimer.Restart(Random(-25000, -15000));
-    WriteLn('Prayer flicking: Timer restarted');
+    WriteLn(SRL.LogPrefix('Script'), 'Prayer flicking: Timer restarted');
   end;
 end;
 
@@ -8261,7 +8250,7 @@ begin
   inventoryItems := inventoryItems.Unique();
   inventoryItems := FilterBlacklistedDiscoverItems(inventoryItems);
 
-  WriteLn('[INVENTORY] DiscoverAllItems found ', Length(inventoryItems), ' unique items');
+  WriteLn(SRL.LogPrefix('Inventory'), 'DiscoverAllItems found ', Length(inventoryItems), ' unique items');
   SetLength(Self.InventoryLoadout, Length(inventoryItems));
 
   for i := 0 to High(inventoryItems) do
@@ -8278,11 +8267,11 @@ begin
     end;
     Self.InventoryLoadout[i].Noted := False;
 
-    WriteLn('[INVENTORY] Captured item: ', inventoryItems[i], ' (quantity: ', Self.InventoryLoadout[i].Quantity, ')');
+    WriteLn(SRL.LogPrefix('Inventory'), 'Captured item: ', inventoryItems[i], ' (quantity: ', Self.InventoryLoadout[i].Quantity, ')');
   end;
 
-  WriteLn('[INVENTORY] Successfully captured ', Length(Self.InventoryLoadout), ' items for banking');
-  WriteLn('[INVENTORY] Inventory loadout contains ', Length(Self.InventoryLoadout), ' items');
+  WriteLn(SRL.LogPrefix('Inventory'), 'Successfully captured ', Length(Self.InventoryLoadout), ' items for banking');
+  WriteLn(SRL.LogPrefix('Inventory'), 'Inventory loadout contains ', Length(Self.InventoryLoadout), ' items');
   Result := True;
 end;
 
@@ -8294,19 +8283,19 @@ var
 begin
   Result := [];
 
-  WriteLn('[BANK] Checking which items need to be withdrawn...');
+  WriteLn(SRL.LogPrefix('Bank'), 'Checking which items need to be withdrawn...');
 
   for loadoutItem in Self.InventoryLoadout do
   begin
     if IsBlacklistedDiscoverItem(loadoutItem.Item) then
     begin
-      WriteLn('[BANK] Skipping "', loadoutItem.Item, '" - blacklisted item.');
+      WriteLn(SRL.LogPrefix('Bank'), 'Skipping "', loadoutItem.Item, '" - blacklisted item.');
       Continue;
     end;
 
     if Self.FailedBankItems.Contains(loadoutItem.Item) then
     begin
-      WriteLn('[BANK] Skipping "', loadoutItem.Item, '" - previously failed to withdraw from bank');
+      WriteLn(SRL.LogPrefix('Bank'), 'Skipping "', loadoutItem.Item, '" - previously failed to withdraw from bank');
       Continue;
     end;
 
@@ -8326,29 +8315,29 @@ begin
         // For prayer potions, withdraw only our snapshot amount
         if (Pos('prayer', LowerCase(loadoutItem.Item)) > 0) and (Pos('potion', LowerCase(loadoutItem.Item)) > 0) then
         begin
-          WriteLn('[BANK] Need to withdraw ', neededQuantity, 'x "', loadoutItem.Item, '" prayer potions (have ', currentQuantity, ', need ', loadoutItem.Quantity, ')');
+          WriteLn(SRL.LogPrefix('Bank'), 'Need to withdraw ', neededQuantity, 'x "', loadoutItem.Item, '" prayer potions (have ', currentQuantity, ', need ', loadoutItem.Quantity, ')');
           Result += [TBankItem.Setup(loadoutItem.Item, neededQuantity, loadoutItem.Noted)];
         end
         // For other potions, withdraw ALL
         else
         begin
-          WriteLn('[BANK] Need to withdraw ALL "', loadoutItem.Item, '" potions (have ', currentQuantity, ', withdrawing all available)');
+          WriteLn(SRL.LogPrefix('Bank'), 'Need to withdraw ALL "', loadoutItem.Item, '" potions (have ', currentQuantity, ', withdrawing all available)');
           Result += [TBankItem.Setup(loadoutItem.Item, Bank.QUANTITY_ALL, loadoutItem.Noted)];
         end;
       end
       else
       begin
-        WriteLn('[BANK] Need to withdraw ', neededQuantity, 'x "', loadoutItem.Item, '" (have ', currentQuantity, ', need ', loadoutItem.Quantity, ')');
+        WriteLn(SRL.LogPrefix('Bank'), 'Need to withdraw ', neededQuantity, 'x "', loadoutItem.Item, '" (have ', currentQuantity, ', need ', loadoutItem.Quantity, ')');
         Result += [TBankItem.Setup(loadoutItem.Item, neededQuantity, loadoutItem.Noted)];
       end;
     end
     else
     begin
-      WriteLn('[BANK] Already have enough "', loadoutItem.Item, '" (', currentQuantity, '/', loadoutItem.Quantity, ')');
+      WriteLn(SRL.LogPrefix('Bank'), 'Already have enough "', loadoutItem.Item, '" (', currentQuantity, '/', loadoutItem.Quantity, ')');
     end;
   end;
 
-  WriteLn('[BANK] Found ', Length(Result), ' items that need to be withdrawn');
+  WriteLn(SRL.LogPrefix('Bank'), 'Found ', Length(Result), ' items that need to be withdrawn');
 end;
 
 function TBaseBankScript.Withdraw(items: TBankItemArray): Boolean; overload;
@@ -8377,20 +8366,20 @@ begin
   begin
     if Length(Self.FailedBankItems) >= Length(Self.InventoryLoadout) then
     begin
-      WriteLn('[BANK] All items have been flagged as failed - disabling banking');
+      WriteLn(SRL.LogPrefix('Bank'), 'All items have been flagged as failed - disabling banking');
       Self.BankingDisabled := True;
       USEBOOSTS := False;
       Result := False;
     end
     else
     begin
-      WriteLn('[BANK] No items need to be withdrawn - inventory is complete');
+      WriteLn(SRL.LogPrefix('Bank'), 'No items need to be withdrawn - inventory is complete');
       Result := True;
     end;
   end
   else
   begin
-    WriteLn('[BANK] Withdrawing ', Length(itemsToWithdraw), ' missing items...');
+    WriteLn(SRL.LogPrefix('Bank'), 'Withdrawing ', Length(itemsToWithdraw), ' missing items...');
 
     withdrawalSuccess := True;
     maxRetries := 3;
@@ -8398,7 +8387,7 @@ begin
     for i := 0 to High(itemsToWithdraw) do
     begin
       item := itemsToWithdraw[i];
-      WriteLn('[BANK] Attempting to withdraw ', item.Quantity, 'x "', item.Item, '"');
+      WriteLn(SRL.LogPrefix('Bank'), 'Attempting to withdraw ', item.Quantity, 'x "', item.Item, '"');
 
       retryAttempt := 0;
       while retryAttempt < maxRetries do
@@ -8407,22 +8396,22 @@ begin
 
         if WaitUntil(Self.GetInventoryItemQuantity(item.Item) >= item.Quantity, 65, 4000) then
         begin
-          WriteLn('[BANK] Successfully withdrew "', item.Item, '"');
+          WriteLn(SRL.LogPrefix('Bank'), 'Successfully withdrew "', item.Item, '"');
           Break;
         end;
 
-        WriteLn('[BANK] Item "', item.Item, '" not in inventory after withdraw attempt ', retryAttempt + 1, '/', maxRetries);
+        WriteLn(SRL.LogPrefix('Bank'), 'Item "', item.Item, '" not in inventory after withdraw attempt ', retryAttempt + 1, '/', maxRetries);
         Inc(retryAttempt);
         if retryAttempt < maxRetries then
         begin
-          WriteLn('[BANK] Retrying withdrawal of "', item.Item, '"...');
+          WriteLn(SRL.LogPrefix('Bank'), 'Retrying withdrawal of "', item.Item, '"...');
           Wait(RandomRange(500, 1000));
         end;
       end;
       
       if retryAttempt >= maxRetries then
       begin
-        WriteLn('[BANK] Moving on after ', maxRetries, ' failed attempts to withdraw "', item.Item, '"');
+        WriteLn(SRL.LogPrefix('Bank'), 'Moving on after ', maxRetries, ' failed attempts to withdraw "', item.Item, '"');
         Self.FailedBankItems += [item.Item];
         withdrawalSuccess := False;
       end;
@@ -8432,7 +8421,7 @@ begin
 
     if not withdrawalSuccess then
     begin
-      WriteLn('[BANK] Withdrawal failed - disabling banking for future attempts');
+      WriteLn(SRL.LogPrefix('Bank'), 'Withdrawal failed - disabling banking for future attempts');
       Self.BankingDisabled := True;
     end;
   end;
@@ -8451,7 +8440,7 @@ var
 begin
   if Self.UseQuickPrayers and Minimap.IsPrayerEnabled() then
   begin
-    WriteLn('[PRAYER] Disabling quick prayers during banking');
+    WriteLn(SRL.LogPrefix('Prayer'), 'Disabling quick prayers during banking');
     Minimap.DisablePrayer();
   end;
 
@@ -8469,18 +8458,18 @@ begin
       // Sometimes we got poll by accident, so lets check
       if GameInterface.IsOpen() then
       begin
-        WriteLn('[BANK] Non-bank interface detected - closing it before opening bank');
+        WriteLn(SRL.LogPrefix('Bank'), 'Non-bank interface detected - closing it before opening bank');
         GameInterface.Close(True);
         Wait(800, 1200);
       end;
 
       if not Banks.WalkOpen() then
       begin
-        WriteLn('[BANK] Failed to open bank (attempt ', attempts, '/', maxAttempts, ')');
+        WriteLn(SRL.LogPrefix('Bank'), 'Failed to open bank (attempt ', attempts, '/', maxAttempts, ')');
 
         if (attempts = 3) and (not usedFallback) then
         begin
-          WriteLn('[BANK] 3 attempts failed - using WalkBlind to get closer to bank');
+          WriteLn(SRL.LogPrefix('Bank'), '3 attempts failed - using WalkBlind to get closer to bank');
           Map.Walker.WalkBlind(Point(876, 3794), 4);
           usedFallback := True;
 
@@ -8491,9 +8480,9 @@ begin
         else if attempts >= maxAttempts then
         begin
           if usedFallback then
-            WriteLn('[BANK] Failed to open bank after 5 additional attempts from closer position - disabling banking')
+            WriteLn(SRL.LogPrefix('Bank'), 'Failed to open bank after 5 additional attempts from closer position - disabling banking')
           else
-            WriteLn('[BANK] Failed to open bank after ', maxAttempts, ' attempts - disabling banking');
+            WriteLn(SRL.LogPrefix('Bank'), 'Failed to open bank after ', maxAttempts, ' attempts - disabling banking');
           Self.BankingDisabled := True;
           Exit;
         end;
@@ -8502,11 +8491,11 @@ begin
 
       if not WaitUntil(Bank.IsOpen(), 35, 9000) then
       begin
-        WriteLn('[BANK] Bank did not open after Banks.WalkOpen (attempt ', attempts, '/', maxAttempts, ')');
+        WriteLn(SRL.LogPrefix('Bank'), 'Bank did not open after Banks.WalkOpen (attempt ', attempts, '/', maxAttempts, ')');
 
         if (attempts = 3) and (not usedFallback) then
         begin
-          WriteLn('[BANK] 3 attempts failed - using WalkBlind to get closer to bank');
+          WriteLn(SRL.LogPrefix('Bank'), '3 attempts failed - using WalkBlind to get closer to bank');
           Map.Walker.WalkBlind(Point(876, 3794), 4);
           usedFallback := True;
 
@@ -8517,9 +8506,9 @@ begin
         else if attempts >= maxAttempts then
         begin
           if usedFallback then
-            WriteLn('[BANK] Failed to open bank after 5 additional attempts from closer position - disabling banking')
+            WriteLn(SRL.LogPrefix('Bank'), 'Failed to open bank after 5 additional attempts from closer position - disabling banking')
           else
-            WriteLn('[BANK] Failed to open bank after ', maxAttempts, ' attempts - disabling banking');
+            WriteLn(SRL.LogPrefix('Bank'), 'Failed to open bank after ', maxAttempts, ' attempts - disabling banking');
           Self.BankingDisabled := True;
           Exit;
         end;
@@ -8542,14 +8531,14 @@ begin
     Self.OutOfFood := False;
     Self.InCombat := False;
     Self.IsAttacking := False;
-    WriteLn('[BANK] Successfully handled banking');
+    WriteLn(SRL.LogPrefix('Bank'), 'Successfully handled banking');
   end
   else
   begin
     Bank.Close();
     Self.InCombat := False;
     Self.IsAttacking := False;
-    WriteLn('[BANK] Failed to withdraw correct supplies');
+    WriteLn(SRL.LogPrefix('Bank'), 'Failed to withdraw correct supplies');
   end;
 end;
 
@@ -8561,14 +8550,14 @@ var
 begin
   if not Bank.IsOpen() then
   begin
-    WriteLn('[VIALS] Bank not open - cannot deposit vials');
+    WriteLn(SRL.LogPrefix('Vials'), 'Bank not open - cannot deposit vials');
     Exit;
   end;
 
   if Inventory.ContainsItem('Vial') then
   begin
     totalVials := Inventory.CountItem('Vial');
-    WriteLn('[VIALS] Found ', totalVials, ' empty vials in inventory - depositing them at bank');
+    WriteLn(SRL.LogPrefix('Vials'), 'Found ', totalVials, ' empty vials in inventory - depositing them at bank');
 
     vialItem.Item := 'Vial';
     vialItem.Quantity := Bank.QUANTITY_ALL;
@@ -8576,11 +8565,11 @@ begin
     if Bank.DepositItem(vialItem, True) then
     begin
       vialsDeposited := totalVials;
-      WriteLn('[VIALS] Successfully deposited all ', vialsDeposited, ' empty vials at bank!');
+      WriteLn(SRL.LogPrefix('Vials'), 'Successfully deposited all ', vialsDeposited, ' empty vials at bank!');
     end
     else
     begin
-      WriteLn('[VIALS] Failed to deposit vials with bulk deposit - attempting individual deposits');
+      WriteLn(SRL.LogPrefix('Vials'), 'Failed to deposit vials with bulk deposit - attempting individual deposits');
 
       vialsDeposited := 0;
       while Inventory.ContainsItem('Vial') do
@@ -8595,7 +8584,7 @@ begin
 
       if Inventory.ContainsItem('Vial') then
       begin
-        WriteLn('[VIALS] WARNING: Some vials may not have been deposited, attempting again...');
+        WriteLn(SRL.LogPrefix('Vials'), 'WARNING: Some vials may not have been deposited, attempting again...');
         while Inventory.ContainsItem('Vial') do
         begin
           vialItem.Quantity := 1;
@@ -8606,21 +8595,21 @@ begin
           end
           else
           begin
-            WriteLn('[VIALS] ERROR: Failed to deposit remaining vials on second attempt');
+            WriteLn(SRL.LogPrefix('Vials'), 'ERROR: Failed to deposit remaining vials on second attempt');
             Break;
           end;
         end;
       end;
 
       if not Inventory.ContainsItem('Vial') then
-        WriteLn('[VIALS] Successfully deposited all ', vialsDeposited, ' empty vials at bank!')
+        WriteLn(SRL.LogPrefix('Vials'), 'Successfully deposited all ', vialsDeposited, ' empty vials at bank!')
       else
-        WriteLn('[VIALS] ERROR: Failed to deposit all vials after second attempt');
+        WriteLn(SRL.LogPrefix('Vials'), 'ERROR: Failed to deposit all vials after second attempt');
     end;
   end
   else
   begin
-    WriteLn('[VIALS] No empty vials found in inventory - proceeding with banking');
+    WriteLn(SRL.LogPrefix('Vials'), 'No empty vials found in inventory - proceeding with banking');
   end;
 end;
 
@@ -8633,44 +8622,44 @@ var
 begin
   if Minimap.PercentBlack() > 10 then
   begin
-    writeln('Minimap is 10% Black, Are we in cave?');
+    WriteLn(SRL.LogPrefix('Script'), 'Minimap is 10% Black, Are we in cave?');
     WaitUntil(Minimap.PercentBlack() < 10, 65, 10000);
   end;
 
-  WriteLn('Walking closer to crab boss spawn...');
+  WriteLn(SRL.LogPrefix('Script'), 'Walking closer to crab boss spawn...');
   RetryCount := 0;
 
   CurrentPos := Map.Position;
-  WriteLn('Current position: ', CurrentPos.X, ', ', CurrentPos.Y);
+  WriteLn(SRL.LogPrefix('Script'), 'Current position: ', CurrentPos.X, ', ', CurrentPos.Y);
 
   Closest := Self.GetClosestCrabInfo();
 
   if Closest.Distance > 1000 then
   begin
-    WriteLn('[MAP] WARNING: Closest crab spawn (', Closest.Location, ') is ', FloatToStr(Closest.Distance), ' tiles away - this is too far!');
+    WriteLn(SRL.LogPrefix('Map'), 'WARNING: Closest crab spawn (', Closest.Location, ') is ', FloatToStr(Closest.Distance), ' tiles away - this is too far!');
     
     if RetryCount = 0 then
     begin
       Antiban.RandomRotate();
       
       CurrentPos := Map.Position;
-      WriteLn('[MAP] New position after rotate: ', CurrentPos.X, ', ', CurrentPos.Y);
+      WriteLn(SRL.LogPrefix('Map'), 'New position after rotate: ', CurrentPos.X, ', ', CurrentPos.Y);
       
       Closest := Self.GetClosestCrabInfo();
-      WriteLn('[MAP] Recalculated closest spawn: ', Closest.Location, ' at ', FloatToStr(Closest.Distance), ' tiles');
+      WriteLn(SRL.LogPrefix('Map'), 'Recalculated closest spawn: ', Closest.Location, ' at ', FloatToStr(Closest.Distance), ' tiles');
       
       RetryCount := RetryCount + 1;
       
       if Closest.Distance > 1000 then
       begin
-        WriteLn('[MAP] Crab spawn distance still > 1000 tiles after retry (', FloatToStr(Closest.Distance), ' tiles)');
+        WriteLn(SRL.LogPrefix('Map'), 'Crab spawn distance still > 1000 tiles after retry (', FloatToStr(Closest.Distance), ' tiles)');
         Map.DebugPosition();
         TerminateScript('[MAP] Position error - Crab spawn distance exceeds 1000 tiles. Please report this on Discord.');
       end;
     end
     else
     begin
-      WriteLn('[MAP] CRITICAL ERROR: Crab spawn distance > 1000 tiles (', FloatToStr(Closest.Distance), ' tiles)');
+      WriteLn(SRL.LogPrefix('Map'), 'CRITICAL ERROR: Crab spawn distance > 1000 tiles (', FloatToStr(Closest.Distance), ' tiles)');
       Map.DebugPosition();
       TerminateScript('[MAP] Position error - Crab spawn distance exceeds 1000 tiles. Please report this on Discord.');
     end;
@@ -8678,16 +8667,16 @@ begin
 
   TargetPosition := Self.GetRandomSpawnApproachTile(Closest.SpawnPoint);
 
-  WriteLn('Walking to ', Closest.Location, ' spawn area near ', TargetPosition.X, ', ', TargetPosition.Y,
+  WriteLn(SRL.LogPrefix('Script'), 'Walking to ', Closest.Location, ' spawn area near ', TargetPosition.X, ', ', TargetPosition.Y,
           ' (', FloatToStr(CurrentPos.DistanceTo(TargetPosition)), ' tiles from current pos)');
 
   if Map.Walker.WebWalk(TargetPosition, 12, 0.2) then
   begin
-    WriteLn('Successfully walked closer to ', Closest.Location, ' spawn area');
+    WriteLn(SRL.LogPrefix('Script'), 'Successfully walked closer to ', Closest.Location, ' spawn area');
   end
   else
   begin
-    WriteLn('Failed to walk closer to ', Closest.Location, ' spawn area - continuing anyway');
+    WriteLn(SRL.LogPrefix('Script'), 'Failed to walk closer to ', Closest.Location, ' spawn area - continuing anyway');
   end;
 end;
 

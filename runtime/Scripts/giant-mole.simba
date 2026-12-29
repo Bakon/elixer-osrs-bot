@@ -199,7 +199,7 @@ type
   end;
 
 procedure TMoleCrashDetection.DebugLn(Text : String); begin
-  WriteLn(SRL.TimeStamp() + ':[Crash Detection]: ' + Text);
+  WriteLn(SRL.LogPrefix('Crash Detection'), Text);
 end;
 
 procedure TMoleCrashDetection.Init(); begin
@@ -387,7 +387,7 @@ var
   MoleFighter : TMoleFighter;
 
 procedure TMoleFighter.DebugLn(Text : String); begin
-  WriteLn(SRL.TimeStamp() + ':[Mole Hunter]: ' + Text);
+  WriteLn(SRL.LogPrefix('Mole Hunter'), Text);
 end;
 
 function TMoleFighter.InMoleLair(): Boolean; begin
@@ -1489,18 +1489,15 @@ begin
 end;
 
 procedure TMoleFighter.PrintReport();
+var
+  progress: TScriptReport;
 begin
-  Writeln('~~~~~~~~~Giant Mole Fighter~~~~~~~~~');
-  WriteLn('Runtime: ', SRL.MsToTime(Self.Runtime.ElapsedTime, Time_Short));
-  Writeln('Kill Count: ' + ToStr(Self.LastReadKillCount - Self.StartingKillCount) +
-          '(' + ToStr(NumberPerHour(Self.LastReadKillCount - Self.StartingKillCount, Self.Runtime.ElapsedTime)) + '/H)');
-
-  WriteLn('Playtime: ', Antiban.ElixerTimeText(Antiban.ElixerPlaytime()));
-  WriteLn('Total time: ', Antiban.ElixerTimeText(Antiban.ElixerTotalTime()));
-  WriteLn('Break time: ', Antiban.ElixerTimeText(Antiban.BreakTotalMs));
-  WriteLn('Sleep time: ', Antiban.ElixerTimeText(Antiban.SleepTotalMs));
-  WriteLn('Next break: ', Antiban.ElixerNextBreak());
-  WriteLn('Next sleep: ', Antiban.ElixerNextSleep());
+  progress.Action := 'Fighting';
+  progress.Runtime := Self.Runtime.ElapsedTime();
+  progress.TotalActions := Self.LastReadKillCount - Self.StartingKillCount;
+  progress.ActionLimit := Self.MaxKillCount;
+  progress.TotalExp := XPBar.TotalEarnedXP();
+  progress.Print();
 end;
 
 function TMoleFighter.Loot(): Boolean;

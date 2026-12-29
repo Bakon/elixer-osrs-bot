@@ -660,14 +660,14 @@ end;
 
 // The six lines in the reports' ' Label         : value' style, ordered for the
 // two-column log print: playtime/total, break/sleep, next break/next sleep.
-function TAntiban.ElixerTimeReport(breaksEnabled: Boolean = True): TStringArray;
+function TAntiban.ElixerTimeReport(breaksEnabled: Boolean = True; sleepsEnabled: Boolean = True): TStringArray; // osrs-bot: sleepsEnabled for scripts whose sleeps are off
 begin
   Result += ' Playtime      : ' + Self.ElixerTimeText(Self.ElixerPlaytime());
   Result += ' Total time    : ' + Self.ElixerTimeText(Self.ElixerTotalTime());
   Result += ' Break time    : ' + Self.ElixerTimeText(Self.BreakTotalMs);
   Result += ' Sleep time    : ' + Self.ElixerTimeText(Self.SleepTotalMs);
   Result += ' Next break    : ' + Self.ElixerNextBreak(breaksEnabled);
-  Result += ' Next sleep    : ' + Self.ElixerNextSleep();
+  Result += ' Next sleep    : ' + Self.ElixerNextSleep(sleepsEnabled); // osrs-bot: sleepsEnabled for scripts whose sleeps are off
 end;
 
 // 0.0 (fresh) .. 1.0 (worn out), from this session's runtime. Returns 0 while

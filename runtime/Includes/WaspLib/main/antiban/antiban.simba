@@ -154,8 +154,8 @@ begin
     p := SRL.RandomPoint(b);
     if t.IsFinished() then
     begin
-      WriteLn('Box: ', b);
-      WriteLn('Point: ', p);
+      WriteLn(SRL.LogPrefix(Self.Name), 'Box: ', b); // osrs-bot: shared status line format
+      WriteLn(SRL.LogPrefix(Self.Name), 'Point: ', p); // osrs-bot: shared status line format
       Self.Fatal('Timed out!');
     end;
   until p.DistanceTo(b.Center()) < 50; // Make sure we move at least 50 distance
@@ -250,15 +250,15 @@ begin
   newSlots := Inventory.RandomPattern();
 
   SetLength(newSlots, Length(currentSlots));
-  WriteLn newSlots;
+  WriteLn(SRL.LogPrefix(Self.Name), newSlots); // osrs-bot: shared status line format
   tmp := currentSlots.Intersection(newSlots);
-  WriteLn tmp;
+  WriteLn(SRL.LogPrefix(Self.Name), tmp); // osrs-bot: shared status line format
   currentSlots := currentSlots.Difference(tmp);
   currentSlots := currentSlots.Sorted();
-  WriteLn currentSlots;
+  WriteLn(SRL.LogPrefix(Self.Name), currentSlots); // osrs-bot: shared status line format
   newSlots := newSlots.Difference(tmp);
 
-  WriteLn newSlots;
+  WriteLn(SRL.LogPrefix(Self.Name), newSlots); // osrs-bot: shared status line format
   for i := 0 to High(currentSlots) do
   begin
     Inventory.Drag(currentSlots[i], newSlots[i]);

@@ -199,7 +199,7 @@ begin
       RaiseException('Failed to delete: ' + filePath);
   end;
 
-  WriteLn 'Downloading file: ' + url + '  >  ' + filePath;
+  WriteLn(SRL.LogPrefix('Download'), 'Downloading file: ' + url + '  >  ' + filePath); // osrs-bot: shared status line format
   path := ExtractFileDir(filePath);
   if not ForceDirectories(path) then
     TerminateScript('Failed to create path: ' + path);
@@ -330,7 +330,7 @@ begin
       RaiseException('Failed to delete: ' + filepath);
   end;
 
-  WriteLn 'Downloading file: ' + url + ' > ' + filepath;
+  WriteLn(SRL.LogPrefix('Download'), 'Downloading file: ' + url + ' > ' + filepath); // osrs-bot: shared status line format
   path := ExtractFileDir(filepath);
   if not ForceDirectories(path) then
     TerminateScript('Failed to create path: ' + path);

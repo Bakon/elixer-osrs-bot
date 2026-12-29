@@ -595,7 +595,7 @@ end;
 function TWintertodt.LeaveRoom(outOfFood: Boolean = False): Boolean;
 begin
   if outOfFood then
-    WriteLn('You ran out of food! You probably need more and/or better food!');
+    WriteLn(SRL.LogPrefix(Self.Name), 'You ran out of food! You probably need more and/or better food!');
 
   if not Self.Gate.WalkClick() then Exit;
 

@@ -240,7 +240,7 @@ begin
       if WaitUntil(Equipment.ClickItem(chargedJewellery, teleportLocation.destination), 200, 10000) then
       begin
         if WaitUntil(Chat.ClickOption('Okay, teleport to level 41 Wilderness.'), 200, 3000) then
-          Writeln 'Teleporting to wilderness';
+          WriteLn(SRL.LogPrefix('Transport'), 'Teleporting to wilderness'); // osrs-bot: shared status line format
 
         Exit(WaitUntil(not ScriptWalker^.AtTile(startPosition, 10), 200, 10000));
       end;
@@ -289,10 +289,10 @@ var
 begin
   for numberedDiaryItem in numberedItems do
   begin
-    WriteLn("Searching for ", numberedDiaryItem, " in inventory");
+    WriteLn(SRL.LogPrefix('Transport'), "Searching for ", numberedDiaryItem, " in inventory"); // osrs-bot: shared status line format
     if Inventory.ContainsItem(numberedDiaryItem) then
     begin
-      WriteLn("Searching for ", numberedDiaryItem, " ", teleportLocation.destination);
+      WriteLn(SRL.LogPrefix('Transport'), "Searching for ", numberedDiaryItem, " ", teleportLocation.destination); // osrs-bot: shared status line format
       didTeleport := WaitUntil(Inventory.ClickItem(numberedDiaryItem, teleportLocation.destination), 200, 10000);
 
       if didTeleport then
@@ -302,10 +302,10 @@ begin
 
   for numberedDiaryItem in numberedItems do
   begin
-    WriteLn("Searching for ", numberedDiaryItem, " in Equipment");
+    WriteLn(SRL.LogPrefix('Transport'), "Searching for ", numberedDiaryItem, " in Equipment"); // osrs-bot: shared status line format
     if Equipment.ContainsItem(numberedDiaryItem) then
     begin
-      WriteLn("Searching for ", numberedDiaryItem, " ", teleportLocation.destination);
+      WriteLn(SRL.LogPrefix('Transport'), "Searching for ", numberedDiaryItem, " ", teleportLocation.destination); // osrs-bot: shared status line format
       didTeleport := WaitUntil(Equipment.ClickItem(numberedDiaryItem, teleportLocation.destination), 200, 10000);
 
       if didTeleport then
@@ -485,7 +485,7 @@ begin
 
   if not WaitUntil(Minimap.InPOH(), 100, 10000) then
   begin
-    WriteLn('Couldnt get to POH');
+    WriteLn(SRL.LogPrefix('Transport'), 'Couldnt get to POH'); // osrs-bot: shared status line format
     Exit;
   end;
   WaitUntil(Minimap.InPOH(), 100, 10000);
@@ -498,13 +498,13 @@ begin
   if not POH.WalkClick(ERSRoomObject.JEWELLERY_BOX, 3) then
   begin
     debug(ERSRoomObject.JEWELLERY_BOX);
-    WriteLn('Could not click on the jewellery box');
+    WriteLn(SRL.LogPrefix('Transport'), 'Could not click on the jewellery box'); // osrs-bot: shared status line format
     Exit;
   end;
 
   if not WaitUntil(GameInterface.IsOpen(), 200, 5000) then
   begin
-    WriteLn('Could not open jewellery box interface');
+    WriteLn(SRL.LogPrefix('Transport'), 'Could not open jewellery box interface'); // osrs-bot: shared status line format
     Exit;
   end;
 

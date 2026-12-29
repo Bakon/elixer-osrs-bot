@@ -177,7 +177,7 @@ begin
   repeat
     if WL.Activity.IsFinished() then
     begin
-      WriteLn('No activity detected in 5 minutes! Shutting down.');
+      WriteLn(SRL.LogPrefix(Self.Name), 'No activity detected in 5 minutes! Shutting down.');
       Break;
     end;
 
@@ -200,7 +200,7 @@ begin
 
     if StopAfterSlayerTask and CombatHandler.SlayerTaskFinished then
     begin
-      WriteLn 'Slayer task finished.';
+      WriteLn(SRL.LogPrefix(Self.Name), 'Slayer task finished.');
       SaveScreenshot('slayer/slayerdone', Chat.Bounds);
       Self.Terminate();
       Break;

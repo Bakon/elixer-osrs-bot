@@ -132,7 +132,7 @@ var
 
 procedure TScript.WriteMsg(Message: String);
 begin
-  WriteLn(SRL.TimeStamp() + '[Sawmill Runner]: '+Message);
+  WriteLn(SRL.LogPrefix('Sawmill Runner'), Message);
 end;
 
 procedure TScriptForm.StartScript(Sender: TObject); override;
@@ -290,24 +290,18 @@ begin
 end;
 
 procedure TScript.Report();
+var
+  progress: TScriptReport;
 begin
-  WriteLn('|================================|');
-  WriteLn('|---- ~ Auburnvale Sawmill ~ ----|');
-  WriteLn('|================================|');
-  WriteLn(padR('| Runtime: ' + SRL.MsToTime(GetTimeRunning, Time_Short), 33, ' ') + '|');
-  WriteLn(padR('| Making: ' + Self.PlankString, 33, ' ') + '|');
-  WriteLn(padR('| Planks made: ' + IntToStr(MakeCount), 33, ' ') + '|');
-  WriteLn(padR('| Planks/Hr: ' + IntToStr(Round(MakeCount / (GetTimeRunning() / 3600000))), 33, ' ') + '|');
-  WriteLn(padR('| Playtime: ' + Antiban.ElixerTimeText(Antiban.ElixerPlaytime()), 33, ' ') + '|');
-  WriteLn(padR('| Total time: ' + Antiban.ElixerTimeText(Antiban.ElixerTotalTime()), 33, ' ') + '|');
-  WriteLn(padR('| Break time: ' + Antiban.ElixerTimeText(Antiban.BreakTotalMs), 33, ' ') + '|');
-  WriteLn(padR('| Sleep time: ' + Antiban.ElixerTimeText(Antiban.SleepTotalMs), 33, ' ') + '|');
-  WriteLn(padR('| Next break: ' + Antiban.ElixerNextBreak(), 33, ' ') + '|');
-  WriteLn(padR('| Next sleep: ' + Antiban.ElixerNextSleep(), 33, ' ') + '|');
+  progress.Action := ToStr(Self.State);
+  progress.Runtime := GetTimeRunning();
+  progress.TotalActions := MakeCount;
+  progress.ActionLimit := Self.TotalLimit;
+  progress.TotalExp := XPBar.TotalEarnedXP();
+  progress.Add('Making', Self.PlankString);
   if Self.ShutdownTime > 0 then
-    WriteLn(padR('| Shutdown: ' + ToStr(SRL.MsToTime(Self.ShutdownTime - GetTimeRunning, Time_Short)), 33, ' ') + '|');
-  WriteLn('|================================|');
-  WriteLn('|================================|');
+    progress.Add('Shutdown', SRL.MsToTime(Self.ShutdownTime - GetTimeRunning, Time_Short));
+  progress.Print();
 end;
 
 function TScript.WithdrawHelper(item : TItem; quant : Int32) : Boolean; // CJ

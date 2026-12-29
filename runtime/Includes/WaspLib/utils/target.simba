@@ -189,7 +189,7 @@ begin
   bmp.Free();
 
   if messageUser then
-    WriteLn 'Screenshot saved: ' + Result;
+    WriteLn(SRL.LogPrefix('Screenshot'), 'Screenshot saved: ' + Result); // osrs-bot: shared status line format
 end;
 
 procedure SaveScreenshot(fileName: String; messageUser: Boolean); overload;

@@ -64,7 +64,7 @@ var
                              ];
 procedure TScript.WriteMsg(Message: String);
 begin
-  WriteLn('[Bot]: '+Message);
+  WriteLn(SRL.LogPrefix('Script'), Message);
 end;
 
 procedure TScriptForm.StartScript(sender: TObject); override;
@@ -424,27 +424,20 @@ begin
 end;
 
 procedure TScript.Report();
+var
+  progress: TScriptReport;
 begin
   ProfitCalc := (ItemData.GetAverage(Self.ShopFor) - Self.StorePrice) * Self.OreCount;
 
-  WriteLn('|=============================|');
-  WriteLn('|---- ~ OreBuyer ~ ---|');
-  WriteLn('|=============================|');
-  WriteLn(padR('| Runtime:' + SRL.MsToTime(GetTimeRunning, Time_Short), 31, ' ') + '|');
-  WriteLn(padR('| Ores:' + IntToStr(OreCount), 31, ' ') + '|');
-  WriteLn(padR('| Ores/Hr:' + IntToStr(Round(OreCount / (GetTimeRunning() / 3600000))), 31, ' ') + '|');
-  WriteLn(padR('| Profit: ' + IntToStr(ProfitCalc), 31, ' ') + '|');
-  WriteLn(padR('| Profit/Hr: ' + IntToStr(Round(ProfitCalc / (GetTimeRunning() / 3600000))), 31, ' ') + '|');
-  WriteLn(padR('| Playtime: ' + Antiban.ElixerTimeText(Antiban.ElixerPlaytime()), 31, ' ') + '|');
-  WriteLn(padR('| Total time: ' + Antiban.ElixerTimeText(Antiban.ElixerTotalTime()), 31, ' ') + '|');
-  WriteLn(padR('| Break time: ' + Antiban.ElixerTimeText(Antiban.BreakTotalMs), 31, ' ') + '|');
-  WriteLn(padR('| Sleep time: ' + Antiban.ElixerTimeText(Antiban.SleepTotalMs), 31, ' ') + '|');
-  WriteLn(padR('| Next break: ' + Antiban.ElixerNextBreak(), 31, ' ') + '|');
-  WriteLn(padR('| Next sleep: ' + Antiban.ElixerNextSleep(), 31, ' ') + '|');
+  progress.Action := ToStr(Self.State);
+  progress.Runtime := GetTimeRunning();
+  progress.TotalActions := Self.OreCount;
+  progress.ActionLimit := Self.ActionLimit;
+  progress.TotalExp := XPBar.TotalEarnedXP();
+  progress.TotalProfit := ProfitCalc;
   if Self.ShutdownTime > 0 then
-    WriteLn(padR('| Shutdown: ' + ToStr(SRL.MsToTime(Self.ShutdownTime - GetTimeRunning, Time_Short)), 31, ' ') + '|');
-  WriteLn('|=============================|');
-  WriteLn('|=============================|');
+    progress.Add('Shutdown', SRL.MsToTime(Self.ShutdownTime - GetTimeRunning, Time_Short));
+  progress.Print();
 end;
 
 function TScript.LowEnergy(): Boolean;
@@ -559,7 +552,7 @@ begin
   WaitUntil((Store.CountItemStack(Self.ShopFor) >= 0) and (Store.CountItemStack(Self.ShopFor) < InitialAmount), 10, 5000);
   Self.StoreCache := Store.CountItemStack(Self.ShopFor);
 
-  Writeln('Our StoreCache is currently: ' + ToStr(Self.StoreCache));
+  WriteLn(SRL.LogPrefix('Script'), 'Our StoreCache is currently: ' + ToStr(Self.StoreCache));
 
   Store.Close();
 

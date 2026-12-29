@@ -207,7 +207,7 @@ var
                              ];
 procedure TScript.WriteMsg(Message: String);
 begin
-  WriteLn(SRL.TimeStamp() + '[Soul Wars]: '+ Message);
+  WriteLn(SRL.LogPrefix('Soul Wars'), Message);
 end;
 
 procedure TIniConfig.Init();
@@ -480,7 +480,7 @@ begin
   if not self.IsUnloadedVisible(blackTPA) then
     Exit(False);
 
-  WriteLn('clicking into unloaded minimap region');
+  WriteLn(SRL.LogPrefix('Minimap'), 'clicking into unloaded minimap region');
   Mouse.Click(blackTPA.RandomMean(), MOUSE_LEFT);
   if Mainscreen.DidRedClick() then
     Debug(Mainscreen.Bounds);
@@ -685,7 +685,7 @@ begin
 
   QuickPrayer.Open;
   OldSelected := QuickPrayer.GetSelectedPrayers;
-  writeln(OldSelected);
+  WriteLn(SRL.LogPrefix('Soul Wars'), OldSelected);
 
   Debug(Prayer.GetPrayerBoxes(Prayer.GetAvailablePrayers()));
 
@@ -986,8 +986,8 @@ var
   Challenger: TPointArray;
 begin
   Challenger := Minimap.GetDots(EMinimapDot.PLAYER);
-  Writeln(Challenger);
-  Writeln(Minimap.HasDotUnder);
+  WriteLn(SRL.LogPrefix('Soul Wars'), Challenger);
+  WriteLn(SRL.LogPrefix('Soul Wars'), Minimap.HasDotUnder);
   if (Challenger.Len() > 0) then
   begin
     Challenger.Sort(MMPos);
@@ -1051,7 +1051,7 @@ begin
 
     if Self.Comms.InArena then
     begin
-      Writeln(Self.GetChallengerTileMM(Minimap.Center));
+      WriteLn(SRL.LogPrefix('Soul Wars'), Self.GetChallengerTileMM(Minimap.Center));
 
       Self.WriteMsg('Initiating challenge.');
       MSRect := Minimap.PointToMsRect(Self.GetChallengerTileMM(Minimap.Center), 1, 1);
@@ -1748,41 +1748,29 @@ end;
 
 procedure TScript.Report();
 var
-  RunTime: Int64;
+  progress: TScriptReport;
 begin
   Self.CurrCalc := Round(Self.ZealGains - Self.PrevCalc);
 
   Self.ProfitCalc := Round((Self.CurrCalc) * 2666);
 
-  RunTime  := Self.TrueRunTime.ElapsedTime();
-
-  WriteLn('|=============================|');
-  WriteLn('|------- ~ Soul Wars ~ -------|');
-  WriteLn('|=============================|');
-  WriteLn(padR('| Runtime: ' + SRL.MsToTime(RunTime, Time_Short), 30, ' ') + '|');
-  WriteLn(padR('| Games played: ' + IntToStr(GameCount), 30, ' ') + '|');
-  WriteLn(padR('| Games/Hr: ' + IntToStr(Round(GameCount / (RunTime / 3600000))), 30, ' ') + '|');
-  if Role.Contains('Zeal') then
-  begin
-    WriteLn(padR('| Zeal: ' + FloatToStr(Self.ZealGains), 30, ' ') + '|');
-    WriteLn(padR('| Zeal/Hr: ' + FloatToStr(Round(Self.ZealGains / (RunTime / 3600000))), 30, ' ') + '|');
-  end;
-  WriteLn(padR('| Playtime: ' + Antiban.ElixerTimeText(Antiban.ElixerPlaytime()), 30, ' ') + '|');
-  WriteLn(padR('| Total time: ' + Antiban.ElixerTimeText(Antiban.ElixerTotalTime()), 30, ' ') + '|');
-  WriteLn(padR('| Break time: ' + Antiban.ElixerTimeText(Antiban.BreakTotalMs), 30, ' ') + '|');
-  WriteLn(padR('| Sleep time: ' + Antiban.ElixerTimeText(Antiban.SleepTotalMs), 30, ' ') + '|');
+  progress.Action := ToStr(Self.State);
+  progress.Runtime := Self.TrueRunTime.ElapsedTime();
+  progress.TotalActions := GameCount;
+  progress.ActionLimit := Self.GameLimit;
+  progress.TotalExp := XPBar.TotalEarnedXP();
   // The Alt doesn't run its own breaks/sleeps; it waits out the main's.
-  WriteLn(padR('| Next break: ' + Antiban.ElixerNextBreak(not Role.Contains('Alt')), 30, ' ') + '|');
-  WriteLn(padR('| Next sleep: ' + Antiban.ElixerNextSleep(not Role.Contains('Alt')), 30, ' ') + '|');
+  progress.BreaksOff := Role.Contains('Alt');
+  progress.SleepsOff := Role.Contains('Alt');
+  if Role.Contains('Zeal') then
+    progress.AddCount('Zeal', Round(Self.ZealGains));
   if Self.DoBHRuns then
-    WriteLn(padR('| Next BH run: ' + SRL.MsToTime(BirdHouseRunner.ScriptIntervalTimer.TimeRemaining(), TTimeFormat.Time_Short), 30, ' ') + '|');
+    progress.Add('Next BH run', SRL.MsToTime(BirdHouseRunner.ScriptIntervalTimer.TimeRemaining(), TTimeFormat.Time_Short));
   if Self.DoFarmRuns then
-    WriteLn(padR('| Next farm run: ' + SRL.MsToTime(FarmRunner.ReadyTimer.TimeRemaining(), TTimeFormat.Time_Short), 30, ' ') + '|');
+    progress.Add('Next farm run', SRL.MsToTime(FarmRunner.ReadyTimer.TimeRemaining(), TTimeFormat.Time_Short));
   if Self.ShutdownTime > 0 then
-    WriteLn(padR('| Shutdown: ' + ToStr(SRL.MsToTime(Self.ShutdownTime - GetTimeRunning, Time_Short)), 30, ' ') + '|');
-  WriteLn('|=============================|');
-  WriteLn('|=-=-=-=-= ~ Elixer ~ =-=-=-=-|');
-  WriteLn('|=============================|');
+    progress.Add('Shutdown', SRL.MsToTime(Self.ShutdownTime - GetTimeRunning, Time_Short));
+  progress.Print();
 
   Self.PrevCalc := Round(Self.ZealGains);
 end;
