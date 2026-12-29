@@ -200,7 +200,7 @@ export function UpdatesPage() {
 							{updates.busy ? (
 								<>
 									<RefreshCw size={13} className={styles.spin} />
-									Checking…
+									{newLauncher ? "Updating…" : "Checking…"}
 								</>
 							) : updates.note ? (
 								<>
