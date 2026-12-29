@@ -98,6 +98,11 @@ function sampleSessions() {
 // ?update=launcher shows a new launcher waiting on the Update button;
 // ?update=scripts puts new scripts in place, with the toast that lists them.
 const UPDATE = new URLSearchParams(location.search).get("update")
+const RELEASE_COMMITS: Record<string, string> = {
+	"v2.2.29": "882bbfd96ac772b5cb20841cebb537ff1d729cd5",
+	"v2.2.28": "7b74f1f707be143277d5f7163d35d0f29f01c2aa"
+}
+let pinned: string | null = UPDATE === "pinned" ? "v2.2.28" : null
 const UPDATE_NOTES = [
 	"Start uses the worlds you typed, no Update Account needed",
 	"Mining takes over Gem Miner",
@@ -186,7 +191,15 @@ mockIPC(
 				}
 				return { checked: true, busy: false, updated: 0, removed: 0, error: null }
 			case "update_status":
-				return { author: REAL, commit: REAL ? "" : "882bbfd96ac772b5cb20841cebb537ff1d729cd5" }
+				// ?update=pinned: an install from the release zip, held at a release
+				return UPDATE === "pinned"
+					? { author: false, commit: RELEASE_COMMITS[pinned ?? "v2.2.29"], pinned }
+					: { author: REAL, commit: REAL ? "" : RELEASE_COMMITS["v2.2.29"], pinned: null }
+			case "set_scripts_version":
+				pinned = (args as { tag: string | null }).tag
+				return { checked: true, busy: false, updated: 4, removed: 0, error: null, pinned }
+			case "set_launcher_version":
+				return Promise.reject("The preview can't restart")
 			case "list_releases":
 				return fetch("https://api.github.com/repos/Bakon/elixer-osrs-bot/releases?per_page=30")
 					.then((r) => (r.ok ? r.json() : Promise.reject(r.statusText)))

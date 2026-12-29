@@ -18,6 +18,11 @@
 // newer than this build's version, the new exe is swapped in next to the
 // running one and the app restarts.
 //
+// From the Updates page an install can also take an older release: its
+// scripts and libraries (then held there: updates bring the runtime to that
+// release instead of to `main`, until it goes back to the latest), or its
+// launcher.
+//
 // The author's install (runtime inside the git checkout) never self-updates.
 // Downloads go through Windows' own curl.exe so the app needs no HTTP stack.
 use std::{
@@ -39,6 +44,10 @@ const BRANCH: &str = "main";
 const MANIFEST: &str = ".elixer-manifest.json";
 const STAGING: &str = ".update-staging";
 const EXE_ASSET: &str = "elixer-launcher.exe";
+// Older runtimes lack what this launcher relies on (giving the client back
+// after a stop); older launchers can't hold scripts at a release.
+const FIRST_SCRIPTS: (u64, u64, u64) = (2, 2, 12);
+const FIRST_LAUNCHER: (u64, u64, u64) = (2, 2, 30);
 
 // One update at a time: the silent one and a click share the staging folder
 // and the manifest.
@@ -49,6 +58,15 @@ struct Manifest {
     commit: String,
     // runtime-relative path -> git blob sha
     files: BTreeMap<String, String>,
+    // held at a release: updates bring the runtime there instead of to `main`
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pin: Option<Pin>,
+}
+
+#[derive(Serialize, Deserialize, Clone)]
+struct Pin {
+    tag: String,
+    commit: String,
 }
 
 #[derive(Serialize, Default)]
@@ -59,6 +77,8 @@ pub struct UpdateReport {
     updated: usize,
     removed: usize,
     error: Option<String>,
+    // the release the scripts are held at
+    pinned: Option<String>,
 }
 
 #[derive(Serialize, Default)]
@@ -153,16 +173,29 @@ fn read_manifest(simba: &Path) -> Result<Manifest, String> {
 }
 
 fn latest_commit() -> Result<String, String> {
+    commit_of(BRANCH)
+}
+
+// The commit a branch or tag points at.
+fn commit_of(git_ref: &str) -> Result<String, String> {
     let commit = get(
-        &format!("https://api.github.com/repos/{REPO}/commits/{BRANCH}"),
+        &format!("https://api.github.com/repos/{REPO}/commits/{}", encode_path(git_ref)),
         "application/vnd.github.sha",
     )?
     .trim()
     .to_string();
     if commit.len() != 40 || !commit.bytes().all(|b| b.is_ascii_hexdigit()) {
-        return Err("unexpected response for the latest commit".into());
+        return Err(format!("unexpected response for the commit of {git_ref}"));
     }
     Ok(commit)
+}
+
+// Where updates bring the runtime: the release it's held at, or `main`.
+fn target_commit(manifest: &Manifest) -> Result<String, String> {
+    match &manifest.pin {
+        Some(pin) => Ok(pin.commit.clone()),
+        None => latest_commit(),
+    }
 }
 
 // runtime-relative path -> blob sha of every runtime file at `commit`.
@@ -243,7 +276,8 @@ fn runtime_notes(base: &str, head: &str) -> Result<Vec<String>, String> {
 
 fn update_runtime(simba: &Path, report: &mut UpdateReport) -> Result<(), String> {
     let mut manifest = read_manifest(simba)?;
-    let commit = latest_commit()?;
+    report.pinned = manifest.pin.as_ref().map(|pin| pin.tag.clone());
+    let commit = target_commit(&manifest)?;
     if commit == manifest.commit {
         return Ok(());
     }
@@ -301,8 +335,7 @@ fn update_runtime(simba: &Path, report: &mut UpdateReport) -> Result<(), String>
     if complete {
         manifest.commit = commit;
     }
-    let text = serde_json::to_string_pretty(&manifest).map_err(|e| e.to_string())?;
-    fs::write(simba.join(MANIFEST), text).map_err(|e| e.to_string())
+    write_manifest(simba, &manifest)
 }
 
 fn parse_version(text: &str) -> Option<(u64, u64, u64)> {
@@ -331,7 +364,12 @@ fn newer_release(app: &AppHandle) -> Result<Option<(String, String)>, String> {
     {
         return Ok(None);
     }
-    let url = release["assets"]
+    Ok(exe_url(&release).map(|url| (tag, url)))
+}
+
+// Download url of a release's launcher exe.
+fn exe_url(release: &Value) -> Option<String> {
+    release["assets"]
         .as_array()
         .and_then(|assets| {
             assets
@@ -339,8 +377,7 @@ fn newer_release(app: &AppHandle) -> Result<Option<(String, String)>, String> {
                 .find(|a| a["name"].as_str() == Some(EXE_ASSET))
         })
         .and_then(|a| a["browser_download_url"].as_str())
-        .map(str::to_string);
-    Ok(url.map(|url| (tag, url)))
+        .map(str::to_string)
 }
 
 fn update_launcher(app: &AppHandle) -> Result<(), String> {
@@ -349,9 +386,14 @@ fn update_launcher(app: &AppHandle) -> Result<(), String> {
     let Some((tag, url)) = newer_release(app)? else {
         return Ok(());
     };
+    swap_launcher(app, &tag, &url)
+}
 
+// Puts the exe at `url` in place of this one and restarts into it.
+fn swap_launcher(app: &AppHandle, tag: &str, url: &str) -> Result<(), String> {
+    let exe = std::env::current_exe().map_err(|e| e.to_string())?;
     let new = exe.with_extension("exe.new");
-    download(&url, &new)?;
+    download(url, &new)?;
     let bytes = fs::read(&new).map_err(|e| e.to_string())?;
     if bytes.len() < 1_000_000 || !bytes.starts_with(b"MZ") {
         let _ = fs::remove_file(&new);
@@ -363,7 +405,7 @@ fn update_launcher(app: &AppHandle) -> Result<(), String> {
         let _ = fs::rename(&old, &exe);
         return Err(e.to_string());
     }
-    let _ = fs::write(exe.with_extension("exe.tag"), &tag);
+    let _ = fs::write(exe.with_extension("exe.tag"), tag);
     app.restart();
 }
 
@@ -373,6 +415,8 @@ pub struct UpdateStatus {
     author: bool,
     // the commit the scripts and libraries are at ("" when unknown)
     commit: String,
+    // the release they're held at
+    pinned: Option<String>,
 }
 
 #[derive(Serialize)]
@@ -388,9 +432,11 @@ pub struct Release {
 #[tauri::command]
 pub fn update_status(launcher: State<'_, Mutex<LauncherVariables>>) -> UpdateStatus {
     let simba = launcher.lock().unwrap().simba.clone();
+    let manifest = read_manifest(&simba).unwrap_or_default();
     UpdateStatus {
         author: is_author(&simba),
-        commit: read_manifest(&simba).map(|m| m.commit).unwrap_or_default(),
+        commit: manifest.commit,
+        pinned: manifest.pin.map(|pin| pin.tag),
     }
 }
 
@@ -429,7 +475,7 @@ pub fn check_update(
         return Ok(info);
     }
     let manifest = read_manifest(&simba)?;
-    let commit = latest_commit()?;
+    let commit = target_commit(&manifest)?;
     if commit != manifest.commit {
         let (changed, removed) = diff(&simba, &manifest, &runtime_files(&commit)?);
         info.scripts = changed.len() + removed.len();
@@ -517,4 +563,85 @@ pub fn update_scripts(
 // RemoteInput open.
 fn scripts_running() -> Result<bool, String> {
     Ok(crate::simba::releases_running() || !crate::simba::find_orphan_scripts(&[])?.is_empty())
+}
+
+fn write_manifest(simba: &Path, manifest: &Manifest) -> Result<(), String> {
+    let text = serde_json::to_string_pretty(manifest).map_err(|e| e.to_string())?;
+    fs::write(simba.join(MANIFEST), text).map_err(|e| e.to_string())
+}
+
+// Puts the scripts and libraries of release `tag` in place and holds them
+// there, or, without a tag, goes back to following `main`.
+#[tauri::command(async)]
+pub fn set_scripts_version(
+    launcher: State<'_, Mutex<LauncherVariables>>,
+    tag: Option<String>,
+) -> Result<UpdateReport, String> {
+    let simba = launcher.lock().unwrap().simba.clone();
+    if is_author(&simba) {
+        return Err("This is the development copy: it follows git".into());
+    }
+    let Ok(_updating) = UPDATING.try_lock() else {
+        return Err("An update is already running".into());
+    };
+    if scripts_running()? {
+        return Err("Stop the running scripts first".into());
+    }
+    let pin = match tag {
+        Some(tag) if parse_version(&tag).is_some_and(|v| v >= FIRST_SCRIPTS) => {
+            Some(Pin { commit: commit_of(&tag)?, tag })
+        }
+        Some(tag) => return Err(format!("The scripts of {tag} don't work with this launcher")),
+        None => None,
+    };
+    let mut manifest = read_manifest(&simba)?;
+    let before = manifest.pin.take();
+    manifest.pin = pin;
+    write_manifest(&simba, &manifest)?;
+
+    let mut report = UpdateReport { checked: true, ..Default::default() };
+    if let Err(e) = update_runtime(&simba, &mut report) {
+        // Nothing was swapped yet: stay where it was.
+        if let Ok(mut manifest) = read_manifest(&simba) {
+            manifest.pin = before;
+            let _ = write_manifest(&simba, &manifest);
+        }
+        return Err(e);
+    }
+    if report.busy {
+        return Err("Stop the running scripts first".into());
+    }
+    println!(
+        "osrs-bot: scripts set to {:?} - {} updated, {} removed",
+        report.pinned, report.updated, report.removed
+    );
+    Ok(report)
+}
+
+// Swaps in the launcher of release `tag` and restarts into it.
+#[tauri::command(async)]
+pub fn set_launcher_version(
+    app: AppHandle,
+    launcher: State<'_, Mutex<LauncherVariables>>,
+    tag: String,
+) -> Result<(), String> {
+    let simba = launcher.lock().unwrap().simba.clone();
+    if is_author(&simba) {
+        return Err("This is the development copy: it runs its own build".into());
+    }
+    if !parse_version(&tag).is_some_and(|v| v >= FIRST_LAUNCHER) {
+        return Err(format!("The launcher of {tag} can't be picked"));
+    }
+    let Ok(_updating) = UPDATING.try_lock() else {
+        return Err("An update is already running".into());
+    };
+    if scripts_running()? {
+        return Err("Stop the running scripts first".into());
+    }
+    let release = get_json(&format!(
+        "https://api.github.com/repos/{REPO}/releases/tags/{}",
+        encode_path(&tag)
+    ))?;
+    let url = exe_url(&release).ok_or("that release has no launcher")?;
+    swap_launcher(&app, &tag, &url)
 }

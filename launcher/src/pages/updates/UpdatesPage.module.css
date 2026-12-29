@@ -196,3 +196,20 @@
 	color: var(--text-2);
 	font-size: var(--fs-sm);
 }
+
+.asideNote {
+	padding: 4px 8px;
+	color: var(--text-3);
+	font-size: var(--fs-xs);
+	line-height: 1.4;
+}
+
+.asideAction {
+	display: flex;
+	padding: 6px 8px;
+}
+
+.actions {
+	display: flex;
+	gap: 6px;
+}

@@ -13,6 +13,7 @@ interface UpdateReport {
 	updated: number
 	removed: number
 	error: string | null
+	pinned: string | null // the release the scripts are held at
 }
 
 interface UpdateInfo {
@@ -144,7 +145,7 @@ export function UpdateButton() {
 				show("Update failed (offline?)")
 			} else {
 				setInfo(null)
-				show("Up to date")
+				show(report.pinned ? `Scripts held at ${report.pinned}` : "Up to date")
 			}
 		} catch (e) {
 			show(String(e))

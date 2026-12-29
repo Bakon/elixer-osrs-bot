@@ -8,8 +8,8 @@ import { Store } from "./store"
 
 export interface UpdateEntry {
 	at: number
-	kind: "scripts" | "launcher"
-	version?: string // the launcher version it moved to
+	kind: "scripts" | "launcher" | "pin"
+	version?: string // the launcher version it moved to, or the release the scripts were set to
 	notes: string[] // first lines of the commits behind a script update
 }
 
@@ -42,6 +42,11 @@ class Updates extends Store {
 
 	scriptsUpdated(notes: string[]) {
 		this.#add({ at: Date.now(), kind: "scripts", notes })
+	}
+
+	// The scripts were set to a release's (null: back to the latest).
+	scriptsSet(tag: string | null) {
+		this.#add({ at: Date.now(), kind: "pin", version: tag ?? undefined, notes: [] })
 	}
 
 	markSeen() {
