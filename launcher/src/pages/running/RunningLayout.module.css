@@ -44,6 +44,11 @@
 	box-shadow: 0 0 0 3px var(--gold-soft);
 }
 
+.dot[data-state="failed"] {
+	background: var(--bad);
+	box-shadow: 0 0 0 3px var(--bad-soft);
+}
+
 [data-stopped] > :nth-child(2) {
 	color: var(--text-3);
 }

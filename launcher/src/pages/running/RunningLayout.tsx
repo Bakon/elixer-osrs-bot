@@ -144,7 +144,15 @@ export function RunningLayout() {
 	const shownOrphans = orphans.filter((o) => !q || o.script.toLowerCase().includes(q))
 
 	const isRunning = !!channel && !channel.stopped && !channel.stopping
-	const state = !channel ? "" : isRunning ? "live" : channel.stopping ? "stopping" : "stopped"
+	const state = !channel
+		? ""
+		: isRunning
+			? "live"
+			: channel.stopping
+				? "stopping"
+				: channel.failed
+					? "failed"
+					: "stopped"
 
 	return (
 		<>
@@ -174,11 +182,15 @@ export function RunningLayout() {
 												className={frame.row}
 												data-selected={process === id ? "" : undefined}
 												data-stopped={running ? undefined : ""}
-												title={running ? "Running" : e.stopping ? "Stopping" : "Stopped"}
+												title={
+													running ? "Running" : e.stopping ? "Stopping" : e.failed ? "Stopped by an error" : "Stopped"
+												}
 											>
 												<span
 													className={styles.dot}
-													data-state={running ? "live" : e.stopping ? "stopping" : "stopped"}
+													data-state={
+														running ? "live" : e.stopping ? "stopping" : e.failed ? "failed" : "stopped"
+													}
 												/>
 												<span className={frame.truncate}>{e.name}</span>
 												{e.stopped && !e.stopping && (
@@ -245,7 +257,11 @@ export function RunningLayout() {
 			<main className={frame.panel}>
 				{channel && (
 					<header className={styles.head}>
-						<span className={styles.dot} data-state={state} title={state} />
+						<span
+							className={styles.dot}
+							data-state={state}
+							title={state === "failed" ? "Stopped by an error" : state}
+						/>
 						<h1 className={styles.title} title={channel.name}>
 							{channel.name}
 						</h1>

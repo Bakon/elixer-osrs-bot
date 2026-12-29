@@ -7,6 +7,7 @@ export interface ChannelEntry {
 	version: number
 	stopped: boolean
 	stopping: boolean // Stop was pressed; its Simba has not exited yet
+	failed: boolean // Simba reported an error: the script stopped because of it
 	start: number
 	finish: number
 	clientTitle: string // RSN / window title this ran on
@@ -23,6 +24,9 @@ export interface LogSegment {
 }
 
 const MAX_LOGS = 5000
+
+// What Simba prints when a script ends on an error, or doesn't compile.
+const FAILED = /^(Runtime error:|Error:|Compiling failed)/
 
 // A script can print hundreds of lines a second. Redrawing the log for every
 // line managed about 12 lines a second; the rest piled up in memory until the
@@ -137,6 +141,7 @@ class ChannelManager extends Store {
 			version: 0,
 			stopped: false,
 			stopping: false,
+			failed: false,
 			start: Date.now(),
 			finish: 0,
 			clientTitle,
@@ -159,6 +164,7 @@ class ChannelManager extends Store {
 			if (!entry) {
 				return
 			}
+			if (FAILED.test(msg)) entry.failed = true
 
 			const buffer = this._logsBuffer[id]
 			for (const segment of parseLogMessage(msg)) {
