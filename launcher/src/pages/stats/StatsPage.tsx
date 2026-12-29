@@ -1,5 +1,5 @@
-import { Fragment, useMemo, useState } from "react"
-import { ChevronLeft, User, X } from "lucide-react"
+import { Fragment, useMemo, useState, type ReactNode } from "react"
+import { ChevronLeft, ChevronRight, User, X } from "lucide-react"
 import { CATEGORIES } from "../../lib/categories"
 import { Select } from "../../components/Field"
 import { Switch } from "../../components/Switch"
@@ -42,6 +42,15 @@ function xpRate(t: Totals) {
 	const hours = active(t) / 3_600_000
 	return t.hasXp && hours > 0 ? `${compact.format(Math.round(t.xp / hours))} / active hour` : "—"
 }
+
+// Runs from before the launcher counted XP have none.
+function xpSub(t: Totals) {
+	if (t.hasXp) return xpRate(t)
+	return t.runs > 0 ? "Not counted" : "—"
+}
+
+// Shorter than this shows as 0m: drawn and shown as nothing.
+const NOTHING_MS = 30_000
 
 function active(t: Totals) {
 	return Math.max(0, t.total - t.breaks - t.sleeps)
@@ -256,6 +265,12 @@ export function StatsPage() {
 	}
 
 	const activeDays = [...days.entries()].filter(([d, t]) => d >= from && d < to && t.total > 0).length
+	const runDays = [...days.entries()]
+		.filter(([, t]) => t.total > 0)
+		.map(([d]) => d)
+		.sort((a, b) => a - b)
+	const dayBefore = day === null ? undefined : runDays.filter((d) => d < day).pop()
+	const dayAfter = day === null ? undefined : runDays.find((d) => d > day)
 	// History goes back all the way, with the skill and account picked.
 	const history = resolved.filter((r) => (!skill || r.skill === skill) && (!account || r.account === account))
 	const historyScope = (skill ? (CATEGORIES[skill]?.name ?? "Other") : "All skills") + (account ? ` · ${label(account)}` : "")
@@ -362,7 +377,29 @@ export function StatsPage() {
 									Last 12 months
 								</button>
 							)}
-							<h2 className={styles.title}>{day === null ? scope : longDate(day)}</h2>
+							<div className={styles.titleRow}>
+								<h2 className={styles.title}>{day === null ? scope : longDate(day)}</h2>
+								{day !== null && (
+									<span className={styles.dayNav}>
+										<button
+											className={styles.dayStep}
+											disabled={dayBefore === undefined}
+											title="Previous day with runs"
+											onClick={() => dayBefore !== undefined && setDay(dayBefore)}
+										>
+											<ChevronLeft size={16} />
+										</button>
+										<button
+											className={styles.dayStep}
+											disabled={dayAfter === undefined}
+											title="Next day with runs"
+											onClick={() => dayAfter !== undefined && setDay(dayAfter)}
+										>
+											<ChevronRight size={16} />
+										</button>
+									</span>
+								)}
+							</div>
 							<p className={styles.note}>
 								{day === null
 									? "Time scripts ran on this PC over the last 12 months. Several clients at once add up."
@@ -410,20 +447,41 @@ export function StatsPage() {
 						</header>
 
 						<div className={styles.tiles}>
-							<Tile label="Total" value={formatHours(totals.total)} sub={`${totals.runs} run${totals.runs === 1 ? "" : "s"}`} />
+							<Tile
+								label="Total"
+								value={formatHours(totals.total)}
+								sub={`${totals.runs} run${totals.runs === 1 ? "" : "s"}`}
+								zero={totals.total < NOTHING_MS}
+							>
+								<Mix t={totals} />
+							</Tile>
 							<Tile
 								label="Active"
+								swatch="active"
 								value={formatHours(active(totals))}
 								sub={
 									day === null
 										? `${activeDays} day${activeDays === 1 ? "" : "s"}`
 										: percent(active(totals), totals.total)
 								}
+								zero={active(totals) < NOTHING_MS}
 								accent
 							/>
-							<Tile label="Breaks" value={formatHours(totals.breaks)} sub={percent(totals.breaks, totals.total)} />
-							<Tile label="Sleeps" value={formatHours(totals.sleeps)} sub={percent(totals.sleeps, totals.total)} />
-							<Tile label="XP gained" value={formatXp(totals)} sub={xpRate(totals)} />
+							<Tile
+								label="Breaks"
+								swatch="break"
+								value={formatHours(totals.breaks)}
+								sub={percent(totals.breaks, totals.total)}
+								zero={totals.breaks < NOTHING_MS}
+							/>
+							<Tile
+								label="Sleeps"
+								swatch="sleep"
+								value={formatHours(totals.sleeps)}
+								sub={percent(totals.sleeps, totals.total)}
+								zero={totals.sleeps < NOTHING_MS}
+							/>
+							<Tile label="XP gained" value={formatXp(totals)} sub={xpSub(totals)} zero={!totals.hasXp} />
 						</div>
 
 						<section className={styles.card}>
@@ -469,6 +527,10 @@ export function StatsPage() {
 								<span>More</span>
 							</div>
 						</section>
+
+						{day !== null && shown.length > 0 && (
+							<Timeline rows={shown} from={from} to={to} label={label} />
+						)}
 
 						<section className={styles.card}>
 							<div className={styles.tableHead}>
@@ -517,9 +579,6 @@ export function StatsPage() {
 							)}
 						</section>
 
-						{day !== null && shown.length > 0 && (
-							<Timeline rows={shown} from={from} to={to} label={label} />
-						)}
 
 						{act && runs.length > 0 && (
 							<section className={styles.card}>
@@ -567,13 +626,60 @@ export function StatsPage() {
 	)
 }
 
-function Tile({ label, value, sub, accent }: { label: string; value: string; sub: string; accent?: boolean }) {
+type Kind = "active" | "break" | "sleep"
+
+// The look of active time, a break or a sleep, as in the timeline's bars: the
+// tiles carry it, so they are the timeline's legend too.
+function Swatch({ kind }: { kind: Kind }) {
+	return <i className={styles.swatch}>{kind !== "active" && <i className={styles.pause} data-kind={kind} />}</i>
+}
+
+function Tile({
+	label,
+	value,
+	sub,
+	swatch,
+	zero,
+	accent,
+	children
+}: {
+	label: string
+	value: string
+	sub: string
+	swatch?: Kind
+	zero?: boolean
+	accent?: boolean
+	children?: ReactNode
+}) {
 	return (
-		<div className={styles.tile} data-accent={accent ? "" : undefined}>
-			<span className={styles.tileLabel}>{label}</span>
+		<div className={styles.tile} data-accent={accent ? "" : undefined} data-zero={zero ? "" : undefined}>
+			<span className={styles.tileLabel}>
+				{swatch && <Swatch kind={swatch} />}
+				{label}
+			</span>
 			<span className={styles.tileValue}>{value}</span>
+			{children}
 			<span className={styles.tileSub}>{sub}</span>
 		</div>
+	)
+}
+
+// The total split into active time, breaks and sleeps.
+function Mix({ t }: { t: Totals }) {
+	const parts = [
+		{ kind: "active" as const, name: "active", ms: active(t) },
+		{ kind: "break" as const, name: "breaks", ms: t.breaks },
+		{ kind: "sleep" as const, name: "sleeps", ms: t.sleeps }
+	].filter((p) => p.ms >= NOTHING_MS)
+	const text = parts.map((p) => `${formatHours(p.ms)} ${p.name} (${Math.round((p.ms / t.total) * 100)}%)`).join(", ")
+	return (
+		<span className={styles.mix} role="img" aria-label={text} title={text}>
+			{parts.map((p) => (
+				<span key={p.kind} className={styles.part} style={{ flexGrow: p.ms }}>
+					{p.kind !== "active" && <i className={styles.pause} data-kind={p.kind} />}
+				</span>
+			))}
+		</span>
 	)
 }
 
@@ -755,24 +861,6 @@ function Timeline({ rows, from, to, label }: { rows: Row[]; from: number; to: nu
 					</div>
 				)
 			})}
-			<div className={styles.timelineLegend}>
-				<span>
-					<i className={styles.swatch} />
-					Active
-				</span>
-				<span>
-					<i className={styles.swatch}>
-						<i className={styles.pause} data-kind="break" />
-					</i>
-					Break
-				</span>
-				<span>
-					<i className={styles.swatch}>
-						<i className={styles.pause} data-kind="sleep" />
-					</i>
-					Sleep
-				</span>
-			</div>
 		</section>
 	)
 }

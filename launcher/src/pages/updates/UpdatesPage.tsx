@@ -139,6 +139,7 @@ export function UpdatesPage() {
 	}
 
 	const author = status?.author ?? true
+	const newLauncher = updates.info?.launcher
 	const blocked = running ? "Stop the running scripts first" : undefined
 	const scriptsRelease = status?.pinned
 		? releases?.find((r) => r.tag === status.pinned)
@@ -167,14 +168,38 @@ export function UpdatesPage() {
 					<dt>Scripts</dt>
 					<dd>{scripts}</dd>
 				</dl>
+				{!author && (
+					<div className={styles.asideAction}>
+						<Button
+							size="sm"
+							grow
+							preset={newLauncher ? "filled" : "outlined"}
+							disabled={updates.busy || !!switching}
+							title={newLauncher ? "The launcher restarts; stop running scripts first" : undefined}
+							onClick={() => updates.run()}
+						>
+							{updates.busy ? (
+								<>
+									<RefreshCw size={13} className={styles.spin} />
+									Updating…
+								</>
+							) : newLauncher ? (
+								`Update to ${newLauncher}`
+							) : (
+								"Check for updates"
+							)}
+						</Button>
+					</div>
+				)}
+				{!author && updates.note && <p className={styles.asideNote}>{updates.note}</p>}
 
 				<span className={`${frame.eyebrow} ${styles.group}`}>Updates</span>
 				<label className={styles.toggle}>
 					<span className={styles.toggleText}>
 						<span>Automatic updates</span>
 						<span className={styles.toggleNote}>
-							Checks every hour and puts new scripts in place while nothing runs. Off: only the Update
-							button checks.
+							Checks every hour and puts new scripts in place while nothing runs. Off: nothing checks
+							until you click Check for updates.
 						</span>
 					</span>
 					<Switch checked={updates.auto} onChange={(on) => updates.setAuto(on)} aria-label="Automatic updates" />

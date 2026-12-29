@@ -1,8 +1,10 @@
 // osrs-bot: what updates brought this install, kept per install (updates.json
 // via the Tauri store) so the Updates page can list it without a connection:
 // the script changes put in place, and each launcher version it moved to.
-// Also whether updates happen by themselves.
+// Also whether updates happen by themselves, what the last check found, and
+// the update a click runs.
 import { getVersion } from "@tauri-apps/api/app"
+import { invoke } from "@tauri-apps/api/core"
 import { load as storeLoad, type Store as TauriStore } from "@tauri-apps/plugin-store"
 import { Store } from "./store"
 
@@ -13,12 +15,31 @@ export interface UpdateEntry {
 	notes: string[] // first lines of the commits behind a script update
 }
 
+export interface UpdateInfo {
+	scripts: number // runtime files that differ from where updates go
+	notes: string[] // first lines of the commits behind them
+	launcher: string | null // tag of a newer launcher release
+}
+
+export interface UpdateReport {
+	checked: boolean
+	busy: boolean
+	updated: number
+	removed: number
+	error: string | null
+	pinned: string | null // the release the scripts are held at
+}
+
 const MAX_ENTRIES = 200
+const NOTE_MS = 8000
 
 class Updates extends Store {
 	log: UpdateEntry[] = [] // newest first
 	seen = 0 // when the Updates page was last looked at
 	auto = true // check in the background and put new scripts in place
+	info: UpdateInfo | null = null // what the last check found
+	busy = false // a clicked update is running
+	note = "" // how the last clicked update went, for a moment
 	#store: TauriStore | null = null
 
 	async init() {
@@ -60,6 +81,55 @@ class Updates extends Store {
 		this.auto = on
 		void this.#store?.set("auto", on)
 		this.emit()
+	}
+
+	setInfo(info: UpdateInfo | null) {
+		this.info = info
+		this.emit()
+	}
+
+	// A click: checks, puts new scripts in place and, with a newer launcher,
+	// swaps it in and restarts.
+	async run() {
+		if (this.busy) return
+		this.busy = true
+		this.note = ""
+		this.emit()
+		try {
+			// What changed, for the log (no earlier check with automatic updates off).
+			const found = this.info ?? (await invoke<UpdateInfo>("check_update").catch(() => null))
+			const report = await invoke<UpdateReport>("run_update")
+			const changed = report.updated + report.removed
+			if (report.error) console.error("update:", report.error)
+			if (!report.checked) {
+				this.#show("Development copy: use git pull")
+			} else if (changed > 0) {
+				this.scriptsUpdated(found?.notes ?? [])
+				// Reload so the script list picks up new and changed scripts.
+				this.#show(`Updated ${changed} file${changed === 1 ? "" : "s"}, reloading…`)
+				setTimeout(() => location.reload(), 1500)
+			} else if (report.error) {
+				this.#show("Update failed (offline?)")
+			} else {
+				this.info = null
+				this.#show(report.pinned ? `Scripts held at ${report.pinned}` : "Up to date")
+			}
+		} catch (e) {
+			this.#show(String(e))
+		} finally {
+			this.busy = false
+			this.emit()
+		}
+	}
+
+	#show(text: string) {
+		this.note = text
+		this.emit()
+		setTimeout(() => {
+			if (this.note !== text) return
+			this.note = ""
+			this.emit()
+		}, NOTE_MS)
 	}
 
 	#add(entry: UpdateEntry) {

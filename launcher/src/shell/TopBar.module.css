@@ -10,17 +10,23 @@
 	display: flex;
 	align-items: center;
 	justify-self: start;
-	gap: 10px;
+	gap: 8px;
 	padding-left: 14px;
+	white-space: nowrap;
+}
+
+.home {
+	display: flex;
+	align-items: center;
+	gap: 10px;
 	color: var(--text-1);
 	font-family: var(--font-display);
 	font-size: 14px;
 	font-weight: 600;
 	letter-spacing: -0.015em;
-	white-space: nowrap;
 }
 
-.brand img {
+.home img {
 	width: 22px;
 	height: 22px;
 }
@@ -87,26 +93,13 @@
 	background: var(--ok);
 }
 
-.actions {
-	display: flex;
-	align-items: center;
-	gap: 4px;
-	padding-right: 8px;
-}
-
-.sep {
-	width: 1px;
-	height: 16px;
-	margin: 0 6px;
-	background: var(--line-2);
-}
-
-/* Launcher version next to Update; opens the update settings */
+/* Launcher version next to the name; opens the Updates tab */
 .version {
-	padding: 0 6px;
 	color: var(--text-3);
 	font-size: var(--fs-xs);
 	font-variant-numeric: tabular-nums;
+	line-height: 1;
+	padding-top: 2px;
 }
 
 .version:hover {

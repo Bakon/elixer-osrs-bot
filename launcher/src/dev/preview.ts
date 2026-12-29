@@ -175,7 +175,7 @@ mockIPC(
 				setTimeout(() => emit("process-finished", String(args.id)), 400)
 				return null
 			case "check_update":
-				if (UPDATE === "launcher") return { scripts: 0, notes: [], launcher: "2.2.19" }
+				if (UPDATE === "launcher") return { scripts: 0, notes: [], launcher: "v2.2.30" }
 				if (UPDATE === "scripts") return { scripts: UPDATE_NOTES.length, notes: UPDATE_NOTES, launcher: null }
 				return { scripts: 0, notes: [], launcher: null }
 			case "update_scripts":
@@ -194,7 +194,7 @@ mockIPC(
 				// ?update=pinned: an install from the release zip, held at a release
 				return UPDATE === "pinned"
 					? { author: false, commit: RELEASE_COMMITS[pinned ?? "v2.2.29"], pinned }
-					: { author: REAL, commit: REAL ? "" : RELEASE_COMMITS["v2.2.29"], pinned: null }
+					: { author: REAL && !UPDATE, commit: REAL ? "" : RELEASE_COMMITS["v2.2.29"], pinned: null }
 			case "set_scripts_version":
 				pinned = (args as { tag: string | null }).tag
 				return { checked: true, busy: false, updated: 4, removed: 0, error: null, pinned }

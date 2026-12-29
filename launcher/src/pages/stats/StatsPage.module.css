@@ -79,6 +79,9 @@
 }
 
 .tileLabel {
+	display: inline-flex;
+	align-items: center;
+	gap: 6px;
 	color: var(--text-3);
 	font-size: var(--fs-micro);
 	font-weight: 600;
@@ -101,6 +104,72 @@
 .tileSub {
 	color: var(--text-3);
 	font-size: var(--fs-xs);
+}
+
+.tile[data-zero] .tileValue {
+	color: var(--text-3);
+}
+
+/* Total split into active, breaks and sleeps: a thin segmented bar */
+.mix {
+	display: flex;
+	gap: 2px;
+	height: 8px;
+	margin: 4px 0 3px;
+	border-radius: 4px;
+	background: var(--fill-2);
+}
+
+.mix:not(:empty) {
+	background: none;
+}
+
+.part {
+	position: relative;
+	flex-basis: 0;
+	min-width: 3px;
+	overflow: hidden;
+	border-radius: 4px;
+	background: rgba(224, 176, 90, 0.75);
+}
+
+.part .pause {
+	inset: 0;
+}
+
+/* Date with steps to the day before and after */
+.titleRow {
+	display: flex;
+	align-items: center;
+	gap: 10px;
+}
+
+.dayNav {
+	display: inline-flex;
+	gap: 2px;
+}
+
+.dayStep {
+	display: grid;
+	place-items: center;
+	width: 26px;
+	height: 26px;
+	padding: 0;
+	border: 1px solid var(--line-1);
+	border-radius: var(--r-sm);
+	background: var(--fill-1);
+	color: var(--text-2);
+	cursor: pointer;
+}
+
+.dayStep:hover:not(:disabled) {
+	background: var(--fill-2);
+	color: var(--text-1);
+}
+
+.dayStep:disabled {
+	opacity: 0.35;
+	cursor: default;
 }
 
 .card {
@@ -488,21 +557,6 @@ button.cell:hover {
 	margin-left: -1px;
 	border-radius: 1px;
 	background: var(--text-1);
-}
-
-.timelineLegend {
-	display: flex;
-	align-items: center;
-	justify-content: flex-end;
-	gap: 14px;
-	color: var(--text-3);
-	font-size: var(--fs-micro);
-}
-
-.timelineLegend > span {
-	display: inline-flex;
-	align-items: center;
-	gap: 5px;
 }
 
 .swatch {

@@ -5,7 +5,7 @@ import { ChartColumn, History, LayoutList, SlidersHorizontal, SquareTerminal } f
 import { channelManager } from "../lib/channels"
 import { updates } from "../lib/updates"
 import { useStore } from "../lib/store"
-import { UpdateButton } from "./UpdateButton"
+import { UpdateWatcher } from "./UpdateWatcher"
 import styles from "./TopBar.module.css"
 
 const TABS = [
@@ -45,10 +45,15 @@ export function TopBar() {
 
 	return (
 		<header className={styles.topbar}>
-			<NavLink to="/scripts" className={styles.brand}>
-				<img src="/favicon.png" alt="" />
-				<span>Elixer</span>
-			</NavLink>
+			<div className={styles.brand}>
+				<NavLink to="/scripts" className={styles.home}>
+					<img src="/favicon.png" alt="" />
+					<span>Elixer</span>
+				</NavLink>
+				<NavLink to="/updates" className={styles.version} title="Launcher version: updates and what changed">
+					{version && `v${version}`}
+				</NavLink>
+			</div>
 
 			<nav className={styles.tabs} aria-label="Main">
 				{TABS.map((tab, i) => (
@@ -69,19 +74,21 @@ export function TopBar() {
 								{running}
 							</span>
 						)}
-						{tab.to === "/updates" && updates.unseen && (
-							<span className={styles.newDot} title="New changes since you last looked" />
+						{tab.to === "/updates" && (updates.unseen || !!updates.info?.launcher) && (
+							<span
+								className={styles.newDot}
+								title={
+									updates.info?.launcher
+										? `New launcher: ${updates.info.launcher}`
+										: "New changes since you last looked"
+								}
+							/>
 						)}
 					</NavLink>
 				))}
 			</nav>
 
-			<div className={styles.actions}>
-				<NavLink to="/updates" className={styles.version} title="Launcher version: see what changed">
-					{version && `v${version}`}
-				</NavLink>
-				<UpdateButton />
-			</div>
+			<UpdateWatcher />
 		</header>
 	)
 }
