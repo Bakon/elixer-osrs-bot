@@ -1,6 +1,6 @@
 {
 	"name": "elixer-launcher",
-	"version": "2.2.31",
+	"version": "2.3.0",
 	"description": "",
 	"type": "module",
 	"scripts": {
