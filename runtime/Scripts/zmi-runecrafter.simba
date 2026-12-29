@@ -1412,7 +1412,7 @@ var
   Slot : Int32;
 begin
   if not GameClient.IsLoggedIn then
-    if not Login.LoginPlayer(False) then
+    if not Login.LoginPlayer() then
       TerminateScript('Failed to login.');
 
   GameInterface.Close();
@@ -1681,7 +1681,7 @@ begin
       TerminateScript('Terminating script due to inactivity.');
 
     if not GameClient.IsLoggedIn then begin
-      Login.LoginPlayer(False);
+      Login.LoginPlayer();
       Continue;
     end;
 
@@ -1753,7 +1753,7 @@ var
 begin
   WriteLn('Starting Daeyalt Miner!');
   if not GameClient.IsLoggedIn then
-    Login.LoginPlayer(False);
+    Login.LoginPlayer();
   Options.SetZoomLevel(0);
   Antiban.SetupBiometrics();
   Antiban.Setup();
@@ -1767,7 +1767,7 @@ begin
     Runtime.Resume;
 
     if not GameClient.IsLoggedIn then begin
-      Login.LoginPlayer(False);
+      Login.LoginPlayer();
       Continue;
     end;
 

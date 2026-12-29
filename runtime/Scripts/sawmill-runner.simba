@@ -494,7 +494,7 @@ function LoginIfNot(): Boolean;
 begin
   if not GameClient.IsLoggedIn() then
   begin
-    if not Login.LoginPlayer(False) then
+    if not Login.LoginPlayer() then
     begin
       TerminateScript("Could not log in player");
     end
@@ -512,7 +512,7 @@ begin
   Self.ShopCycles         := 0;
 
   if (not GameClient.IsLoggedIn) then
-    Login.LoginPlayer(False);
+    Login.LoginPlayer();
 
   z := Options.GetZoomLevel();
   EnergyHandler.MinInvPoints := 1;
