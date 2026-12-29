@@ -344,8 +344,9 @@ var
 
 // osrs-bot: the new login screen has no "Click to switch" box, so SRL's
 // LoginPlayer can't pick a world there and plays on whatever world the client
-// shows. Read that world above the "Mode: Main game" line, and when it isn't
-// one of the account's worlds, hop to one right after logging in.
+// shows. The world is shown above "Mode: Main game"; clicking it opens the
+// world list, which closes with "Confirm". When picking a world there fails,
+// the script hops to one of the account's worlds right after logging in.
 function TLogin.GetMenuWorld(): Int32;
 var
   b: TBox;
@@ -354,15 +355,66 @@ begin
     Result := OCR.RecognizeNumber([Max(Self.Bounds.X1, b.X1 - 50), b.Y1 - 34, b.X2 + 18, b.Y1 - 3], Self.WhiteOCRFilter, FONT_BOLD_12);
 end;
 
+function TLogin.PickMenuWorld(world: Int32): Boolean;
+var
+  b, confirm, list, page: TBox;
+  i: Int32;
+  black: TOCRColorFilter;
+begin
+  if not Self.FindText('Main game', b) then
+    Exit;
+  Mouse.Click([Max(Self.Bounds.X1, b.X1 - 50), b.Y1 - 34, b.X2 + 18, b.Y2], MOUSE_LEFT);
+  if not WaitUntil(Self.FindText('Confirm', confirm), 300, 5000) then
+    Exit;
+
+  black := TOCRColorFilter.Create([$000000]);
+  // Below the "Current world" bar, which also shows a world number.
+  list := [Self.Bounds.X1, confirm.Y2 + 6, Self.Bounds.X2, Self.Bounds.Y2];
+
+  for i := 1 to 8 do
+  begin
+    if OCR.LocateText(list, ToString(world), FONT_BOLD_12, black, b) = 1 then
+    begin
+      if not Self.AllowDangerousWorlds and
+         (SRL.CountColor(CTS1(4089471, 20), b) = 0) and (SRL.CountColor(CTS1(8421504, 25), b) = 0) then
+        Self.Fatal('Not allowed to login to dangerous worlds (' + ToString(world) + ')');
+
+      Mouse.Click(b, MOUSE_LEFT);
+      Wait(400, 900);
+      Break;
+    end;
+
+    // Next page: the arrow right of "Page 1/8".
+    if not Self.FindText('Page', page) then
+      Break;
+    Mouse.Click([page.X1 + 262, page.Y1 - 4, page.X1 + 292, page.Y2 + 4], MOUSE_LEFT);
+    Wait(500, 1200);
+  end;
+
+  if Self.FindText('Confirm', confirm) then
+    Self.ClickText('Confirm');
+  Result := WaitUntil(Self.GetMenuWorld() = world, 300, 5000);
+end;
+
 function TLogin.LoginPlayer(): Boolean; override;
 var
   worlds: TIntegerArray;
-  shown, attempt: Int32;
+  shown, world, attempt: Int32;
 begin
   if InRange(Self.PlayerIndex, 0, High(Self.Players)) then
     worlds := Self.Players[Self.PlayerIndex].Worlds;
+
   if (worlds <> []) and not Self.IsOpen() then
+  begin
     shown := Self.GetMenuWorld();
+    if (shown > 0) and (not (shown in worlds) or SRL.Dice(30)) then
+    begin
+      world := worlds[Random(Length(worlds))];
+      if (world <> shown) and not Self.PickMenuWorld(world) then
+        Self.DebugLn('Could not pick world ' + ToStr(world) + ' on the login screen');
+      shown := Self.GetMenuWorld();
+    end;
+  end;
 
   Result := inherited();
   if not Result or (shown = 0) or (shown in worlds) then
