@@ -99,6 +99,31 @@
 	background: var(--ok);
 }
 
+.count[data-zero] {
+	background: var(--fill-2);
+	color: var(--text-3);
+}
+
+.count[data-zero] .countDot {
+	background: var(--text-4);
+}
+
+.updatesDot {
+	width: 6px;
+	height: 6px;
+	margin-left: 2px;
+	border-radius: 50%;
+	background: var(--text-4);
+}
+
+.updatesDot[data-state="new"] {
+	background: var(--gold);
+}
+
+.updatesDot[data-state="working"] {
+	background: var(--ok);
+}
+
 /* Launcher version next to the name; opens the Updates tab */
 .version {
 	display: inline-flex;

@@ -37,6 +37,15 @@ export function TopBar() {
 				? "new"
 				: undefined
 
+	// The Updates tab always has a dot, so nothing shifts when it lights up:
+	// green while updating or just updated, gold when there's something new.
+	const updatesDot =
+		updates.busy || updates.applying || updates.justUpdated
+			? "working"
+			: updates.unseen || updates.info?.launcher
+				? "new"
+				: undefined
+
 	const running = Object.values(channelManager.channels).filter(
 		(c) => !c.stopped && !c.stopping
 	).length
@@ -98,14 +107,30 @@ export function TopBar() {
 					>
 						<tab.icon size={14} />
 						{tab.label}
-						{tab.to === "/running" && running > 0 && (
+						{tab.to === "/running" && (
 							<span
 								className={styles.count}
+								data-zero={running === 0 ? "" : undefined}
 								title={`${running} script${running === 1 ? "" : "s"} running`}
 							>
 								<span className={styles.countDot} />
 								{running}
 							</span>
+						)}
+						{tab.to === "/updates" && (
+							<span
+								className={styles.updatesDot}
+								data-state={updatesDot}
+								title={
+									updatesDot === "working"
+										? "Updating, or just updated"
+										: updates.info?.launcher
+											? `New launcher: ${updates.info.launcher}`
+											: updatesDot === "new"
+												? "New changes since you last looked"
+												: "Up to date"
+								}
+							/>
 						)}
 					</NavLink>
 				))}
