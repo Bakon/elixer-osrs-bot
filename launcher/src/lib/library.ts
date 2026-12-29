@@ -2,12 +2,13 @@
 //
 // Shared (runtime/script-library.json, ships with the repo and the release
 // zip): display names, skills, descriptions, images, works/partly broken/broken
-// verdicts with a note on what doesn't work, and the scripts disabled for other
-// users. Every install shows the same catalog;
+// verdicts with a note on what doesn't work, the scripts disabled for other
+// users and the beta scripts. Every install shows the same catalog;
 // only the author's install (the runtime inside the git checkout) can edit it.
 //
 // Personal (library.json via the Tauri store, per install): favorites,
-// recently ran, hidden scripts and the last opened script.
+// recently ran, hidden scripts, the last opened script and whether beta
+// scripts show.
 import { invoke } from "@tauri-apps/api/core"
 import { load as storeLoad, type Store as TauriStore } from "@tauri-apps/plugin-store"
 import { Store } from "./store"
@@ -39,11 +40,15 @@ class Library extends Store {
 	recents: Record<string, number> = {}
 	hidden: string[] = []
 	lastViewed = ""
+	showBeta = false
 	// shared
 	verdicts: Record<string, ScriptVerdict> = {}
 	verdictNotes: Record<string, string> = {} // what doesn't work, for partly broken or broken
 	overrides: Record<string, ScriptOverride> = {}
 	disabled: string[] = []
+	// Beta scripts are in disabled too, so launchers from before beta existed
+	// leave them out; this one shows them to whoever turns beta scripts on.
+	beta: string[] = []
 	author = false
 	#store: TauriStore | null = null
 
@@ -58,6 +63,7 @@ class Library extends Store {
 		this.recents = ((await this.#store.get("recents")) as Record<string, number>) ?? {}
 		this.hidden = ((await this.#store.get("hidden")) as string[]) ?? []
 		this.lastViewed = ((await this.#store.get("lastViewed")) as string) ?? ""
+		this.showBeta = ((await this.#store.get("showBeta")) as boolean) ?? false
 
 		await this.loadShared()
 	}
@@ -75,6 +81,7 @@ class Library extends Store {
 			this.verdictNotes = shared.verdictNotes ?? {}
 			this.overrides = shared.overrides ?? {}
 			this.disabled = shared.disabled ?? []
+			this.beta = shared.beta ?? []
 		} catch (e) {
 			console.error("script-library.json is not valid JSON", e)
 		}
@@ -88,6 +95,7 @@ class Library extends Store {
 				verdicts: sortedRecord(this.verdicts),
 				verdictNotes: sortedRecord(this.verdictNotes),
 				disabled: [...this.disabled].sort(),
+				beta: [...this.beta].sort(),
 				overrides: sortedRecord(this.overrides)
 			},
 			null,
@@ -120,7 +128,17 @@ class Library extends Store {
 	// Disabled scripts are left out entirely for other users; the author still
 	// sees them (marked) so they can be re-enabled.
 	isAvailable(id: string) {
-		return this.author || !this.isDisabled(id)
+		return this.author || !this.isDisabled(id) || (this.showBeta && this.isBeta(id))
+	}
+
+	isBeta(id: string) {
+		return this.beta.includes(id)
+	}
+
+	async setShowBeta(value: boolean) {
+		this.showBeta = value
+		this.emit()
+		await this.#store?.set("showBeta", value)
 	}
 
 	async toggleDisabled(id: string) {

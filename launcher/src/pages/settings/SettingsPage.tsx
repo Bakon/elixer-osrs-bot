@@ -4,6 +4,8 @@ import { getVersion } from "@tauri-apps/api/app"
 import { openPath } from "@tauri-apps/plugin-opener"
 import { Info, Settings2, ShieldCheck, Wrench } from "lucide-react"
 import { useAppData } from "../../AppData"
+import { library } from "../../lib/library"
+import { useStore } from "../../lib/store"
 import { Button } from "../../components/Button"
 import { Switch } from "../../components/Switch"
 import { Input, Label, Textarea } from "../../components/Field"
@@ -111,6 +113,7 @@ function TabKeyField({
 
 export function SettingsPage() {
 	const { simbaPath } = useAppData()
+	useStore(library)
 
 	const [active, setActive] = useState("general")
 	const [version, setVersion] = useState("...")
@@ -346,6 +349,12 @@ export function SettingsPage() {
 										<span className={styles.panelNote}>Invalid hotkey: {panicError}</span>
 									)}
 								</Panel>
+								<ToggleRow
+									label="Show beta scripts"
+									desc="Lists scripts that are still being tried out. They may not work yet."
+									checked={library.showBeta}
+									onChange={(v) => void library.setShowBeta(v)}
+								/>
 								<ToggleRow
 									label="Gametab keybinds"
 									desc="Switch gametabs by pressing your OSRS keybinds (F-keys / Esc) instead of clicking the tab buttons — the way most real players do it."
