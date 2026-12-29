@@ -32,9 +32,9 @@ type
     ChatLines: TStringArray;
     Sank, Began, SortDone, CastOut, NoSpace, NoRunes: Boolean;
 
-    AtHook, IdleAtHook, StartLook, HasHookPoint, Tending: Boolean;
+    AtHook, IdleAtHook, StartLook, HasHookPoint, Tending, ReopenInventory: Boolean;
     LastCount: Int32;
-    GiveUpAt, RetryAt, NextAlch, Started: UInt64;
+    GiveUpAt, RetryAt, NextAlch, Started, NextInventoryLook: UInt64;
     HookPoint: TPoint;
     HookAngle: Double;
     HookZoom: Int32;
@@ -283,14 +283,16 @@ begin
   Result := BOX_DEPOSIT;
 end;
 
-procedure TSailing.ScanBoxes();
+// The inventory has to be showing: the inventory tab, or the cargo hold
+// window, which shows it with the tabs hidden.
+procedure TSailing.ScanBoxes(inHold: Boolean = False);
 var
   slot: Int32;
 begin
   Self.AlchSlots := [];
   Self.DropSlots := [];
   Self.DepositSlots := [];
-  if not Inventory.IsOpen() then
+  if not inHold and not Inventory.IsOpen() then
     Exit;
 
   for slot := 0 to 27 do
@@ -356,7 +358,7 @@ begin
   begin
     if not Self.Drop then
       Self.Stop('AFK Shipwrecks boxed an item red (drop), but "Drop items boxed red" is off. ' +
-                'Tick it, or mark the item Keep in AFK Shipwrecks (shift + right-click it).');
+                'Tick it, or take the Drop mark off the item in AFK Shipwrecks (shift + right-click it).');
     Self.SetAction('Dropping');
     Inventory.ShiftDrop(Self.DropSlots);
     Exit(True);
@@ -366,8 +368,9 @@ begin
   begin
     if not Self.Alch then
       Self.Stop('AFK Shipwrecks boxed an item green (alch), but "Alch items boxed green" is off. ' +
-                'Tick it, or mark the item Keep in AFK Shipwrecks (shift + right-click it).');
+                'Tick it, or set "Alch from" to 10,000,000 in AFK Shipwrecks so it boxes nothing green.');
     Self.AlchBoxed();
+    Self.ReopenInventory := True;
     Exit(True);
   end;
 end;
@@ -497,7 +500,7 @@ function TSailing.DepositBoxed(): Boolean;
 var
   slot: Int32;
 begin
-  Self.ScanBoxes();
+  Self.ScanBoxes(True);
   for slot in Self.DepositSlots do
   begin
     Inventory.MouseSlot(slot);
@@ -590,7 +593,8 @@ begin
   Self.AtHook := True;
   Self.IdleAtHook := False;
   Self.StartLook := False;
-  Self.LastCount := Inventory.Count();
+  if Inventory.IsOpen() then
+    Self.LastCount := Inventory.Count();
   Self.GiveUpAt := GetTickCount() + Random(45000, 70000);
 end;
 
@@ -691,10 +695,16 @@ begin
 
   if Self.AtHook then
   begin
-    count := Inventory.Count();
-    if count > Self.LastCount then
-      Self.GiveUpAt := now + Random(45000, 70000);
-    Self.LastCount := count;
+    if Inventory.IsOpen() then
+    begin
+      count := Inventory.Count();
+      if count > Self.LastCount then
+        Self.GiveUpAt := now + Random(45000, 70000);
+      Self.LastCount := count;
+    end
+    else
+      // Another tab is open, so salvage can't be counted: no idle guess.
+      Self.GiveUpAt := Max(Self.GiveUpAt, now + 5000);
 
     if Self.Sank then
       Self.DebugLn('Your wreck sank')
@@ -714,13 +724,16 @@ begin
 
   // Salvage arriving while nothing is outlined: you're at a working hook,
   // as when the script starts while you're already salvaging.
-  count := Inventory.Count();
-  if (count > Self.LastCount) and not Self.IdleAtHook then
+  if Inventory.IsOpen() then
   begin
-    Self.StartHook();
-    Exit;
+    count := Inventory.Count();
+    if (count > Self.LastCount) and not Self.IdleAtHook then
+    begin
+      Self.StartHook();
+      Exit;
+    end;
+    Self.LastCount := count;
   end;
-  Self.LastCount := count;
 
   // Once, at the start: if you're standing idle at your hook, nothing gets
   // outlined until it's clicked.
@@ -802,8 +815,17 @@ begin
     Exit;
   end;
 
-  if not Inventory.IsOpen() then
+  // Other tabs you open stay open: the inventory only comes back when the
+  // script left it itself (alching), or once it's been closed a while, to see
+  // what the plugin boxed.
+  if Inventory.IsOpen() then
+    Self.NextInventoryLook := GetTickCount() + Random(30000, 60000)
+  else if Self.ReopenInventory or (GetTickCount() >= Self.NextInventoryLook) then
+  begin
     Inventory.Open();
+    Self.NextInventoryLook := GetTickCount() + Random(30000, 60000);
+  end;
+  Self.ReopenInventory := False;
 
   Self.ReadChat();
   Self.ScanBoxes();
@@ -836,7 +858,7 @@ begin
   end;
 
   // Counted from here: sorting and the cargo hold change the inventory too.
-  if not wasTending then
+  if not wasTending and Inventory.IsOpen() then
     Self.LastCount := Inventory.Count();
   Self.Tending := True;
   Self.TendHook();
@@ -930,10 +952,12 @@ begin
     'Off: only your crew salvage, and you sort what they put in the cargo hold.',
     'salvage_self', True, TControl.AdjustToDPI(15));
   Self.AlchBox := Self.NewCheckBox(tab, 'Alch items boxed green',
-    'High alchs what AFK Shipwrecks boxes green. Needs the runes for High Level Alchemy.',
+    'High alchs what AFK Shipwrecks boxes green. Needs the runes for High Level Alchemy.' + LineEnding +
+    'Off: set "Alch from" to 10,000,000 in AFK Shipwrecks.',
     'alch', False, Self.SalvageSelfBox.GetBottom() + gap);
   Self.DropBox := Self.NewCheckBox(tab, 'Drop items boxed red',
-    'Drops what AFK Shipwrecks boxes red: only items you marked Drop yourself.',
+    'Drops what AFK Shipwrecks boxes red: only items you marked Drop yourself.' + LineEnding +
+    'Off: don''t mark items Drop in AFK Shipwrecks.',
     'drop', False, Self.AlchBox.GetBottom() + gap);
 
   with Self.Note do
@@ -941,7 +965,11 @@ begin
     Create(tab);
     SetLeft(TControl.AdjustToDPI(15));
     SetTop(Self.DropBox.GetBottom() + TControl.AdjustToDPI(20));
-    SetCaption('Needs the AFK Shipwrecks plugin (Plugin Hub).');
+    SetCaption('Needs the AFK Shipwrecks plugin (Plugin Hub).' + LineEnding + LineEnding +
+               'Alch or Drop off? Then turn it off in AFK Shipwrecks too. While an item is boxed' + LineEnding +
+               'green or red, the plugin points at nothing else, so the script stops.' + LineEnding +
+               '- Alch off: set "Alch from" to 10,000,000.' + LineEnding +
+               '- Drop off: don''t mark items Drop (shift + right-click an item to change its mark).');
   end;
 
   Self.CreateAccountManager();
