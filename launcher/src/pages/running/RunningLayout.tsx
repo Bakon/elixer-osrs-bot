@@ -175,6 +175,17 @@ export function RunningLayout() {
 								{[...group.running, ...group.stopped].map((id) => {
 									const e = channelManager.channels[id]
 									const running = !e.stopped && !e.stopping
+									const doing = running
+										? e.pause === "break"
+											? "Breaking"
+											: e.pause === "sleep"
+												? "Sleeping"
+												: "Running"
+										: e.stopping
+											? "Stopping"
+											: e.failed
+												? "Errored"
+												: "Stopped"
 									return (
 										<li key={id}>
 											<Link
@@ -193,6 +204,9 @@ export function RunningLayout() {
 													}
 												/>
 												<span className={frame.truncate}>{e.name}</span>
+												<span className={styles.doing} data-doing={doing}>
+													{doing}
+												</span>
 												{e.stopped && !e.stopping && (
 													<button
 														className={styles.mini}

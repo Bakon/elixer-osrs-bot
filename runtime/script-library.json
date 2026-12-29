@@ -22,7 +22,7 @@
 		"woodcutter": "works"
 	},
 	"verdictNotes": {
-		"b97a7bdf-4d8b-4cfb-ae20-736a5f238c1e": "Overloads only get drunk once, at the start: the script keeps lowering your HP, so there's never enough HP left to drink the next one. Everything else works."
+		"b97a7bdf-4d8b-4cfb-ae20-736a5f238c1e": "Overloads only get drunk once: the script keeps your HP too low for the next one."
 	},
 	"disabled": [
 		"354a829c-192a-49cf-afa3-e1dff830a5cf"

@@ -53,6 +53,31 @@
 	color: var(--text-3);
 }
 
+/* What a script is doing, after its name */
+.doing {
+	flex: none;
+	margin-left: auto;
+	color: var(--text-4);
+	font-size: var(--fs-xs);
+}
+
+.doing[data-doing="Running"] {
+	color: var(--ok-text);
+}
+
+.doing[data-doing="Breaking"],
+.doing[data-doing="Stopping"] {
+	color: var(--gold-text);
+}
+
+.doing[data-doing="Sleeping"] {
+	color: var(--text-2);
+}
+
+.doing[data-doing="Errored"] {
+	color: var(--bad-text);
+}
+
 .mini {
 	display: grid;
 	place-items: center;

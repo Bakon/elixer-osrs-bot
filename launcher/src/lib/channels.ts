@@ -1,6 +1,6 @@
 import { Channel } from "@tauri-apps/api/core"
 import { Store } from "./store"
-import { stats } from "./stats"
+import { stats, STAT_MARKER } from "./stats"
 
 export interface ChannelEntry {
 	name: string
@@ -8,6 +8,7 @@ export interface ChannelEntry {
 	stopped: boolean
 	stopping: boolean // Stop was pressed; its Simba has not exited yet
 	failed: boolean // Simba reported an error: the script stopped because of it
+	pause: "" | "break" | "sleep" // on a break or asleep right now
 	start: number
 	finish: number
 	clientTitle: string // RSN / window title this ran on
@@ -143,6 +144,7 @@ class ChannelManager extends Store {
 			stopped: false,
 			stopping: false,
 			failed: false,
+			pause: "",
 			start: Date.now(),
 			finish: 0,
 			clientTitle,
@@ -157,6 +159,7 @@ class ChannelManager extends Store {
 		// A script's last lines (often why it ended) can arrive just after
 		// process-finished; its pipe carries nothing else, so keep them.
 		channel.onmessage = (msg: string) => {
+			this.#markPause(id, msg)
 			if (stats.mark(id, msg)) return
 			// Simba's last line once the script has ended: the run ends here,
 			// whether or not the process lingers.
@@ -183,6 +186,18 @@ class ChannelManager extends Store {
 
 		this.emit()
 		return channel
+	}
+
+	// The break and sleep markers the scripts print (see stats.ts) tell what a
+	// running script is doing.
+	#markPause(id: number, msg: string) {
+		const at = msg.indexOf(STAT_MARKER)
+		const entry = this.channels[id]
+		if (at === -1 || !entry) return
+		const m = /^(break|sleep)-(start|end)$/.exec(msg.slice(at + STAT_MARKER.length).trim())
+		if (!m) return
+		entry.pause = m[2] === "start" ? (m[1] as "break" | "sleep") : ""
+		this.emit()
 	}
 
 	markStopping(id: number, stopping = true) {
