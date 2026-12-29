@@ -13,11 +13,9 @@ step (salvaging station, cargo hold or a free hook), alches the inventory items
 it boxes green, drops the ones boxed red, deposits the ones boxed blue, and puts
 your hook back out when your wreck sinks.
 
-Setup, once:
-- Plugin Hub: install AFK Shipwrecks.
-- AFK Shipwrecks settings: "Mark wrecks" Off, "Hook highlight" Free only.
-- What happens to an item: shift + right-click it in your inventory,
-  AFK Shipwrecks > Keep / Deposit / Alch / Drop.
+Needs AFK Shipwrecks from the Plugin Hub; its default settings work. What
+happens to an item: shift + right-click it in your inventory, AFK Shipwrecks >
+Keep / Deposit / Alch / Drop. Plays on the salvaging worlds, 596 and 597.
 Park your boat at a salvaging spot and start the script on the boat.
 *)
 
@@ -58,6 +56,9 @@ const
   BOX_MIN_PIXELS = 40;
 
   HOLD_TITLE_COLOR = $1F98FF;
+
+  // Every salvaging site is worked on these worlds, so wrecks come back sooner.
+  SAILING_WORLDS: TIntegerArray = [596, 597];
 
 procedure TAntiban.Setup(); override;
 begin
@@ -744,10 +745,35 @@ end;
 
 (* Main loop *)
 
+// Logs in on, and moves to, the salvaging worlds whatever the account's worlds.
+procedure TSailing.GoToSailingWorld();
+var
+  current: Int32;
+begin
+  if not Logout.Open() then
+    Exit;
+  if not Logout.IsWorldSwitcherOpen() then
+    Logout.GetButton(ELogoutButton.WORLD_SWITCHER).Click(MOUSE_LEFT);
+  WaitUntil((current := WorldHopper.GetCurrentWorld()) <> 0, 200, 8000);
+  if (current <> 0) and not (current in SAILING_WORLDS) then
+  begin
+    Self.DebugLn('On world ' + ToStr(current) + ', moving to a salvaging world');
+    WorldHopper.Hop(SAILING_WORLDS);
+  end;
+  Inventory.Open();
+end;
+
 procedure TSailing.Init(maxActions: UInt32; maxTime: UInt64); override;
 begin
   Self.Name := 'Sailing';
+  if Length(Login.Players) > 0 then
+    Login.Players[Login.PlayerIndex].Worlds := SAILING_WORLDS
+  else
+    Login.AddPlayer('', '', '', SAILING_WORLDS);
   inherited;
+
+  if GameClient.IsLoggedIn() then
+    Self.GoToSailingWorld();
 
   Self.ChatLines := Self.GetChatLines();
   Self.Started := GetTickCount();
@@ -834,7 +860,8 @@ var
 type
   TSailingConfig = record(TScriptForm)
     SalvageSelfBox, AlchBox, DropBox: TLabeledCheckBox;
-    Info: TLabel;
+    Note: TLabel;
+    Worlds: TLabeledMemo;
     Config: TConfigJSON;
   end;
 
@@ -851,9 +878,45 @@ begin
   inherited;
 end;
 
+function TSailingConfig.NewCheckBox(owner: TControl; caption, hint, key: String; checked: Boolean; y: Int32): TLabeledCheckBox;
+begin
+  Result.Create(owner);
+  Result.SetCaption(caption);
+  Result.SetHint(hint);
+  Result.SetLeft(TControl.AdjustToDPI(15));
+  Result.SetTop(y);
+  if Self.Config.Has(key) then
+    checked := Self.Config.GetBoolean(key);
+  Result.SetChecked(checked);
+end;
+
+// Sailing always plays on 596 and 597: the account's own worlds box is hidden
+// (it still holds them, so Add/Update Account keep them) and a locked one shows
+// the salvaging worlds in its place.
+procedure TSailingConfig.LockWorlds();
+var
+  own: TPanel;
+begin
+  own := Self.Form.GetChild('am_worlds_panel');
+  own.SetVisible(False);
+
+  with Self.Worlds do
+  begin
+    Create(Self.Form.GetChild('am_panel'));
+    SetCaption('Worlds (Sailing always uses these):');
+    SetLeft(own.GetLeft());
+    SetTop(own.GetTop());
+    SetWidth(own.GetWidth());
+    SetHeight(own.GetHeight());
+    SetText('596, 597');
+    SetEnabled(False);
+  end;
+end;
+
 procedure TSailingConfig.Run(); override;
 var
   tab: TTabSheet;
+  gap: Int32;
 begin
   Self.Setup('Sailing');
   Self.Start.SetOnClick(@Self.StartScript);
@@ -861,56 +924,28 @@ begin
 
   Self.AddTab('Script Settings');
   tab := Self.Tabs[High(Self.Tabs)];
+  gap := TControl.AdjustToDPI(6);
 
-  Self.CreateAccountManager(tab);
+  Self.SalvageSelfBox := Self.NewCheckBox(tab, 'Salvage with your own hook',
+    'Off: only your crew salvage, and you sort what they put in the cargo hold.',
+    'salvage_self', True, TControl.AdjustToDPI(15));
+  Self.AlchBox := Self.NewCheckBox(tab, 'Alch items boxed green',
+    'High alchs what AFK Shipwrecks boxes green. Needs the runes for High Level Alchemy.',
+    'alch', False, Self.SalvageSelfBox.GetBottom() + gap);
+  Self.DropBox := Self.NewCheckBox(tab, 'Drop items boxed red',
+    'Drops what AFK Shipwrecks boxes red: only items you marked Drop yourself.',
+    'drop', False, Self.AlchBox.GetBottom() + gap);
 
-  with Self.SalvageSelfBox do
+  with Self.Note do
   begin
     Create(tab);
-    SetLeft(TControl.AdjustToDPI(50));
-    SetTop(TControl.AdjustToDPI(200));
-    SetCaption('Salvage with your own hook');
-    SetHint('Off: only your crew salvage, and you sort what they put in the cargo hold.');
-    SetChecked(True);
-    if Self.Config.Has('salvage_self') then
-      SetChecked(Self.Config.GetBoolean('salvage_self'));
+    SetLeft(TControl.AdjustToDPI(15));
+    SetTop(Self.DropBox.GetBottom() + TControl.AdjustToDPI(20));
+    SetCaption('Needs the AFK Shipwrecks plugin (Plugin Hub).');
   end;
 
-  with Self.AlchBox do
-  begin
-    Create(tab);
-    SetLeft(TControl.AdjustToDPI(50));
-    SetTop(TControl.AdjustToDPI(225));
-    SetCaption('Alch items boxed green');
-    SetHint('High alchs what AFK Shipwrecks boxes green. Needs the runes for High Level Alchemy.');
-    SetChecked(False);
-    if Self.Config.Has('alch') then
-      SetChecked(Self.Config.GetBoolean('alch'));
-  end;
-
-  with Self.DropBox do
-  begin
-    Create(tab);
-    SetLeft(TControl.AdjustToDPI(50));
-    SetTop(TControl.AdjustToDPI(250));
-    SetCaption('Drop items boxed red');
-    SetHint('Drops what AFK Shipwrecks boxes red: only items you marked Drop yourself.');
-    SetChecked(False);
-    if Self.Config.Has('drop') then
-      SetChecked(Self.Config.GetBoolean('drop'));
-  end;
-
-  with Self.Info do
-  begin
-    Create(tab);
-    SetLeft(TControl.AdjustToDPI(50));
-    SetTop(TControl.AdjustToDPI(285));
-    SetCaption('Needs the AFK Shipwrecks plugin (Plugin Hub), with "Mark wrecks" Off' + LineEnding +
-               'and "Hook highlight" Free only. The script follows its outlines and boxes.' + LineEnding +
-               'Change what happens to an item with shift + right-click on it in your inventory.' + LineEnding +
-               'Park your boat at a salvaging spot and start on the boat.');
-  end;
-
+  Self.CreateAccountManager();
+  Self.LockWorlds();
   Self.CreateAntibanManager();
   Self.CreateGeneralSettings();
 
