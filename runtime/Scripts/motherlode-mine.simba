@@ -8,7 +8,6 @@ Const
 {---------Start setup---------}
 
 { Advanced settings }
-  HOPONCHAT       : Boolean = True;  // Hop worlds if nearby player chat is detected
   EXPERIMENTALWALK: Boolean = True;  // Experimental hybrid walking to blend mainscreen walking with minimap walking (false for MS walking)
   PDIST           : Int32   = 7;     // Distance from each player to ignore vein-targeting
   PERCSHIFT       : Int32   = 14;    // Percent pixelshift to be considered 'mining'
@@ -55,6 +54,7 @@ Type
     TakeBreaks,TakeSleeps,
     MineUpper,DropHammer,
     UpperHopper,UseSpec,
+    HopOnChat,
     WearingHammer         : Boolean;
     UpperLevelBounds      : TPointArray;
     Worlds                : TIntegerArray;
@@ -82,7 +82,7 @@ end;
 procedure TScriptForm.StartScript(Sender: TObject); override;
 var
   S: TObject;
-  Upper,UpperHop,DHammer,Spec: TCheckBox;
+  Upper,UpperHop,DHammer,Spec,HopChat: TCheckBox;
 begin
   inherited;
 
@@ -100,16 +100,19 @@ begin
   UpperHop       := Self.Form.GetChild('cb_upperhop_checkbox');
   DHammer        := Self.Form.GetChild('cb_dhammer_checkbox');
   Spec           := Self.Form.GetChild('cb_spec_checkbox');
+  HopChat        := Self.Form.GetChild('cb_hopchat_checkbox');
 
   Bot.MineUpper  := (Upper.GetState = cbChecked);
   Bot.UpperHopper:= (UpperHop.GetState = cbChecked);
   Bot.DropHammer := (DHammer.GetState = cbChecked);
   Bot.UseSpec    := (Spec.GetState = cbChecked);
+  Bot.HopOnChat  := (HopChat.GetState = cbChecked);
 
   Config.Put('upper', Bot.MineUpper);
   Config.Put('upper-hopper', Bot.UpperHopper);
   Config.Put('drop-hammer', Bot.DropHammer);
   Config.Put('spec', Bot.UseSpec);
+  Config.Put('hop-on-chat', Bot.HopOnChat);
 
   S := Sender;
 end;
@@ -118,7 +121,8 @@ function TScriptForm.CreateSettingsTab(): TTabSheet;
 var
   lb_Settings: TLabel;
   cb_Upper,cb_Upperhop,
-  cb_DHammer,cb_Spec: TLabeledCheckBox;
+  cb_DHammer,cb_Spec,
+  cb_HopChat: TLabeledCheckBox;
 begin
   Result.Init(nil);
   Result.SetCaption('Script settings');
@@ -181,6 +185,19 @@ begin
     SetToolTip('Use the dragon/crystal pickaxe special attack for a mining boost.');
     if Config.Has('spec') then
       SetChecked(Config.GetBoolean('spec'));
+  end;
+
+  with cb_HopChat do
+  begin
+    Create(Result);
+    SetLeft(TControl.AdjustToDPI(20));
+    SetTop(TControl.AdjustToDPI(160));
+    SetName('cb_hopchat');
+    SetCaption('Hop worlds on nearby chat');
+    SetChecked(False);
+    SetToolTip('Hop to another of your account''s worlds when a nearby player talks.');
+    if Config.Has('hop-on-chat') then
+      SetChecked(Config.GetBoolean('hop-on-chat'));
   end;
 end;
 
@@ -2185,7 +2202,7 @@ begin
     if Antiban.DoAntiban then
       T.Restart();
 
-    if HOPONCHAT then
+    if Self.HopOnChat then
       Self.CheckForChat();
 
     if 'reach that' in Chat.GetMessage(7, [CHAT_COLOR_BLACK]) then
@@ -2397,7 +2414,7 @@ begin
   if ChatButtons.GetState(EChatButton.GAME_CHAT) = EChatButtonState.FILTERED then
     ChatButtons.ChangeState(EChatButton.GAME_CHAT, EChatButtonState.ENABLED);
 
-  if HOPONCHAT then
+  if Self.HopOnChat then
     ChatButtons.Open(EChatButton.ALL_CHAT);
 
   GENERATED_GRAPH.Spacing        := 8;
