@@ -12,9 +12,9 @@ const TABS = [
 	{ to: "/scripts", label: "Scripts", icon: LayoutList },
 	{ to: "/running", label: "Running", icon: SquareTerminal },
 	{ to: "/updates", label: "Updates", icon: History },
+	{ to: "/stats", label: "Stats", icon: ChartColumn },
 	// From here on the tabs sit on the right.
-	{ to: "/stats", label: "Stats", icon: ChartColumn, right: true },
-	{ to: "/settings", label: "Settings", icon: SlidersHorizontal }
+	{ to: "/settings", label: "Settings", icon: SlidersHorizontal, right: true }
 ]
 
 export function TopBar() {
