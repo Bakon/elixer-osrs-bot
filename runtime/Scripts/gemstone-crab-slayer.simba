@@ -1231,7 +1231,10 @@ begin
       Self.Tracker.Start := Result;
 
     if (Self.Tracker.Current = 0) or (Result > Self.Tracker.Current) then
+    begin
       Self.Tracker.Current := Result;
+      WriteLn('##elixer-stat xp ', Result);
+    end;
 
     Exit;
   end;

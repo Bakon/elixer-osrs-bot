@@ -952,6 +952,9 @@ begin
     Exit;
   end;
 
+  // Reading the XP bar is what passes the XP gained on to the launcher's stats.
+  XPBar.Read();
+
   if Self.HoldIsOpen() then
   begin
     Self.CloseHold();
