@@ -50,6 +50,14 @@
 		"3aebc397-dd46-4f4a-81f8-e33c7e096708": {
 			"title": "Misc (Object Creator & ACA)"
 		},
+		"3cf5d02c-96bf-431d-8e6a-7945087a3f6e": {
+			"also": [
+				"smithing"
+			],
+			"category": "minigame",
+			"title": "Minigame (Giants' Foundry)",
+			"description": "**What it does:** Makes swords for Kovac in the Giants' Foundry. It takes a commission, sets up the mould with the best parts, fills the crucible with bars from the bank, pours, and works the preform at the trip hammer, grindstone and polishing wheel. When the heat is off it heats the preform at the lava pool or cools it at the waterfall, and stops there at the right heat. It clicks the tool once for every bonus, hands the sword in and takes the next commission.\n\n**Requirements:** Sleeping Giants. Ice gloves or smiths gloves worn, and no weapon or shield.\n\n**Setup:**\n1. Install Easy Giants' Foundry from the RuneLite Plugin Hub. Its default settings are fine.\n2. Put the bars in your bank: 14 of each chosen metal per sword.\n3. Start in the Giants' Foundry, with or without a commission.\n\n**Script Settings**\n- First metal and Second metal: Bronze, Iron, Steel, Mithril, Adamantite or Runite, 14 bars of each per sword. Default Mithril and Adamantite. The same metal twice uses 28 of it.\n\n**Features:**\n- Turns the camera to look straight down, and zooms out when zoomed in far.\n- When a station is out of view, it turns the camera towards it.\n- Breaks only between swords, never while it works a preform.\n- Stops when the bank has fewer than 14 bars of a metal left."
+		},
 		"3d175960-582c-4781-86b6-32bf7e84064d": {
 			"title": "Firemaking (Wintertodt)"
 		},

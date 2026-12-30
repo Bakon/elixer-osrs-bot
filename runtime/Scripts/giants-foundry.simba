@@ -1,0 +1,1522 @@
+{$DEFINE SCRIPT_ID := '3cf5d02c-96bf-431d-8e6a-7945087a3f6e'}
+{$DEFINE SCRIPT_REVISION := '1'}
+{$DEFINE SCRIPT_GUI}
+{$I SRL-T/main.simba}
+{$I WaspLib/main.simba}
+
+(*
+Giants' Foundry
+===============
+Makes swords for Kovac: takes a commission, sets up the mould, fills the
+crucible with 14 bars each of two metals from the bank, pours, and works the
+preform at the trip hammer, grindstone and polishing wheel, heating it at the
+lava pool and cooling it at the waterfall, then hands the sword in and takes
+the next commission.
+
+What to do and when comes from the Foundry's own bars at the top of the screen
+(heat, progress, the bonus frame). Where things are comes from the Easy Giants'
+Foundry plugin's highlights, which also mark the best mould parts; its default
+settings work. Wear ice gloves or smiths gloves and nothing in your hands.
+*)
+
+type
+  ETool = (TOOL_NONE, TOOL_HAMMER, TOOL_GRIND, TOOL_POLISH);
+  // Where the player works the preform; the tools in the same order as ETool.
+  EPlace = (PLACE_NONE, PLACE_HAMMER, PLACE_GRIND, PLACE_POLISH, PLACE_LAVA, PLACE_WATER);
+
+  // The Foundry's bars along the top of the game screen.
+  THud = record
+    Found: Boolean;
+    Origin, LastOrigin: TPoint;
+    Heat, Progress, Sections, BlockWidth: Int32;
+    Tool: ETool;
+    HeatRight, Bonus: Boolean;
+  end;
+
+  TFoundry = record(TBaseScript)
+    Hud: THud;
+    Metals: TStringArray;
+    MetalMenu: TIntegerArray;
+
+    // Where the player is, or walks to, and the spot clicked for it.
+    Place: EPlace;
+    ClickAt: TPoint;
+    // Per place to place: the spot that showed the target's up text last time,
+    // while the camera stays turned the same way.
+    Spots: array [0..35] of TPoint;
+    SpotsAngle: Double;
+    // Hovering the next place ahead, one spot per look at the bars.
+    AimFor, FacedFor: EPlace;
+    Aimed: Boolean;
+    AimList: TPointArray;
+    AimNext, AimPasses: Int32;
+    ClickedAt, MovedAt, LostAt, NextChat, NextXP, NothingSince: UInt64;
+    LastProgress: Int32;
+    BonusClicked: Boolean;
+    CommissionTries: Int32;
+    SampleTimes: array of UInt64;
+    SampleHeats: TIntegerArray;
+
+    ChatLines: TStringArray;
+    Finished, Ruined, TooHot, HandsFull: Boolean;
+
+    Swords: Int32;
+    LookArounds: Int32;
+    BankChest: TGameObjectV2;
+    Kovac: TNPCV2;
+  end;
+
+const
+  BARS: TStringArray = ['Bronze bar', 'Iron bar', 'Steel bar', 'Mithril bar', 'Adamantite bar', 'Runite bar'];
+  METAL_NAMES: TStringArray = ['Bronze', 'Iron', 'Steel', 'Mithril', 'Adamantite', 'Runite'];
+
+  // The Foundry's bars, as offsets from the top-left pixel of the progress
+  // bar's first section (always the red trip hammer one).
+  HUD_BAR_X = -2;
+  HUD_BAR_W = 440;
+  HUD_HEAT_ARROW_Y = -10;  // bottom row of the heat arrow
+  HUD_PROG_ARROW_Y = 16;   // bottom row of the progress arrow
+  HUD_BLOCK_Y = -19;       // a row through the heat bar's three coloured blocks
+  HUD_OUTLINE_Y = -23;     // the white edge a block gets while the heat is right
+  HUD_FRAME_X = 45;
+  HUD_FRAME_Y = -51;       // the frame that turns gold for a bonus
+
+  HUD_RED = $1E23B8;
+  HUD_RED_DONE = $11146B;  // the same section once the sword is finished
+  HUD_ORANGE = $0BA5EE;
+  HUD_GREEN = $468540;
+  HUD_ARROW = $010000;
+  HUD_WHITE = $FFFFFF;
+  HUD_GOLD = $03D7FC;
+
+  // Easy Giants' Foundry's default highlight colours, and the darker shade a
+  // highlight takes under the mouse.
+  EGF_GREEN = $46F037;
+  EGF_GREEN_DARK = $31A826;
+  EGF_RED = $1E1EE6;
+  EGF_RED_DARK = $1515A1;
+  EGF_ORANGE = $1E96E6;
+  EGF_ORANGE_DARK = $1569A1;
+  EGF_CYAN = $FFFF00;
+  EGF_CYAN_DARK = $B2B200;
+  EGF_MOULD = $0DC10D;
+  // Outlines are drawn smoothed, so their slanted edges are blends. Green and
+  // cyan stand out in the Foundry; orange and red are close to the lava and the
+  // Foundry's own orange (25 away).
+  EGF_TOLERANCE = 50;
+  EGF_TOLERANCE_WARM = 20;
+
+  MOULD_TITLE = $1F98FF;
+
+  // Per action: heat change and progress, on the bars' 0-1000 scale.
+  HEAT_PER_ACTION: array [ETool] of Int32 = [0, -25, 15, -17];
+  PROGRESS_PER_ACTION: array [ETool] of Int32 = [0, 20, 10, 10];
+  // Longest a tool may go without progress before it counts as not working.
+  IDLE_LIMIT: array [ETool] of Int32 = [0, 12000, 9000, 9000];
+  TOOL_UPTEXT: array [ETool] of String = ['', 'Trip', 'Grindstone', 'Polishing'];
+  // How the plugin colours the tool: heat right, nearly wrong, wrong, bonus.
+  TOOL_COLORS: TIntegerArray = [EGF_GREEN, EGF_GREEN_DARK, EGF_ORANGE, EGF_ORANGE_DARK, EGF_RED, EGF_RED_DARK, EGF_CYAN, EGF_CYAN_DARK];
+
+procedure TAntiban.Setup(); override;
+begin
+  Self.Skills := [ESkill.SMITHING, ESkill.TOTAL];
+  // Zoomed out, so the whole Foundry and every highlight stays on screen.
+  Self.MinZoom := 0;
+  Self.MaxZoom := 20;
+
+  inherited;
+  ElixerMode := EElixerAttention.LOCKED_IN;
+end;
+
+// The zoom stays where it is: the stations have to stay on screen. Turning the
+// camera is still part of the antiban.
+procedure TAntiban.AdjustZoom(); override;
+begin
+end;
+
+// An active method: at the screen, now and then bored and fiddling, and away
+// only during real breaks.
+procedure TAntiban.ElixerLeaveClient(); override;
+begin
+end;
+
+procedure TAntiban.ElixerPickMode(); override;
+var
+  mins: Double;
+begin
+  if SRL.Dice(22) then
+  begin
+    ElixerMode := EElixerAttention.FIDGET;
+    mins := Abs(SRL.GaussRand(4, 2));
+  end else
+  begin
+    ElixerMode := EElixerAttention.LOCKED_IN;
+    mins := Abs(SRL.GaussRand(11, 5));
+  end;
+  if mins < 2 then
+    mins := 2;
+
+  ElixerModeUntil := GetSystemTime() + Round(mins * ONE_MINUTE);
+  WriteLn(SRL.LogPrefix('Attention'), Lowercase(ToStr(ElixerMode)), ' (~', Round(mins), ' min)');
+end;
+
+(* The Foundry's bars *)
+
+function InScreen(b: TBox): TBox;
+begin
+  Result := b;
+  Result.X1 := EnsureRange(Result.X1, 0, GameClient.Bounds.X2 - 1);
+  Result.X2 := EnsureRange(Result.X2, 0, GameClient.Bounds.X2 - 1);
+  Result.Y1 := EnsureRange(Result.Y1, 0, GameClient.Bounds.Y2 - 1);
+  Result.Y2 := EnsureRange(Result.Y2, 0, GameClient.Bounds.Y2 - 1);
+end;
+
+function THud.Valid(): Boolean;
+var
+  tpa: TPointArray;
+begin
+  Result := SRL.FindColors(tpa, CTS0(HUD_RED), InScreen(Box(Self.Origin.X, Self.Origin.Y, Self.Origin.X + 24, Self.Origin.Y))) >= 24;
+end;
+
+// The progress bar's first section is the leftmost red block on the bars; the
+// anchor is the first pixel of its top row.
+function THud.FindOrigin(): Boolean;
+var
+  tpa, block: TPointArray;
+  area, b: TBox;
+  p, top: TPoint;
+begin
+  area := MainScreen.Bounds;
+  area.Y2 := Min(area.Y2, area.Y1 + 220);
+  if SRL.FindColors(tpa, CTS0(HUD_RED), area) = 0 then
+    Exit;
+
+  Self.Origin := [High(Int32), High(Int32)];
+  for block in ClusterTPA(tpa, 1) do
+  begin
+    b := block.Bounds();
+    if (b.X2 - b.X1 < 23) or (b.Y2 - b.Y1 < 9) then
+      Continue;
+    top := [High(Int32), High(Int32)];
+    for p in block do
+      if (p.Y < top.Y) or ((p.Y = top.Y) and (p.X < top.X)) then
+        top := p;
+    if top.X < Self.Origin.X then
+      Self.Origin := top;
+  end;
+  Result := (Self.Origin.X <> High(Int32)) and Self.Valid();
+end;
+
+function THud.BarX(): Int32;
+begin
+  Result := Self.Origin.X + HUD_BAR_X;
+end;
+
+// Sections of the progress bar: each is coloured for its tool, and two
+// neighbours never share a tool.
+function THud.CountSections(): Int32;
+var
+  tpa: TPointArray;
+  colors: TIntegerArray;
+  i, k, prev: Int32;
+begin
+  for i := 0 to HUD_BAR_W - 1 do
+    if InRange(Self.BarX() + i, 0, GameClient.Bounds.X2 - 1) then
+      tpa += [Self.BarX() + i, Self.Origin.Y];
+  colors := GetColors(tpa);
+
+  prev := -1;
+  for i := 0 to High(colors) do
+  begin
+    case colors[i] of
+      HUD_RED:    k := 0;
+      HUD_ORANGE: k := 1;
+      HUD_GREEN:  k := 2;
+      else        Continue;
+    end;
+    if k <> prev then
+    begin
+      Inc(Result);
+      prev := k;
+    end;
+  end;
+end;
+
+// Width of the heat blocks in pixels; they shrink as the metal gets better.
+function THud.MeasureBlocks(): Int32;
+var
+  tpa: TPointArray;
+  color, y: Int32;
+begin
+  y := Self.Origin.Y + HUD_BLOCK_Y;
+  for color in [HUD_GREEN, HUD_ORANGE, HUD_RED] do
+    Result := Max(Result, SRL.FindColors(tpa, CTS0(color), InScreen(Box(Self.BarX(), y, Self.BarX() + HUD_BAR_W, y))));
+  // The exact colour leaves out the shaded edge pixel on each side.
+  Result += 4;
+end;
+
+// Middle of an arrow's base, or -1.
+function THud.Arrow(dy: Int32): Int32;
+var
+  tpa: TPointArray;
+  i, start: Int32;
+begin
+  Result := -1;
+  if SRL.FindColors(tpa, CTS0(HUD_ARROW), InScreen(Box(Self.BarX() - 10, Self.Origin.Y + dy, Self.BarX() + HUD_BAR_W + 10, Self.Origin.Y + dy))) < 13 then
+    Exit;
+
+  tpa.SortByX(True);
+  start := 0;
+  for i := 1 to High(tpa) + 1 do
+    if (i > High(tpa)) or (tpa[i].X <> tpa[i - 1].X + 1) then
+    begin
+      if i - start >= 13 then
+        Exit((tpa[start].X + tpa[i - 1].X) div 2);
+      start := i;
+    end;
+end;
+
+function THud.ToScale(x: Int32): Int32;
+begin
+  Result := Round((x - Self.BarX()) * 1000 / HUD_BAR_W);
+end;
+
+// Where a tool's heat block sits, on the 0-1000 scale.
+function THud.BandMiddle(tool: ETool): Int32;
+begin
+  case tool of
+    TOOL_POLISH: Result := 167;
+    TOOL_GRIND:  Result := 500;
+    TOOL_HAMMER: Result := 833;
+  end;
+end;
+
+procedure THud.Band(tool: ETool; out lo, hi: Int32);
+var
+  half: Int32;
+begin
+  half := Round(Self.BlockWidth * 1000 / HUD_BAR_W / 2);
+  lo := Self.BandMiddle(tool) - half;
+  hi := Self.BandMiddle(tool) + half;
+end;
+
+// A section's tool, by its colour away from the icon in its middle.
+function THud.SectionTool(idx: Int32): ETool;
+var
+  f: Double;
+begin
+  if not InRange(idx, 0, Self.Sections - 1) then
+    Exit(TOOL_NONE);
+  for f in [0.2, 0.35, 0.65, 0.8] do
+    case GetColor(Self.BarX() + Round((idx + f) * HUD_BAR_W / Self.Sections), Self.Origin.Y) of
+      HUD_RED:    Exit(TOOL_HAMMER);
+      HUD_ORANGE: Exit(TOOL_GRIND);
+      HUD_GREEN:  Exit(TOOL_POLISH);
+    end;
+end;
+
+function THud.Section(): Int32;
+begin
+  Result := Self.Progress * Self.Sections div 1000;
+end;
+
+function THud.Read(): Boolean;
+var
+  hx, px: Int32;
+begin
+  if not (Self.Found and Self.Valid()) then
+  begin
+    Self.Found := Self.FindOrigin();
+    if not Self.Found then
+      Exit;
+    Self.Sections := Self.CountSections();
+    Self.BlockWidth := Self.MeasureBlocks();
+  end;
+
+  hx := Self.Arrow(HUD_HEAT_ARROW_Y);
+  px := Self.Arrow(HUD_PROG_ARROW_Y);
+  if (hx < 0) or (px < 0) or (Self.Sections < 3) then
+    Exit;
+
+  Self.LastOrigin := Self.Origin;
+  Self.Heat := EnsureRange(Self.ToScale(hx), 0, 1000);
+  Self.Progress := EnsureRange(Self.ToScale(px), 0, 1000);
+
+  Self.Tool := Self.SectionTool(Self.Section());
+
+  Self.HeatRight := (Self.Tool <> TOOL_NONE) and
+    (GetColor(Self.BarX() + Round(Self.BandMiddle(Self.Tool) * HUD_BAR_W / 1000), Self.Origin.Y + HUD_OUTLINE_Y) = HUD_WHITE);
+  Self.Bonus := GetColor(Self.Origin.X + HUD_FRAME_X, Self.Origin.Y + HUD_FRAME_Y) = HUD_GOLD;
+  Result := True;
+end;
+
+(* Chat *)
+
+function TFoundry.GetChatLines(): TStringArray;
+var
+  i: Int32;
+begin
+  SetLength(Result, CHAT_INPUT_LINE);
+  for i := 0 to CHAT_INPUT_LINE - 1 do
+    Result[i] := Chat.GetMessage(i);
+end;
+
+// Raises the flags for game messages that arrived since the last look.
+procedure TFoundry.ReadChat();
+var
+  lines: TStringArray;
+  i, shift: Int32;
+  same: Boolean;
+  line: String;
+begin
+  lines := Self.GetChatLines();
+  if Length(Self.ChatLines) <> Length(lines) then
+  begin
+    Self.ChatLines := lines;
+    Exit;
+  end;
+
+  for shift := 0 to Length(lines) do
+  begin
+    same := True;
+    for i := 0 to High(lines) - shift do
+      if lines[i] <> Self.ChatLines[i + shift] then
+      begin
+        same := False;
+        Break;
+      end;
+    if same then
+      Break;
+  end;
+
+  for i := Length(lines) - shift to High(lines) do
+  begin
+    line := LowerCase(lines[i]);
+    if line = '' then
+      Continue;
+    if line.Contains('sword is finished') then Self.Finished := True;
+    if line.Contains('too damaged') then Self.Ruined := True;
+    if line.Contains('too hot to pick') or line.Contains('still molten') then Self.TooHot := True;
+    if line.Contains('free your hands') then Self.HandsFull := True;
+  end;
+
+  Self.ChatLines := lines;
+end;
+
+// Clicks through a dialogue, saying yes to the next commission.
+procedure TFoundry.TalkThrough();
+var
+  i: Int32;
+begin
+  for i := 1 to 12 do
+  begin
+    if Chat.ClickOption('Yes', True) then
+      Wait(Random(500, 900))
+    else if Chat.ClickContinue(True) then
+      Wait(Random(400, 800))
+    else
+      Break;
+  end;
+end;
+
+procedure TFoundry.Stop(why: String);
+begin
+  Self.DebugLn(why);
+  if GameClient.IsLoggedIn() then
+    Logout.ClickLogout();
+  TerminateScript(why);
+end;
+
+(* Easy Giants' Foundry highlights *)
+
+// Pixels in the plugin's colours on the game screen, split into outlines and
+// text: the text (scores, heat left) has a black shadow down-right of it, the
+// outlines don't. The bars, the up text and the plugin's info panel are left out.
+procedure TFoundry.PluginPixels(colors: TIntegerArray; out lines, text: TPointArray);
+var
+  tpa, all: TPointArray;
+  shadows: TIntegerArray;
+  c, i, tol: Int32;
+  bars, upText, panel: TBox;
+  p: TPoint;
+begin
+  lines := [];
+  text := [];
+  upText := Box(MainScreen.Bounds.X1, MainScreen.Bounds.Y1, MainScreen.Bounds.X1 + 400, MainScreen.Bounds.Y1 + 20);
+  panel := Box(MainScreen.Bounds.X1, MainScreen.Bounds.Y2 - 110, MainScreen.Bounds.X1 + 135, MainScreen.Bounds.Y2);
+  if Self.Hud.Found then
+    bars := Box(Self.Hud.Origin.X - 36, Self.Hud.Origin.Y + HUD_FRAME_Y, Self.Hud.Origin.X + HUD_BAR_W + 4, Self.Hud.Origin.Y + 23)
+  else
+    bars := Box(-1, -1, -1, -1);
+
+  for c in colors do
+  begin
+    tpa := [];
+    if c in [EGF_ORANGE, EGF_ORANGE_DARK, EGF_RED, EGF_RED_DARK] then
+      tol := EGF_TOLERANCE_WARM
+    else
+      tol := EGF_TOLERANCE;
+    if SRL.FindColors(tpa, CTS1(c, tol), MainScreen.Bounds) > 0 then
+      for p in tpa do
+        if not (bars.Contains(p) or upText.Contains(p) or panel.Contains(p)) then
+          all += p;
+  end;
+  if all = [] then
+    Exit;
+
+  tpa := [];
+  for p in all do
+    tpa += [[p.X + 1, p.Y + 1], [p.X + 1, p.Y], [p.X, p.Y + 1]];
+  shadows := GetColors(tpa);
+  for i := 0 to High(all) do
+    if (shadows[i * 3] = 0) or (shadows[i * 3 + 1] = 0) or (shadows[i * 3 + 2] = 0) then
+      text += all[i]
+    else
+      lines += all[i];
+end;
+
+// Where to hover for the plugin's highlights, most likely first. An outline is
+// drawn around the whole model, so its middle can be on the floor between the
+// parts: first just above the plugin's label for it (drawn at the object's own
+// position, under it), then the outline's middle, then its bottom, where the
+// object stands. The highlight around avoid (the place the player is at) is
+// left out.
+function TFoundry.Targets(colors: TIntegerArray; avoid: TPoint = [-1, -1]): TPointArray;
+var
+  lines, text: TPointArray;
+  outlines, labels: T2DPointArray;
+  anchors: TPointArray;
+  sizes: TIntegerArray;
+  used: array of Boolean;
+  i, j: Int32;
+  b: TBox;
+  a, low: TPoint;
+begin
+  Self.PluginPixels(colors, lines, text);
+
+  for labels in [ClusterTPA(text, 6)] do
+    for i := 0 to High(labels) do
+    begin
+      b := labels[i].Bounds();
+      if (b.X2 - b.X1 >= 10) and InRange(b.Y2 - b.Y1, 4, 30) then
+        anchors += [b.Center().X, b.Y1 + (b.Y2 - b.Y1) div 2];
+    end;
+  SetLength(used, Length(anchors));
+
+  for outlines in [ClusterTPA(lines, 12)] do
+  begin
+    for i := High(outlines) downto 0 do
+    begin
+      b := outlines[i].Bounds();
+      if (b.X2 - b.X1 < 13) or (b.Y2 - b.Y1 < 13) then
+        Delete(outlines, i, 1);
+    end;
+    for i := 0 to High(outlines) do
+      sizes += (outlines[i].Bounds().X2 - outlines[i].Bounds().X1) * (outlines[i].Bounds().Y2 - outlines[i].Bounds().Y1);
+    for i := 0 to High(sizes) - 1 do
+      for j := 0 to High(sizes) - 1 - i do
+        if sizes[j] < sizes[j + 1] then
+        begin
+          Swap(sizes[j], sizes[j + 1]);
+          Swap(outlines[j], outlines[j + 1]);
+        end;
+
+    for i := 0 to High(outlines) do
+    begin
+      b := outlines[i].Bounds();
+      b := Box(b.X1 - 12, b.Y1 - 12, b.X2 + 12, b.Y2 + 12);
+      // The place the player is at, when looking for the next one.
+      if b.Contains(avoid) then
+      begin
+        for j := 0 to High(anchors) do
+          if b.Contains(anchors[j]) then
+            used[j] := True;
+        Continue;
+      end;
+      for j := 0 to High(anchors) do
+        if b.Contains(anchors[j]) then
+        begin
+          Result += [[anchors[j].X, anchors[j].Y - 10], [anchors[j].X, anchors[j].Y - 4], [anchors[j].X, anchors[j].Y - 18]];
+          used[j] := True;
+        end;
+
+      Result += [outlines[i].Bounds().Center(), outlines[i].Mean()];
+      low := outlines[i][0];
+      for a in outlines[i] do
+        if a.Y > low.Y then
+          low := a;
+      Result += [[low.X, low.Y - 8], [low.X, low.Y - 18]];
+    end;
+  end;
+
+  for j := 0 to High(anchors) do
+    if not used[j] then
+      Result += [[anchors[j].X, anchors[j].Y - 10], [anchors[j].X, anchors[j].Y - 4], [anchors[j].X, anchors[j].Y - 18]];
+end;
+
+// Hovers the plugin's highlights until the up text shows.
+function TFoundry.HoverHighlight(colors: TIntegerArray; upText: TStringArray): Boolean;
+var
+  targets: TPointArray;
+  i: Int32;
+begin
+  targets := Self.Targets(colors);
+  for i := 0 to Min(High(targets), 11) do
+  begin
+    Mouse.Move(targets[i], 2);
+    if MainScreen.IsUpText(upText, 150) then
+      Exit(True);
+  end;
+end;
+
+// Clicks the highlight with the up text, or right-clicks it and picks the option.
+function TFoundry.ClickHighlight(colors: TIntegerArray; upText: TStringArray; option: String = ''): Boolean;
+begin
+  if not Self.HoverHighlight(colors, upText) then
+    Exit;
+
+  if option = '' then
+  begin
+    Mouse.Click(MOUSE_LEFT);
+    Exit(MainScreen.DidRedClick());
+  end;
+
+  Mouse.Click(MOUSE_RIGHT);
+  Result := ChooseOption.Select(option);
+end;
+
+(* Working the preform *)
+
+function PlaceColors(place: EPlace): TIntegerArray;
+begin
+  if place in [PLACE_LAVA, PLACE_WATER] then
+    Result := [EGF_GREEN, EGF_GREEN_DARK]
+  else
+    Result := TOOL_COLORS;
+end;
+
+function PlaceUpText(place: EPlace): String;
+begin
+  case place of
+    PLACE_HAMMER: Result := 'Trip';
+    PLACE_GRIND:  Result := 'Grindstone';
+    PLACE_POLISH: Result := 'Polishing';
+    PLACE_LAVA:   Result := 'Heat-preform';
+    PLACE_WATER:  Result := 'Cool-preform';
+  end;
+end;
+
+// Where a place stands on the map: nothing in the Foundry ever moves.
+function PlaceTile(place: EPlace): TPoint;
+begin
+  case place of
+    PLACE_HAMMER: Result := [9362, 4442];
+    PLACE_GRIND:  Result := [9352, 4462];
+    PLACE_POLISH: Result := [9356, 4490];
+    PLACE_LAVA:   Result := [9394, 4440];
+    PLACE_WATER:  Result := [9336, 4474];
+  end;
+end;
+
+// Where the player stands, when the minimap shows somewhere in the Foundry.
+function FoundryPosition(out me: TPoint): Boolean;
+begin
+  me := Map.Position();
+  Result := Box(9320, 4410, 9420, 4505).Contains(me);
+end;
+
+procedure TFoundry.ForgetSpots();
+var
+  i: Int32;
+begin
+  for i := 0 to High(Self.Spots) do
+    Self.Spots[i] := [0, 0];
+  Self.SpotsAngle := Minimap.GetCompassAngle();
+end;
+
+// Turns the camera so a place sits beside the player on screen, clear of the
+// bars at the top, whichever side is the shorter turn.
+procedure TFoundry.FacePlace(place: EPlace);
+var
+  me, v: TPoint;
+  now, bearing, right, left: Double;
+begin
+  now := Minimap.GetCompassAngle();
+  if not FoundryPosition(me) then
+    Minimap.SetCompassAngle(now + Random(70, 110))
+  else
+  begin
+    v := PlaceTile(place) - me;
+    bearing := Degrees(ArcTan2(v.Y, v.X));
+    right := FixD(Random(-12, 12) - bearing);
+    left := FixD(180 + Random(-12, 12) - bearing);
+    if Abs(SRL.DeltaAngle(now, right)) <= Abs(SRL.DeltaAngle(now, left)) then
+      Minimap.SetCompassAngle(right)
+    else
+      Minimap.SetCompassAngle(left);
+  end;
+  Self.ForgetSpots();
+end;
+
+// Where the map puts a place on screen, also when that's off screen.
+function TFoundry.MapSpot(place: EPlace; out p: TPoint): Boolean;
+var
+  me: TPoint;
+begin
+  if not FoundryPosition(me) then
+    Exit;
+  p := Map.Walker.GetRectMS(me, PlaceTile(place)).Mean();
+  Result := True;
+end;
+
+// Walks off towards a place: most of the way, or right up to it when close.
+procedure TFoundry.StepTowards(place: EPlace);
+var
+  me, mm: TPoint;
+  d, f, a: Double;
+begin
+  if not FoundryPosition(me) then
+  begin
+    a := Random() * 2 * PI;
+    mm := [Minimap.Center.X + Round(Cos(a) * 12), Minimap.Center.Y + Round(Sin(a) * 12)];
+  end else
+  begin
+    mm := Map.Walker.PointToMM(me, PlaceTile(place), Minimap.GetCompassAngle(False));
+    d := Minimap.Center.DistanceTo(mm);
+    f := 1;
+    if d > 16 then
+      f := Min(0.75, 55 / d);
+    mm := [Minimap.Center.X + Round((mm.X - Minimap.Center.X) * f),
+           Minimap.Center.Y + Round((mm.Y - Minimap.Center.Y) * f)];
+  end;
+  Mouse.Move(mm, 2);
+  Mouse.Click(MOUSE_LEFT);
+end;
+
+function TFoundry.SpotKey(place: EPlace): Int32;
+begin
+  Result := Ord(Self.Place) * 6 + Ord(place);
+end;
+
+// One step towards having the mouse on a place: first the spot that showed it
+// from here last time, then the plugin's highlights. One mouse move per step,
+// so the bars are watched in between.
+function TFoundry.AimStep(place: EPlace): Boolean;
+var
+  spot, p: TPoint;
+  known, seen: Boolean;
+  found: TPointArray;
+begin
+  if Self.AimFor <> place then
+  begin
+    Self.AimFor := place;
+    Self.AimList := [];
+    Self.AimNext := 0;
+    Self.AimPasses := 0;
+    Self.FacedFor := PLACE_NONE;
+  end;
+
+  if Self.AimNext > High(Self.AimList) then
+  begin
+    known := Self.MapSpot(place, p);
+    seen := known and MainScreen.IsVisible(p);
+    // A whole round without it, and off screen: turn the camera towards it.
+    // Not on the lava or in the water, where the heat would run on meanwhile.
+    if (Self.AimPasses > 0) and known and not seen and (Self.FacedFor <> place) and
+       not (Self.Place in [PLACE_LAVA, PLACE_WATER]) then
+    begin
+      Self.FacedFor := place;
+      Self.FacePlace(place);
+      known := Self.MapSpot(place, p);
+      seen := known and MainScreen.IsVisible(p);
+    end;
+    Inc(Self.AimPasses);
+
+    Self.AimList := [];
+    Self.AimNext := 0;
+    spot := Self.Spots[Self.SpotKey(place)];
+    if spot.X > 0 then
+      Self.AimList += spot;
+    // The highlight nearest to where the map puts the place first: the plugin
+    // also lights up other stations, often bigger ones.
+    found := Self.Targets(PlaceColors(place), Self.ClickAt);
+    if known then
+      found := found.SortFrom(p);
+    Self.AimList += found;
+    if seen then
+      Self.AimList += p;
+    if Self.AimList = [] then
+      Exit;
+  end;
+
+  Mouse.Move(Self.AimList[Self.AimNext], 2);
+  Inc(Self.AimNext);
+  Result := MainScreen.IsUpText(PlaceUpText(place), 100);
+  if Result then
+    Self.Spots[Self.SpotKey(place)] := Mouse.Position();
+end;
+
+// Nothing on screen showed the place: walk off towards it, which also stops the
+// lava, the water or the tool working the preform, and turn the camera there.
+procedure TFoundry.LookFor(place: EPlace);
+begin
+  Inc(Self.LookArounds);
+  if Self.LookArounds > 6 then
+    Self.Stop('Can''t find the ' + LowerCase(PlaceUpText(place)) + ' highlight. Is Easy Giants'' Foundry on (RuneLite Plugin Hub), with its default settings?');
+
+  Self.StepTowards(place);
+  Self.Place := PLACE_NONE;
+  Self.ClickAt := [-1, -1];
+  if Self.FacedFor <> place then
+    Self.FacePlace(place);
+  Self.AimFor := PLACE_NONE;
+  Self.Aimed := False;
+end;
+
+// Off the lava or out of the water: straight onto the next place when the
+// mouse is on it already, else a step towards it on the minimap, which stops
+// the heat changing at once, to look for it from there.
+procedure TFoundry.Leave(place: EPlace);
+begin
+  if (Self.AimFor = place) and MainScreen.IsUpText(PlaceUpText(place), 0) then
+  begin
+    Self.GoTo(place);
+    Exit;
+  end;
+
+  Self.SetAction('Stepping towards the ' + LowerCase(PlaceUpText(place)));
+  Self.StepTowards(place);
+  Self.Place := PLACE_NONE;
+  Self.ClickAt := [-1, -1];
+  Self.AimFor := PLACE_NONE;
+  Self.Aimed := False;
+end;
+
+// Clicks a place: right away when the mouse is already on it.
+function TFoundry.GoTo(place: EPlace): Boolean;
+var
+  i: Int32;
+begin
+  case place of
+    PLACE_LAVA:  Self.SetAction('Heating');
+    PLACE_WATER: Self.SetAction('Cooling');
+    else         Self.SetAction('Using the ' + LowerCase(PlaceUpText(place)));
+  end;
+
+  Result := (Self.AimFor = place) and MainScreen.IsUpText(PlaceUpText(place), 0);
+  for i := 1 to 14 do
+    if Result then
+      Break
+    else
+      Result := Self.AimStep(place);
+
+  if not Result then
+  begin
+    Self.LookFor(place);
+    Exit;
+  end;
+
+  Mouse.Click(MOUSE_LEFT);
+  Result := MainScreen.DidRedClick();
+
+  Self.AimFor := PLACE_NONE;
+  Self.Aimed := False;
+  if Result then
+  begin
+    Self.LookArounds := 0;
+    Self.ClickAt := Mouse.Position();
+    Self.Place := place;
+    Self.ClickedAt := GetTickCount();
+    Self.SampleTimes := [];
+    Self.SampleHeats := [];
+  end;
+end;
+
+// Keeps the mouse on the next place while the current one isn't done yet.
+procedure TFoundry.AimAt(place: EPlace);
+begin
+  if (place = PLACE_NONE) or (Self.Aimed and (Self.AimFor = place)) then
+    Exit;
+  Self.Aimed := Self.AimStep(place);
+end;
+
+procedure TFoundry.AddSample(heat: Int32);
+var
+  now: UInt64;
+begin
+  now := GetTickCount();
+  Self.SampleTimes += now;
+  Self.SampleHeats += heat;
+  while (Length(Self.SampleTimes) > 2) and (now - Self.SampleTimes[1] > 1200) do
+  begin
+    Delete(Self.SampleTimes, 0, 1);
+    Delete(Self.SampleHeats, 0, 1);
+  end;
+end;
+
+// Heat change per game tick over the last second or so.
+function TFoundry.HeatRate(): Double;
+var
+  dt: UInt64;
+begin
+  if Length(Self.SampleTimes) < 2 then
+    Exit;
+  dt := Self.SampleTimes[High(Self.SampleTimes)] - Self.SampleTimes[0];
+  if dt < 400 then
+    Exit;
+  Result := (Self.SampleHeats[High(Self.SampleHeats)] - Self.SampleHeats[0]) * 600 / dt;
+end;
+
+function TFoundry.ActionsLeft(tool: ETool): Int32;
+var
+  sectionEnd: Int32;
+begin
+  sectionEnd := (Self.Hud.Section() + 1) * 1000 div Self.Hud.Sections;
+  Result := Max(1, Ceil((sectionEnd - Self.Hud.Progress) / PROGRESS_PER_ACTION[tool]));
+end;
+
+// Heat to stop heating or cooling at: room for what's left of the section, with
+// the tool's own heat change pushing away from the edge it starts at.
+function TFoundry.HeatTarget(tool: ETool; heating: Boolean): Int32;
+var
+  lo, hi, d, margin: Int32;
+begin
+  Self.Hud.Band(tool, lo, hi);
+  d := HEAT_PER_ACTION[tool];
+  margin := Max(12, (hi - lo) div 12);
+  if d < 0 then
+  begin
+    if heating then
+      Result := Min(hi - margin, lo + Self.ActionsLeft(tool) * Abs(d) + 3 * margin)
+    else
+      Result := hi - margin;
+  end else
+  begin
+    if heating then
+      Result := lo + margin
+    else
+      Result := Max(lo + margin, hi - Self.ActionsLeft(tool) * d - 3 * margin);
+  end;
+end;
+
+// Where to go once the tool is done: the next section's tool when the heat
+// suits it, else the lava or the waterfall.
+function TFoundry.NextPlace(tool: ETool; h: Int32): EPlace;
+var
+  lo, hi: Int32;
+begin
+  if tool = TOOL_NONE then
+    Exit(PLACE_NONE);
+  Self.Hud.Band(tool, lo, hi);
+  if h < lo + 8 then
+    Exit(PLACE_LAVA);
+  if h > hi - 8 then
+    Exit(PLACE_WATER);
+  Result := EPlace(Ord(tool));
+end;
+
+// One click on the tool during a bonus: a second one would lose an action.
+procedure TFoundry.ClickBonus(tool: ETool);
+begin
+  Self.BonusClicked := True;
+  Self.Aimed := False;
+  Mouse.Move(Self.ClickAt, 2);
+  if MainScreen.IsUpText(PlaceUpText(EPlace(Ord(tool))), 100) then
+  begin
+    Mouse.Click(MOUSE_LEFT);
+    Self.DebugLn('Bonus');
+  end else
+    Self.GoTo(EPlace(Ord(tool)));
+end;
+
+// Works the preform until it's finished, ruined or put away. The tool keeps
+// going by itself, also when the heat or the section is wrong, so this only
+// clicks when something has to change, and has the mouse on the next place
+// before it has to.
+procedure TFoundry.Refine();
+var
+  tool, next: ETool;
+  lo, hi, h, d, target: Int32;
+  now: UInt64;
+  rate: Double;
+  done: Boolean;
+begin
+  Self.Place := PLACE_NONE;
+  Self.ClickAt := [-1, -1];
+  Self.AimFor := PLACE_NONE;
+  Self.Aimed := False;
+  Self.BonusClicked := False;
+  Self.LastProgress := -1;
+  Self.LostAt := 0;
+  // The camera turned since: the remembered spots point elsewhere now.
+  if Abs(SRL.DeltaAngle(Minimap.GetCompassAngle(), Self.SpotsAngle)) > 3 then
+    Self.ForgetSpots();
+
+  repeat
+    if not GameClient.IsLoggedIn() then
+      Exit;
+
+    now := GetTickCount();
+    if not Self.Hud.Read() then
+    begin
+      // A finished sword darkens the bars, which then don't read.
+      if (Self.LastProgress >= 950) and (GetColor(Self.Hud.LastOrigin) = HUD_RED_DONE) then
+        Self.Finished := True;
+      if Self.LostAt = 0 then
+        Self.LostAt := now
+      else if (now - Self.LostAt > 3000) or Self.Finished then
+        Exit;
+      Wait(50);
+      Continue;
+    end;
+    Self.LostAt := 0;
+
+    if now >= Self.NextChat then
+    begin
+      Self.ReadChat();
+      Self.NextChat := now + Random(1200, 2000);
+    end;
+    if Self.Hud.Progress >= 995 then
+      Self.Finished := True;
+    if Self.Finished or Self.Ruined then
+      Exit;
+    if now >= Self.NextXP then
+    begin
+      XPBar.Read();
+      Self.NextXP := now + Random(2500, 4000);
+    end;
+
+    h := Self.Hud.Heat;
+    Self.AddSample(h);
+    if Self.Hud.Progress <> Self.LastProgress then
+    begin
+      Self.LastProgress := Self.Hud.Progress;
+      Self.MovedAt := now;
+    end;
+
+    tool := Self.Hud.Tool;
+    if tool = TOOL_NONE then
+    begin
+      Wait(50);
+      Continue;
+    end;
+    Self.Hud.Band(tool, lo, hi);
+    if not Self.Hud.Bonus then
+      Self.BonusClicked := False;
+
+    case Self.Place of
+      PLACE_LAVA, PLACE_WATER:
+        begin
+          rate := Self.HeatRate();
+          if (Self.Place = PLACE_LAVA) and (h > hi) then
+            Self.Leave(PLACE_WATER)
+          else if (Self.Place = PLACE_WATER) and (h < lo) then
+            Self.Leave(PLACE_LAVA)
+          else
+          begin
+            // Off one tick early, but only once the tool takes the heat: any
+            // sooner and it sends straight back.
+            target := Self.HeatTarget(tool, Self.Place = PLACE_LAVA);
+            if Self.Place = PLACE_LAVA then
+              done := (h >= lo + 8) and (h + Max(0, rate) >= target)
+            else
+              done := (h <= hi - 8) and (h + Min(0, rate) <= target);
+
+            if done then
+              Self.Leave(EPlace(Ord(tool)))
+            else if (now - Self.ClickedAt > 9000) and (Abs(rate) < 2) then
+              // Never got there: click it again.
+              Self.GoTo(Self.Place)
+            else if Abs(rate) >= 2 then
+              // Standing still now, so the tool stays where it is on screen.
+              Self.AimAt(EPlace(Ord(tool)));
+          end;
+        end;
+
+      else
+        if not (Self.Hud.HeatRight or InRange(h, lo + 8, hi - 8)) then
+          Self.GoTo(Self.NextPlace(tool, h))
+        else if Self.Place <> EPlace(Ord(tool)) then
+          Self.GoTo(EPlace(Ord(tool)))
+        else if Self.Hud.Bonus and not Self.BonusClicked then
+          Self.ClickBonus(tool)
+        else if now - Max(Self.MovedAt, Self.ClickedAt) > IDLE_LIMIT[tool] then
+          Self.GoTo(EPlace(Ord(tool)))
+        else
+        begin
+          // Ahead of time: where the next action leaves the heat, or where the
+          // next section wants it.
+          d := HEAT_PER_ACTION[tool];
+          if Self.ActionsLeft(tool) <= 1 then
+          begin
+            next := Self.Hud.SectionTool(Self.Hud.Section() + 1);
+            if next <> tool then
+              Self.AimAt(Self.NextPlace(next, h + d));
+          end
+          else if not InRange(h + d, lo, hi) then
+            Self.AimAt(Self.NextPlace(tool, h + d));
+        end;
+    end;
+
+    Wait(Random(30, 70));
+  until False;
+end;
+
+(* Getting a preform *)
+
+function TFoundry.HasMetal(): Boolean;
+var
+  i: Int32;
+begin
+  for i := 0 to High(Self.Metals) do
+    if Inventory.ContainsItem(Self.Metals[i]) then
+      Exit(True);
+end;
+
+// Deposits everything and takes 14 bars of each metal.
+function TFoundry.Restock(): Boolean;
+var
+  i, amount: Int32;
+begin
+  Self.SetAction('Banking');
+  if not (Bank.IsOpen() or BankPin.IsOpen()) then
+  begin
+    if not Self.BankChest.WalkSelectOption(['Use']) then
+      Exit;
+    if not WaitUntil(Bank.IsOpen() or BankPin.IsOpen(), 300, 10000) then
+      Exit;
+  end;
+  if BankPin.IsOpen() then
+    BankPin.Enter(Login.GetPlayerPin());
+  if not WaitUntil(Bank.IsOpen(), 300, 5000) then
+    Exit;
+
+  if Inventory.Count() > 0 then
+    Bank.DepositAll();
+
+  for i := 0 to High(Self.Metals) do
+  begin
+    if (i > 0) and (Self.Metals[i] = Self.Metals[0]) then
+      Continue;
+    amount := 14;
+    if Self.Metals[1] = Self.Metals[0] then
+      amount := 28;
+    if not Bank.WithdrawItem([Self.Metals[i], amount, False], True) or
+       not WaitUntil(Inventory.CountItem(Self.Metals[i]) >= amount, 100, 4000) then
+      Self.Stop('Out of ' + LowerCase(Self.Metals[i]) + 's: the bank has fewer than ' + ToStr(amount) + ' left.');
+  end;
+
+  Result := Bank.Close();
+end;
+
+function TFoundry.AddMetal(): Boolean;
+var
+  i, count: Int32;
+begin
+  for i := 0 to High(Self.Metals) do
+    if Inventory.ContainsItem(Self.Metals[i]) then
+    begin
+      count := Inventory.Count();
+      if Make.Select(Self.MetalMenu[i], Make.QUANTITY_ALL, True) then
+        Result := WaitUntil(Inventory.Count() < count, 200, 5000);
+      Exit;
+    end;
+  Keyboard.PressKey(VK_ESCAPE);
+end;
+
+function TFoundry.MouldBounds(): TBox;
+var
+  c: TPoint;
+begin
+  c := MainScreen.Bounds.Center();
+  Result := Box(c.X - 240, c.Y - 157, c.X + 240, c.Y + 157);
+end;
+
+function TFoundry.MouldIsOpen(): Boolean;
+var
+  b: TBox;
+begin
+  b := Self.MouldBounds();
+  Result := 'Mould' in OCR.Recognize(Box(b.X1 + 100, b.Y1 + 10, b.X1 + 380, b.Y1 + 26),
+                                     TOCRColorFilter.Create([MOULD_TITLE]), FONT_BOLD_12);
+end;
+
+// The mould part the plugin coloured green: the best for the commission, which
+// it also scrolls to the top of the list.
+function TFoundry.FindBestMould(out p: TPoint): Boolean;
+var
+  tpa: TPointArray;
+  atpa: T2DPointArray;
+  b: TBox;
+  i: Int32;
+begin
+  b := Self.MouldBounds();
+  if SRL.FindColors(tpa, CTS0(EGF_MOULD), Box(b.X1 + 135, b.Y1 + 129, b.X1 + 440, b.Y1 + 292)) = 0 then
+    Exit;
+  atpa := ClusterTPA(tpa, 4);
+  for i := 0 to High(atpa) do
+  begin
+    b := atpa[i].Bounds();
+    // Name text, not the thin green bars under matching descriptors.
+    if b.Y2 - b.Y1 >= 5 then
+    begin
+      p := b.Center();
+      Exit(True);
+    end;
+  end;
+end;
+
+function TFoundry.SetMould(): Boolean;
+var
+  b: TBox;
+  tab: Int32;
+  p: TPoint;
+begin
+  Self.SetAction('Setting up the mould');
+  b := Self.MouldBounds();
+  for tab := 0 to 2 do
+  begin
+    Mouse.Click(Box(b.X1 + 20, b.Y1 + 126 + tab * 40, b.X1 + 112, b.Y1 + 146 + tab * 40), MOUSE_LEFT);
+    Wait(Random(450, 700));
+    if not WaitUntil(Self.FindBestMould(p), 100, 2500) then
+      Self.Stop('No mould part is marked green. Turn on Easy Giants'' Foundry (RuneLite Plugin Hub), with its default settings.');
+    Mouse.Click(Box(p.X - 25, p.Y - 3, p.X + 25, p.Y + 3), MOUSE_LEFT);
+    Wait(Random(300, 600));
+  end;
+
+  Mouse.Click(Box(b.X1 + 350, b.Y1 + 82, b.X1 + 466, b.Y1 + 110), MOUSE_LEFT);
+  Result := WaitUntil(not Self.MouldIsOpen(), 200, 3000);
+end;
+
+function TFoundry.TakeCommission(): Boolean;
+begin
+  Self.SetAction('Taking a commission');
+  if not Self.Kovac.WalkSelectOption(['Commission']) then
+    Exit;
+  Result := WaitUntil(Chat.GetChatTitle() <> '', 300, 8000);
+  Self.TalkThrough();
+end;
+
+function TFoundry.HandIn(): Boolean;
+begin
+  Self.SetAction('Handing in');
+  if not Self.ClickHighlight([EGF_CYAN, EGF_CYAN_DARK], ['Kovac'], 'Hand-in') then
+    if not Self.Kovac.WalkSelectOption(['Hand-in']) then
+      Exit;
+
+  if not WaitUntil(Chat.GetChatTitle() <> '', 300, 10000) then
+    Exit;
+  Self.TalkThrough();
+
+  Inc(Self.Swords);
+  Inc(Self.TotalActions);
+  Self.Finished := False;
+  Self.Ruined := False;
+  Self.Hud.Found := False;
+  XPBar.Read();
+  Result := True;
+end;
+
+// Follows the plugin's cyan and green: whichever station is next, by its up text.
+function TFoundry.NextStation(): Boolean;
+var
+  targets: TPointArray;
+  i: Int32;
+  up: String;
+  needBars: Boolean;
+begin
+  targets := Self.Targets([EGF_CYAN, EGF_CYAN_DARK, EGF_GREEN, EGF_GREEN_DARK]);
+  for i := 0 to Min(High(targets), 11) do
+  begin
+    Mouse.Move(targets[i], 2);
+    // By action: "Check Mould jig (Setup)" is not "Setup Mould jig (Empty)".
+    if not MainScreen.IsUpText(['Pour Cru', 'Pick-up', 'Setup Mould', 'Fill Cru', 'storage', 'Kovac'], 200) then
+      Continue;
+    up := MainScreen.GetUpText();
+
+    if 'Pour Cru' in up then
+    begin
+      Self.SetAction('Pouring');
+      Mouse.Click(MOUSE_LEFT);
+      Result := MainScreen.DidRedClick();
+      if Result then
+        Wait(Random(3500, 4500));
+      Exit;
+    end;
+
+    if 'Pick-up' in up then
+    begin
+      Self.SetAction('Picking up the preform');
+      Mouse.Click(MOUSE_LEFT);
+      Exit(MainScreen.DidRedClick() and WaitUntil(Self.Hud.Read(), 300, 10000));
+    end;
+
+    if 'Setup Mould' in up then
+    begin
+      Self.SetAction('Setting up the mould');
+      Mouse.Click(MOUSE_LEFT);
+      if MainScreen.DidRedClick() and WaitUntil(Self.MouldIsOpen(), 300, 10000) then
+        Result := Self.SetMould();
+      Exit;
+    end;
+
+    if 'Fill Cru' in up then
+    begin
+      // Its label shows also after pouring; the jig comes first then.
+      if not Self.HasMetal() then
+      begin
+        needBars := True;
+        Continue;
+      end;
+      Self.SetAction('Filling the crucible');
+      Mouse.Click(MOUSE_LEFT);
+      if MainScreen.DidRedClick() and Make.IsOpen(10000) then
+        Result := Self.AddMetal();
+      Exit;
+    end;
+
+    if 'storage' in up then
+    begin
+      Self.SetAction('Taking the preform back');
+      Mouse.Click(MOUSE_RIGHT);
+      Exit(ChooseOption.Select('Take-preform') and WaitUntil(Self.Hud.Read(), 300, 8000));
+    end;
+
+    if 'Kovac' in up then
+      Exit(Self.HandIn());
+  end;
+
+  if needBars then
+    Result := Self.Restock();
+end;
+
+procedure TFoundry.AddReportLines(var report: TScriptReport);
+begin
+  report.AddCount('Swords', Self.Swords);
+end;
+
+procedure TFoundry.Init(maxActions: UInt32; maxTime: UInt64); override;
+begin
+  Self.Name := 'Giants'' Foundry';
+  inherited;
+
+  if Self.Metals = [] then
+  begin
+    Self.Metals := [BARS[3], BARS[4]];
+    Self.MetalMenu := [3, 4];
+  end;
+
+  Map.SetupChunk(Chunk(Box(52, 179, 52, 179), 0));
+  Objects.Setup(Map.Objects(), @Map.Walker);
+
+  Self.BankChest := Objects.Get('Bank chest');
+  // The map's colours for it are placeholders: find it by shape and up text.
+  Self.BankChest.Filter.Finder := False;
+
+  Self.Kovac := TNPCV2.Setup(8, 2, 8, [[9380, 4488]]);
+  Self.Kovac.SetupUpText(['Kovac']);
+  Self.Kovac.Filter.Finder := False;
+  Self.Kovac.Walker := @Map.Walker;
+
+  Self.ChatLines := Self.GetChatLines();
+  Self.OnReport := @Self.AddReportLines;
+
+  if GameClient.IsLoggedIn() then
+  begin
+    MainScreen.SetHighestPitch();
+    // Zoomed in, most of the stations are off screen.
+    if MM2MS.GetZoomLevel() > 30 then
+      RSMouseZoom.SetZoomLevel(Random(5, 15));
+  end;
+end;
+
+procedure TFoundry.Step();
+var
+  now: UInt64;
+begin
+  if not GameClient.IsLoggedIn() then
+  begin
+    Login.LoginPlayer();
+    Exit;
+  end;
+
+  XPBar.Read();
+  Self.ReadChat();
+  if Self.TooHot then
+    Self.Stop('The preform is too hot to pick up: wear ice gloves or smiths gloves.');
+  if Self.HandsFull then
+    Self.Stop('The preform needs both hands: take off your weapon and shield.');
+
+  if Self.Finished or Self.Ruined then
+  begin
+    Self.NothingSince := 0;
+    Self.HandIn();
+    Exit;
+  end;
+
+  if Self.Hud.Read() then
+  begin
+    Self.NothingSince := 0;
+    Self.SetAction('Smithing the sword');
+    Self.Refine();
+    Exit;
+  end;
+  Self.Hud.Found := False;
+
+  if Bank.IsOpen() or BankPin.IsOpen() then
+  begin
+    Self.Restock();
+    Exit;
+  end;
+  if Self.MouldIsOpen() then
+  begin
+    Self.SetMould();
+    Exit;
+  end;
+  if Make.IsOpen() then
+  begin
+    Self.AddMetal();
+    Exit;
+  end;
+  if Chat.GetChatTitle() <> '' then
+  begin
+    Self.TalkThrough();
+    Exit;
+  end;
+
+  if Self.NextStation() then
+  begin
+    Self.NothingSince := 0;
+    Self.CommissionTries := 0;
+    Exit;
+  end;
+
+  // Nothing highlighted for a while: no commission yet, or the plugin is off.
+  now := GetTickCount();
+  if Self.NothingSince = 0 then
+    Self.NothingSince := now
+  else if now - Self.NothingSince > 8000 then
+  begin
+    if Self.CommissionTries >= 2 then
+      Self.Stop('Nothing to do: no commission from Kovac, and no Easy Giants'' Foundry highlights. Turn the plugin on (RuneLite Plugin Hub), with its default settings.');
+    Inc(Self.CommissionTries);
+    Self.TakeCommission();
+    Self.NothingSince := 0;
+    Exit;
+  end;
+  Wait(Random(300, 600));
+end;
+
+procedure TFoundry.Run(maxActions: UInt32; maxTime: UInt64);
+begin
+  Self.Init(maxActions, maxTime);
+
+  repeat
+    Self.Step();
+    // Never while holding a preform or a sword to hand in: the tool would keep
+    // working it, wrongly.
+    if not (Self.Finished or Self.Ruined or Self.Hud.Read()) then
+      Self.DoAntiban();
+  until Self.ShouldStop();
+end;
+
+var
+  Foundry: TFoundry;
+
+{$IFDEF SCRIPT_GUI}
+type
+  TFoundryConfig = record(TScriptForm)
+    MetalA, MetalB: TLabeledCombobox;
+    Note: TLabel;
+    Config: TConfigJSON;
+  end;
+
+procedure TFoundryConfig.StartScript(sender: TObject); override;
+var
+  a, b: Int32;
+begin
+  a := Self.MetalA.GetItemIndex();
+  b := Self.MetalB.GetItemIndex();
+  Foundry.Metals := [BARS[a], BARS[b]];
+  Foundry.MetalMenu := [a, b];
+
+  Self.Config.Put('metal_a', a);
+  Self.Config.Put('metal_b', b);
+
+  inherited;
+end;
+
+procedure TFoundryConfig.Run(); override;
+var
+  tab: TTabSheet;
+begin
+  // The caption also names the form, and a name can't hold an apostrophe.
+  Self.Setup('Giants Foundry');
+  Self.Form.SetCaption('Giants'' Foundry');
+  Self.Start.SetOnClick(@Self.StartScript);
+  Self.Config.Setup('elixer-giants-foundry');
+
+  Self.AddTab('Script Settings');
+  tab := Self.Tabs[High(Self.Tabs)];
+
+  with Self.MetalA do
+  begin
+    Create(tab);
+    SetCaption('First metal (14 bars):');
+    SetLeft(TControl.AdjustToDPI(15));
+    SetTop(TControl.AdjustToDPI(15));
+    SetStyle(csDropDownList);
+    AddItemArray(METAL_NAMES);
+    if Self.Config.Has('metal_a') then
+      SetItemIndex(Self.Config.GetInt('metal_a'))
+    else
+      SetItemIndex(3);
+  end;
+
+  with Self.MetalB do
+  begin
+    Create(tab);
+    SetCaption('Second metal (14 bars):');
+    SetLeft(Self.MetalA.GetRight() + TControl.AdjustToDPI(15));
+    SetTop(Self.MetalA.GetTop());
+    SetStyle(csDropDownList);
+    AddItemArray(METAL_NAMES);
+    if Self.Config.Has('metal_b') then
+      SetItemIndex(Self.Config.GetInt('metal_b'))
+    else
+      SetItemIndex(4);
+  end;
+
+  with Self.Note do
+  begin
+    Create(tab);
+    SetLeft(TControl.AdjustToDPI(15));
+    SetTop(Self.MetalA.GetBottom() + TControl.AdjustToDPI(20));
+    SetCaption('Needs Easy Giants'' Foundry (RuneLite Plugin Hub), default settings.' + LineEnding +
+               'Wear ice gloves or smiths gloves, and nothing in your hands.' + LineEnding +
+               'Keep the bars in your bank and start in the Giants'' Foundry.');
+  end;
+
+  Self.CreateAccountManager();
+  Self.CreateAntibanManager();
+  Self.CreateGeneralSettings();
+
+  inherited;
+end;
+
+var
+  FoundryConfig: TFoundryConfig;
+{$ENDIF}
+
+begin
+  {$IFDEF SCRIPT_GUI}
+  FoundryConfig.Run();
+  {$ENDIF}
+
+  {$IFNDEF SRL_DISABLE_REMOTEINPUT}
+  if WLSettings.GetObject('remote_input').getBoolean('enabled', True) and (not GameClient.RemoteInput.IsSetup()) then
+    GameClient.RemoteInput.Setup();
+  {$ENDIF}
+
+  Foundry.Run(WLSettings.MaxActions(), WLSettings.MaxTime());
+end.
