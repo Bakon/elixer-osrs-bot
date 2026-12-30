@@ -329,7 +329,8 @@ begin
 
   // Edge-triggered: fire once per key press (down transition), no cooldown, so
   // you can spam it — 10 taps = 10 teleports — and holding fires just once.
-  wasDown := False;
+  // A tap from the key check above that's still held is not a press.
+  wasDown := OSKeyDown(HCIM.TriggerKey);
   repeat
     isDown := OSKeyDown(HCIM.TriggerKey);
     if isDown and (not wasDown) then

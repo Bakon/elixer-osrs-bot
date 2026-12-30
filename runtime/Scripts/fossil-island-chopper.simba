@@ -542,7 +542,7 @@ begin
 end;
 
 procedure TBot.Terminate(Reason: String); begin
-  Terminate(Reason);
+  TerminateScript(Reason);
 end;
 
 procedure TBot.DoAntiban(); begin

@@ -466,7 +466,11 @@ Script.DoAntiban();
 function TBaseScript.DoAntiban(checkBreaks: Boolean = True; checkSleeps: Boolean = True): Boolean;
 begin
   Self.TimeRunning.Pause();
-  Antiban.WaitWhilePaused(); // osrs-bot: also with every antiban option off
+  // osrs-bot: also with every antiban option off; the no-activity watchdog
+  // waits too, or a pause over 260 s ends the run right after Resume.
+  WL.Activity.Pause();
+  Antiban.WaitWhilePaused();
+  WL.Activity.Resume();
   Antiban.DismissRandom();
   Self.OnAntiban := True;
 

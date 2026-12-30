@@ -1187,6 +1187,10 @@ function TBaseScript.DoAntiban(checkBreaks: Boolean = True; checkSleeps: Boolean
 begin
   Antiban.DismissRandom();
   Self.TimeRunning.Pause();
+  // The launcher's Pause, also with every antiban option off.
+  WL.Activity.Pause();
+  Antiban.WaitWhilePaused();
+  WL.Activity.Resume();
   Self.OnAntiban := True;
 
   checkBreaks := checkBreaks and (WLSettings.GetObject('antiban').getBoolean('breaks') or OVERRIDEBREAKS);
