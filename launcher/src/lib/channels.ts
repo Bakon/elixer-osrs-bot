@@ -8,7 +8,8 @@ export interface ChannelEntry {
 	stopped: boolean
 	stopping: boolean // Stop was pressed; its Simba has not exited yet
 	failed: boolean // Simba reported an error: the script stopped because of it
-	pause: "" | "break" | "sleep" // on a break or asleep right now
+	pause: "" | "break" | "sleep" | "paused" // on a break, asleep or paused right now
+	held: boolean // Pause was pressed; "paused" once the script finished its step
 	start: number
 	finish: number
 	clientTitle: string // RSN / window title this ran on
@@ -145,6 +146,7 @@ class ChannelManager extends Store {
 			stopping: false,
 			failed: false,
 			pause: "",
+			held: false,
 			start: Date.now(),
 			finish: 0,
 			clientTitle,
@@ -188,15 +190,23 @@ class ChannelManager extends Store {
 		return channel
 	}
 
-	// The break and sleep markers the scripts print (see stats.ts) tell what a
-	// running script is doing.
+	// The break, sleep and pause markers the scripts print (see stats.ts) tell
+	// what a running script is doing.
 	#markPause(id: number, msg: string) {
 		const at = msg.indexOf(STAT_MARKER)
 		const entry = this.channels[id]
 		if (at === -1 || !entry) return
-		const m = /^(break|sleep)-(start|end)$/.exec(msg.slice(at + STAT_MARKER.length).trim())
+		const m = /^(break|sleep|pause)-(start|end)$/.exec(msg.slice(at + STAT_MARKER.length).trim())
 		if (!m) return
-		entry.pause = m[2] === "start" ? (m[1] as "break" | "sleep") : ""
+		const kind = m[1] === "pause" ? "paused" : (m[1] as "break" | "sleep")
+		entry.pause = m[2] === "start" ? kind : ""
+		this.emit()
+	}
+
+	setHeld(id: number, held: boolean) {
+		const entry = this.channels[id]
+		if (!entry || entry.stopped) return
+		entry.held = held
 		this.emit()
 	}
 

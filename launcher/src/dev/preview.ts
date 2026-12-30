@@ -174,6 +174,8 @@ mockIPC(
 			case "kill_script":
 				setTimeout(() => emit("process-finished", String(args.id)), 400)
 				return null
+			case "set_script_paused":
+				return null
 			case "check_update":
 				if (UPDATE === "launcher") return { scripts: 0, notes: [], launcher: "v2.2.30" }
 				if (UPDATE === "scripts") return { scripts: UPDATE_NOTES.length, notes: UPDATE_NOTES, launcher: null }
