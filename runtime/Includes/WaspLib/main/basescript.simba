@@ -471,6 +471,7 @@ begin
   WL.Activity.Pause();
   Antiban.WaitWhilePaused();
   WL.Activity.Resume();
+  Antiban.ElixerSystemUpdate(); // osrs-bot: also with every antiban option off
   Antiban.DismissRandom();
   Self.OnAntiban := True;
 

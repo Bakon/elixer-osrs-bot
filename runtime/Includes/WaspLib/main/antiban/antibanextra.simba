@@ -823,6 +823,70 @@ begin
   end;
 end;
 
+// osrs-bot: a system update shows its countdown above the chat ("System update
+// in: 29:14"). The account logs out at a random moment around halfway through
+// it, like someone finishing up, and the script stops.
+var
+  ElixerUpdateLookAt, ElixerUpdateLogoutAt: UInt64;
+
+// Seconds until the system update, or -1 when no countdown shows.
+function TAntiban.ElixerSystemUpdateLeft(): Int32;
+var
+  b: TBox;
+  s: String;
+  n: TExtendedArray;
+  i: Int32;
+begin
+  Result := -1;
+  b := Chat.Bounds;
+  b.X1 += 4;
+  b.Y1 -= 16;
+  b.Y2 := Chat.Bounds.Y1 - 1;
+  b.X2 := b.X1 + 160;
+  s := OCR.Recognize(b, TOCRColorFilter.Create([$00FFFF]), FONT_PLAIN_12);
+  if not s.Contains('update') then
+    Exit;
+  n := s.After('update').ExtractNumbers();
+  if n = [] then
+    Exit;
+  Result := 0;
+  for i := 0 to High(n) do
+    Result := Result * 60 + Round(n[i]);
+end;
+
+procedure TAntiban.ElixerSystemUpdate();
+var
+  left: Int32;
+  wait: Int64;
+  now: UInt64;
+begin
+  now := GetTickCount();
+  if (ElixerUpdateLogoutAt = 0) and (now < ElixerUpdateLookAt) then
+    Exit;
+  if not GameClient.IsLoggedIn() then
+    Exit;
+
+  if ElixerUpdateLogoutAt = 0 then
+  begin
+    ElixerUpdateLookAt := now + Random(20000, 40000);
+    left := Self.ElixerSystemUpdateLeft();
+    if left < 0 then
+      Exit;
+    // Somewhere around halfway, and never later than 90 s before the update.
+    wait := Round(left * 1000 * (0.35 + Random() * 0.3));
+    wait := Min(wait, Max(0, (left - 90) * 1000));
+    ElixerUpdateLogoutAt := now + wait;
+    Self.DebugLn('System update in ' + SRL.MsToTime(left * 1000, Time_Short) +
+                 ': logging out in about ' + SRL.MsToTime(wait, Time_Short));
+  end;
+
+  if now < ElixerUpdateLogoutAt then
+    Exit;
+  // In combat the logout waits for it to end: tried again next time.
+  if Logout.ClickLogout(2, 8000) then
+    TerminateScript('Logged out for the system update');
+end;
+
 // osrs-bot / Elixer: run the AI-chat antiban every antiban cycle. Poll() is
 // self-rate-limited and fully guarded, so this is a no-op until a key is set
 // in Configs/elixer.ini and never affects the host script on failure.
@@ -853,6 +917,8 @@ begin
     end;
   end;
   ElixerGapLast := now;
+
+  Self.ElixerSystemUpdate();
 
   if ElixerGapReportAt = 0 then
     ElixerGapReportAt := now + 10 * ONE_MINUTE;
