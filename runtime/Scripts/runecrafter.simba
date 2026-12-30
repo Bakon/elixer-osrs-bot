@@ -761,7 +761,7 @@ begin
       Exit(Self.PathBetween(p, line[i], Rnd));
     end;
 
-    WriteLn GetExceptionMessage();
+    WriteLn(SRL.LogPrefix('Script'), GetExceptionMessage());
   end;
 end;
 

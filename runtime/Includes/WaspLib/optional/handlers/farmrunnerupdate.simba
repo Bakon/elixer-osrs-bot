@@ -663,78 +663,6 @@ begin
   ];
 end;
 
-// by Rasta Magician, veteran SRL-er
-function ProgReport(ResultType:int32; ScriptName, ScriptAuthor, ScriptVersion: String;
-                    varNames: TStringArray; varValues: TvariantArray): Variant;
-var
-  TSA        : TStringArray;
-  s,s2       : String;
-  s3         : String := '=';
-  s4         : String := ' ';
-  i, i2, L   : Int32;
-begin
-  if (ResultType = 2) then
-    Result := '';
-
-  if length(varNames) <> Length(varValues) then
-  begin
-    Writeln('varNames and varValues must be the same length');
-    exit;
-  end;
-  SetLength(TSA, 3 + Length(varNames) + 4);
-  s2 := 'by '+ScriptAuthor;
-
-  TSA[0] := s3;
-  TSA[1] := ScriptName.Capitalize+' '+ScriptVersion;
-  TSA[2] := s2;
-  TSA[3] := s3;
-
-  i2 := 3 + Length(varNames);
-
-  for i:= 4 to i2 do
-    L := Max(L, Length(varNames[i-4]));
-
-  for i:= 4 to i2 do
-  begin
-    s := varValues[i-4];
-    TSA[i] := Padr((varNames[i-4]).Capitalize, L)+' : '+ s.Capitalize;
-  end;
-
-  TSA[i2+1] := s3;
-  TSA[i2+2] := ScriptName.Capitalize+' '+ScriptVersion;
-  TSA[i2+3] := s3;
-
-  i2 := 0;
-  for i:= 0 to High(TSA) do
-    i2 := Max(i2, Length(TSA[i]));
-
-  TSA[0]           := s3.Replicate(i2);
-  TSA[3]           := s3.Replicate(i2);
-  TSA[High(TSA)-2] := s3.Replicate(i2);
-  TSA[High(TSA)]   := s3.Replicate(i2);
-
-  TSA[2] := s4.Replicate(round((i2 - Length(TSA[2]))/2)) + TSA[2]; //centering by ScriptAuthor
-  TSA[High(TSA)-1] := s4.Replicate(round((i2 - Length(TSA[High(TSA)-1]))/2)) + TSA[High(TSA)-1];
-
-  for i:= 0 to High(TSA) do
-    if (TSA[i][1] = s3) then
-      case ResultType of
-        0 : writeln     ('[='+Padr(TSA[i], i2)+'=]');
-        1 : writeln     ('[='+Padr(TSA[i], i2)+'=]');
-        2 : Result := Result + '[='+Padr(TSA[i], i2)+'=]' + chr(13);
-        else begin Writeln('Invalid Result Type'); exit; end;
-      end
-    else
-      case ResultType of
-        0 : writeln     ('[ '+Padr(TSA[i], i2)+' ]');
-        1 : writeln     ('[ '+Padr(TSA[i], i2)+' ]');
-        2 : Result := Result + '[ '+Padr(TSA[i], i2)+' ]' + chr(13);
-        else begin Writeln('Invalid Result Type'); exit; end;
-      end;
-
-  if not ResultType = 2 then Result := true;
-end;
-
 function TMainScreen.MatchUpText(text: String; caseSensitive: Boolean = True; similarity: Single = 0.85): Boolean;
 var
   upText: String;
@@ -947,7 +875,7 @@ end;
 
 procedure TFarmRun.WriteMsg(Message: String);
 begin
-  WriteLn(SRL.TimeStamp() + '[FarmRunner]: '+ Message);
+  WriteLn(SRL.LogPrefix('FarmRunner'), Message); // osrs-bot: shared status line format
 end;
 
 procedure TFarmRun.AddPatch(patch: EFarmPatch; travel: ETravelMethod; _seed: TItem);
@@ -1018,7 +946,7 @@ begin
   if not self.FRIsUnloadedVisible(blackTPA) then
     Exit(False);
 
-  WriteLn('clicking into unloaded minimap region');
+  WriteLn(SRL.LogPrefix('FarmRunner'), 'clicking into unloaded minimap region'); // osrs-bot: shared status line format
   Mouse.Click(blackTPA.RandomMean(), MOUSE_LEFT);
   if Mainscreen.DidRedClick() then
     Debug(Mainscreen.Bounds);
@@ -1033,7 +961,7 @@ begin
     Mouse.RandomMovement;
 
   if Minimap.FRClickIntoUnloaded() then
-    Writeln('We had to click into unloaded');
+    WriteLn(SRL.LogPrefix('FarmRunner'), 'We had to click into unloaded'); // osrs-bot: shared status line format
 
   Position := [];
   Destination := [];
@@ -1121,10 +1049,10 @@ begin
     try
       ScriptWalker^.WebWalk(Self.Data.Coordinates.ToMapCoords.SortFrom(ScriptWalker^.GetMyPos)[0], 20);
     except
-      WriteLn(GetExceptionMessage());
-      WriteLn('WebWalk failed to walk to patch.');
+      WriteLn(SRL.LogPrefix('FarmRunner'), GetExceptionMessage()); // osrs-bot: shared status line format
+      WriteLn(SRL.LogPrefix('FarmRunner'), 'WebWalk failed to walk to patch.'); // osrs-bot: shared status line format
       if ScriptWalker^.GetMyPos.DistanceTo(Self.Data.Coordinates.ToMapCoords.SortFrom(ScriptWalker^.GetMyPos)[0]) < 100 then begin
-        WriteLn('Attempting to WalkBlind.');
+        WriteLn(SRL.LogPrefix('FarmRunner'), 'Attempting to WalkBlind.'); // osrs-bot: shared status line format
         ScriptWalker^.WalkBlind(Self.Data.Coordinates.ToMapCoords.SortFrom(ScriptWalker^.GetMyPos)[0]);
       end;
     end;
@@ -1152,7 +1080,7 @@ begin
   Result := colorCount > MainScreen.NormalizeDistance(40);
 
   if colorCount > 0 then
-    Writeln('Found diseased patch colors. Count: ', colorCount);
+    WriteLn(SRL.LogPrefix('FarmRunner'), 'Found diseased patch colors. Count: ', colorCount); // osrs-bot: shared status line format
 end;
 
 function TFarmPatch.IsEmpty(): Boolean;
@@ -1217,7 +1145,7 @@ begin
             end;
       1:    Antiban.RandomRotate;
       3:    begin
-              Writeln('Failed to find leprechaun.');
+              WriteLn(SRL.LogPrefix('FarmRunner'), 'Failed to find leprechaun.'); // osrs-bot: shared status line format
               Exit;
             end;
     end;
@@ -1804,7 +1732,7 @@ begin
   if Self.CleanHerbs then
     Self.CleanGrimyHerbs;
 
-  Writeln('Noting items at ', Self.CurrentPatch.Data.Name);
+  WriteLn(SRL.LogPrefix('FarmRunner'), 'Noting items at ', Self.CurrentPatch.Data.Name); // osrs-bot: shared status line format
 
   for I := 0 to High(LeprechaunItems) do begin
     if Inventory.FindItem(item := LeprechaunItems[i], slot) then begin
@@ -2888,23 +2816,21 @@ begin
     Self.NoteItems;
 end;
 
+// osrs-bot: the farm run summary in the shared report style (TScriptReport).
 procedure TFarmRun.Report();
 var
-  strings                   : TStringArray;
-  variants                  : TVariantArray;
-  i                         : Int32;
+  lines: TStringArray;
+  i: Int32;
 begin
-  strings := ['Runs complete'];
-  variants := [Self.RunsComplete];
+  lines += TScriptReport.Line('Farm runs', ToStr(Self.RunsComplete));
 
   for i:= 0 to High(LeprechaunItems) do begin
-    if Self.HarvestQuantities[i] > 0 then begin
-      strings += LeprechaunItems[i];
-      variants += Self.HarvestQuantities[i];
-    end;
+    if Self.HarvestQuantities[i] > 0 then
+      lines += TScriptReport.Line(ToStr(LeprechaunItems[i]), ToStr(Self.HarvestQuantities[i]));
   end;
 
-  ProgReport(1, 'Farm Run Report','Elixer', '', strings, variants);
+  lines += SCRIPT_REPORT_FOOTER;
+  TScriptReport.PrintLines(lines);
 end;
 
 procedure TFarmRun.IncludeEquipmentSetup();

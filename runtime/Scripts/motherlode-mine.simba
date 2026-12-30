@@ -76,7 +76,7 @@ Var
 
 procedure TScript.WriteMsg(Message: String);
 begin
-  WriteLn('[Bot]: '+Message);
+  WriteLn(SRL.LogPrefix('Script'), Message);
 end;
 
 procedure TScriptForm.StartScript(Sender: TObject); override;
@@ -214,146 +214,38 @@ begin
   Self.CreateGeneralSettings();
 end;
 
-// by Rasta Magician, veteran SRL-er
-function ProgReport(
-                           ResultType:int32; ScriptName, ScriptAuthor, ScriptVersion: String;
-                           VarNames: TStringArray;
-                           VarValues: TVariantArray
-                          ): Variant;
-var
-  TSA        : TStringArray;
-  s,s2       : String;
-  s3         : String := '=';
-  s4         : String := ' ';
-  i, i2, L   : Int32;
-begin
-  if (ResultType = 2) then
-    Result := '';
-
-  if length(VarNames) <> Length(VarValues) then
-  begin
-    Writeln('VarNames and VarValues must be the same length');
-    exit;
-  end;
-  SetLength(TSA, 3 + Length(VarNames) + 4);
-  s2 := 'by '+ScriptAuthor;
-
-  TSA[0] := s3;
-  TSA[1] := ScriptName.Capitalize+' '+ScriptVersion;
-  TSA[2] := s2;
-  TSA[3] := s3;
-
-  i2 := 3 + Length(VarNames);
-
-  for i:= 4 to i2 do
-    L := Max(L, Length(VarNames[i-4]));
-
-  for i:= 4 to i2 do
-  begin
-    s := VarValues[i-4];
-    TSA[i] := Padr((VarNames[i-4]).Capitalize, L)+' : '+ s.Capitalize;
-  end;
-
-  TSA[i2+1] := s3;
-  TSA[i2+2] := ScriptName.Capitalize+' '+ScriptVersion;
-  TSA[i2+3] := s3;
-
-  i2 := 0;
-  for i:= 0 to High(TSA) do
-    i2 := Max(i2, Length(TSA[i]));
-
-  TSA[0]           := s3.Replicate(i2);
-  TSA[3]           := s3.Replicate(i2);
-  TSA[High(TSA)-2] := s3.Replicate(i2);
-  TSA[High(TSA)]   := s3.Replicate(i2);
-
-  TSA[2] := s4.Replicate(round((i2 - Length(TSA[2]))/2)) + TSA[2]; //centering by ScriptAuthor
-  TSA[High(TSA)-1] := s4.Replicate(round((i2 - Length(TSA[High(TSA)-1]))/2)) + TSA[High(TSA)-1];
-
-  for i:= 0 to High(TSA) do
-    if (TSA[i][1] = s3) then
-      case ResultType of
-        0 : writeln     ('[='+Padr(TSA[i], i2)+'=]');
-        1 : writeln     ('[='+Padr(TSA[i], i2)+'=]');
-        2 : Result := Result + '[='+Padr(TSA[i], i2)+'=]' + chr(13);
-        else begin Writeln('Invalid Result Type'); exit; end;
-      end
-    else
-      case ResultType of
-        0 : writeln     ('[ '+Padr(TSA[i], i2)+' ]');
-        1 : writeln     ('[ '+Padr(TSA[i], i2)+' ]');
-        2 : Result := Result + '[ '+Padr(TSA[i], i2)+' ]' + chr(13);
-        else begin Writeln('Invalid Result Type'); exit; end;
-      end;
-
-  if not ResultType = 2 then Result := true;
-end;
-
 procedure TScript.Report();
 var
-  XpGained: Int32;
-  RunTime: Int64;
-  SArr: TStringArray;
-  VArr: TVariantArray;
+  progress: TScriptReport;
 begin
   XPBar.EarnedXP();
 
-  XpGained := XPBar.Read()-Self.StartXP;
-  RunTime  := Self.TrueRunTime.ElapsedTime();
+  progress.Action := ToStr(Self.State);
+  progress.Runtime := Self.TrueRunTime.ElapsedTime();
+  progress.TotalExp := XPBar.Read() - Self.StartXP;
   if (not DEBUGMODE) then
     ClearDebug();
 
-  SArr := ['Runtime','XP gained','Nuggets'];
-  VArr := [SRL.MsToTime(GetTimeRunning, Time_Short),
-           ToStr(SRL.FormatNumber(XpGained, 1), '(', SRL.FormatNumber(XpGained / (RunTime / 1000 / 60 / 60), 1), ' / hr)'),
-           ToStr(Self.NugC, '(', NumberPerHour(Self.NugC), ' / hr)')];
+  // Actions are banked ores, the count "Stop after" limits.
+  progress.TotalActions := Self.CoalC + Self.GoldC + Self.MithC + Self.AddyC + Self.RuneC;
+  progress.ActionLimit := Self.ActionLimit;
 
+  progress.AddCount('Nuggets', Self.NugC);
   if Self.CoalC > 0 then
-  begin
-    SArr += 'Coal';
-    VArr += ToStr(SRL.FormatNumber(Self.CoalC,1), '(', NumberPerHour(Self.CoalC), ' / hr)');
-  end;
+    progress.AddCount('Coal', Self.CoalC);
   if Self.GoldC > 0 then
-  begin
-    SArr += 'Gold';
-    VArr += ToStr(SRL.FormatNumber(Self.GoldC,1), '(', NumberPerHour(Self.GoldC), ' / hr)');
-  end;
+    progress.AddCount('Gold', Self.GoldC);
   if Self.MithC > 0 then
-  begin
-    SArr += 'Mithril';
-    VArr += ToStr(SRL.FormatNumber(Self.MithC,1), '(', NumberPerHour(Self.MithC), ' / hr)')
-  end;
+    progress.AddCount('Mithril', Self.MithC);
   if Self.AddyC > 0 then
-  begin
-    SArr += 'Adamantite';
-    VArr += ToStr(SRL.FormatNumber(Self.AddyC,1), '(', NumberPerHour(Self.AddyC), ' / hr)')
-  end;
+    progress.AddCount('Adamant', Self.AddyC);
   if Self.RuneC > 0 then
-  begin
-    SArr += 'Runite';
-    VArr += ToStr(SRL.FormatNumber(Self.RuneC,1), '(', NumberPerHour(Self.RuneC), ' / hr)')
-  end;
-
-  SArr += 'Playtime';
-  VArr += Antiban.ElixerTimeText(Antiban.ElixerPlaytime());
-  SArr += 'Total time';
-  VArr += Antiban.ElixerTimeText(Antiban.ElixerTotalTime());
-  SArr += 'Break time';
-  VArr += Antiban.ElixerTimeText(Antiban.BreakTotalMs);
-  SArr += 'Sleep time';
-  VArr += Antiban.ElixerTimeText(Antiban.SleepTotalMs);
-  SArr += 'Next break';
-  VArr += Antiban.ElixerNextBreak();
-  SArr += 'Next sleep';
-  VArr += Antiban.ElixerNextSleep();
+    progress.AddCount('Runite', Self.RuneC);
 
   if Self.ShutdownTime > 0 then
-  begin
-    SArr += 'Shutdown';
-    VArr += ToStr(SRL.MsToTime(Self.ShutdownTime - GetTimeRunning, Time_Short));
-  end;
+    progress.Add('Shutdown', SRL.MsToTime(Self.ShutdownTime - GetTimeRunning, Time_Short));
 
-  ProgReport(1, 'Motherlode Mine', '', Self.Version, SArr, VArr);
+  progress.Print();
 end;
 
 function TMufasaBitmap.GetPixel(p: TPoint): TColor; override;
@@ -361,7 +253,7 @@ begin
   try
     Result := Self.GetPixel(p.X, p.Y);
   except
-    Writeln('SRL failure');
+    WriteLn(SRL.LogPrefix('Script'), 'SRL failure');
     Antiban.SmallCameraRotation;
   end;
 end;
@@ -600,7 +492,7 @@ begin
         WaitEx(75, 15);
         if T.TimeRemaining < 1 then
         begin
-          Writeln('[SwitchWorlds]: Timeout [0]');
+          WriteLn(SRL.LogPrefix('SwitchWorlds'), 'Timeout [0]');
           Exit;
         end;
       end;
@@ -620,7 +512,7 @@ begin
         WaitEx(75, 15);
         if T.TimeRemaining < 1 then
         begin
-          Writeln('[SwitchWorlds]: Timeout [1]');
+          WriteLn(SRL.LogPrefix('SwitchWorlds'), 'Timeout [1]');
           Exit;
         end;
       end;
@@ -2343,7 +2235,7 @@ begin
 
     CurState := Self.GetState;
     if DEBUGMODE then
-      Writeln('[State]: ',CurState);
+      WriteLn(SRL.LogPrefix('State'), CurState);
 
     case CurState of
       MINING: Self.MineVeins();

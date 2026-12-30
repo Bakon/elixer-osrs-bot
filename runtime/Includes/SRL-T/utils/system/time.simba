@@ -78,6 +78,13 @@ begin
   Result := '[' + FormatDateTime('hh:nn:ss', Now()) + ']';
 end;
 
+// osrs-bot: the start of every status line, '[hh:mm:ss]:[Module]: ', so lines
+// printed with WriteLn(SRL.LogPrefix('Farm'), 'message') match DebugLn's.
+function TSRL.LogPrefix(tag: String): String;
+begin
+  Result := Self.TimeStamp() + ':[' + tag + ']: ';
+end;
+
 (*
 ## TCountDown
 A neat and simple timer type.

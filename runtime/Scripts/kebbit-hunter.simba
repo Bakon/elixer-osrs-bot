@@ -103,81 +103,6 @@ begin
       Inc(Result);
 end;
 
-// by Rasta Magician, veteran SRL-er
-function ProgReport(
-                           ResultType:int32; ScriptName, ScriptAuthor, ScriptVersion: String;
-                           VarNames: TStringArray;
-                           VarValues: TVariantArray
-                          ): Variant;
-var
-  TSA        : TStringArray;
-  s,s2       : String;
-  s3         : String := '=';
-  s4         : String := ' ';
-  i, i2, L   : Int32;
-begin
-  if (ResultType = 2) then
-    Result := '';
-
-  if length(VarNames) <> Length(VarValues) then
-  begin
-    Writeln('VarNames and VarValues must be the same length');
-    exit;
-  end;
-  SetLength(TSA, 3 + Length(VarNames) + 4);
-  s2 := 'by '+ScriptAuthor;
-
-  TSA[0] := s3;
-  TSA[1] := ScriptName.Capitalize+' '+ScriptVersion;
-  TSA[2] := s2;
-  TSA[3] := s3;
-
-  i2 := 3 + Length(VarNames);
-
-  for i:= 4 to i2 do
-    L := Max(L, Length(VarNames[i-4]));
-
-  for i:= 4 to i2 do
-  begin
-    s := VarValues[i-4];
-    TSA[i] := Padr((VarNames[i-4]).Capitalize, L)+' : '+ s.Capitalize;
-  end;
-
-  TSA[i2+1] := s3;
-  TSA[i2+2] := ScriptName.Capitalize+' '+ScriptVersion;
-  TSA[i2+3] := s3;
-
-  i2 := 0;
-  for i:= 0 to High(TSA) do
-    i2 := Max(i2, Length(TSA[i]));
-
-  TSA[0]           := s3.Replicate(i2);
-  TSA[3]           := s3.Replicate(i2);
-  TSA[High(TSA)-2] := s3.Replicate(i2);
-  TSA[High(TSA)]   := s3.Replicate(i2);
-
-  TSA[2] := s4.Replicate(round((i2 - Length(TSA[2]))/2)) + TSA[2]; //centering by ScriptAuthor
-  TSA[High(TSA)-1] := s4.Replicate(round((i2 - Length(TSA[High(TSA)-1]))/2)) + TSA[High(TSA)-1];
-
-  for i:= 0 to High(TSA) do
-    if (TSA[i][1] = s3) then
-      case ResultType of
-        0 : writeln     ('[='+Padr(TSA[i], i2)+'=]');
-        1 : writeln     ('[='+Padr(TSA[i], i2)+'=]');
-        2 : Result := Result + '[='+Padr(TSA[i], i2)+'=]' + chr(13);
-        else begin Writeln('Invalid Result Type'); exit; end;
-      end
-    else
-      case ResultType of
-        0 : writeln     ('[ '+Padr(TSA[i], i2)+' ]');
-        1 : writeln     ('[ '+Padr(TSA[i], i2)+' ]');
-        2 : Result := Result + '[ '+Padr(TSA[i], i2)+' ]' + chr(13);
-        else begin Writeln('Invalid Result Type'); exit; end;
-      end;
-
-  if not ResultType = 2 then Result := true;
-end;
-
 function TScript.FindHopperMsg(): Boolean;
 begin
   if (not GameClient.IsLoggedIn) then Exit;
@@ -247,7 +172,7 @@ begin
         WaitEx(75, 15);
         if T.TimeRemaining < 1 then
         begin
-          Writeln('[SwitchWorlds]: Timeout [0]');
+          WriteLn(SRL.LogPrefix('SwitchWorlds'), 'Timeout [0]');
           Exit;
         end;
       end;
@@ -267,7 +192,7 @@ begin
         WaitEx(75, 15);
         if T.TimeRemaining < 1 then
         begin
-          Writeln('[SwitchWorlds]: Timeout [1]');
+          WriteLn(SRL.LogPrefix('SwitchWorlds'), 'Timeout [1]');
           Exit;
         end;
       end;
@@ -310,7 +235,7 @@ begin
       Self.Worlds := [];
   until(World > 0);
 
-  writeln('Hopping to world '+ToStr(World));
+  WriteLn(SRL.LogPrefix('Script'), 'Hopping to world '+ToStr(World));
   Result := Logout.SwitchWorlds(World);
 end;
 
@@ -408,7 +333,7 @@ begin
   if mins < 2 then mins := 2;
 
   ElixerModeUntil := GetSystemTime() + Round(mins * ONE_MINUTE);
-  WriteLn(SRL.TimeStamp(), ':[Attention]: ', Lowercase(ToStr(ElixerMode)), ' (~', Round(mins), ' min)');
+  WriteLn(SRL.LogPrefix('Attention'), Lowercase(ToStr(ElixerMode)), ' (~', Round(mins), ' min)');
 end;
 
 procedure TScript.SetupAntiban();
@@ -462,7 +387,7 @@ begin
     if WaitUntil(Self.CaughtKebbit(MSPt), 75, 500) then
       Self.CatchKebbit;
 
-    Writeln('Player(s) detected nearby, hopping worlds...');
+    WriteLn(SRL.LogPrefix('Script'), 'Player(s) detected nearby, hopping worlds...');
     if (not Self.HopWorlds()) then
     begin
       Logout.ClickLogout();
@@ -475,7 +400,7 @@ begin
   if HOPONCHAT then
     if Self.PlayerChatNearby then
     begin
-      Writeln('Player chat detected nearby, hopping worlds...');
+      WriteLn(SRL.LogPrefix('Script'), 'Player chat detected nearby, hopping worlds...');
       if (not Self.HopWorlds()) then
       begin
         Logout.ClickLogout();
@@ -488,24 +413,18 @@ procedure TScript.Report();
 var
   XP: Int32 := XPBar.Read()-Self.StartXP;
   Rate: Double := (Self.CatchCount/(Self.CatchCount+Self.FailCount));
-  RunTime: Int64 := Self.TrueRunTime.ElapsedTime();
+  progress: TScriptReport;
 begin
   ClearDebug();
 
-  ProgReport(1, 'Kebbit Hunter', '', Self.Version,
-                  ['Runtime', 'Kebbits caught', 'XP gained','Success rate',
-                   'Playtime', 'Total time', 'Break time', 'Sleep time', 'Next break', 'Next sleep', 'Shutdown'],
-                  [SRL.MsToTime(GetTimeRunning, Time_Short),
-                   ToStr(Self.CatchCount, '(', Round(Self.CatchCount / (RunTime / 1000 / 60 / 60)), ' / hr)'),
-                   ToStr(XP, '(', Round(XP / (RunTime / 1000 / 60 / 60)), ' / hr)'),
-                   ToStr(Round(Rate*100), '%'),
-                   Antiban.ElixerTimeText(Antiban.ElixerPlaytime()),
-                   Antiban.ElixerTimeText(Antiban.ElixerTotalTime()),
-                   Antiban.ElixerTimeText(Antiban.BreakTotalMs),
-                   Antiban.ElixerTimeText(Antiban.SleepTotalMs),
-                   Antiban.ElixerNextBreak(),
-                   Antiban.ElixerNextSleep(),
-                   SRL.MsToTime(Self.ShutdownTime-GetTimeRunning, Time_Short)]);
+  progress.Action := 'Hunting';
+  progress.Runtime := Self.TrueRunTime.ElapsedTime();
+  progress.TotalActions := Self.CatchCount;
+  progress.TotalExp := XP;
+  progress.Add('Success rate', ToStr(Round(Rate*100), '%'));
+  if Self.ShutdownTime > 0 then
+    progress.Add('Shutdown', SRL.MsToTime(Self.ShutdownTime-GetTimeRunning, Time_Short));
+  progress.Print();
 end;
 
 function TScript.GetKebbits(SortPt: TPoint): TPointArray;
@@ -609,7 +528,7 @@ var
   p: TPoint;
 begin
   if (not GameClient.IsLoggedIn) then Exit(False);
-  Writeln('Falcon left — fetching a new one from Matthias');
+  WriteLn(SRL.LogPrefix('Script'), 'Falcon left — fetching a new one from Matthias');
 
   for 1 to 8 do
   begin
@@ -810,7 +729,7 @@ end;
 
 procedure TScript.Free();
 begin
-  Writeln('Thanks for using Kebbit Hunter!');
+  WriteLn(SRL.LogPrefix('Script'), 'Thanks for using Kebbit Hunter!');
 end;
 
 procedure TScript.Init();

@@ -11,6 +11,175 @@ They also contain template functions and procedures that can be used as is or ov
 {$ENDIF}
 
 (*
+## type TScriptReport
+The progress report printed to the log, the same for every script:
+ - the standard lines: action, runtime, total actions and actions per hour, total exp and exp per hour, total profit and profit per hour;
+ - the script's own lines, added with **TScriptReport.Add** or **TScriptReport.AddCount**;
+ - the playtime, break and sleep lines (**TAntiban.ElixerTimeReport**);
+ - the footer 'Powered by Elixer'.
+**TScriptReport.Print** writes it two lines per row.
+
+Scripts built on **TBaseScript** get it from **TBaseScript.BuildTextReport** and add their own lines through **TBaseScript.OnReport**.
+Other scripts fill one in and print it.
+
+Example:
+```pascal
+procedure TScript.Report();
+var
+  progress: TScriptReport;
+begin
+  progress.Action := ToStr(Self.State);
+  progress.Runtime := Self.TrueRunTime.ElapsedTime();
+  progress.TotalActions := Self.LogsCut;
+  progress.TotalExp := XPBar.Read() - Self.StartXP;
+  progress.AddCount('Nests', Self.Nests);
+  progress.Add('Tree', Self.TreeName);
+  progress.Print();
+end;
+```
+*)
+// osrs-bot: the one progress report layout every script prints.
+const
+  SCRIPT_REPORT_FOOTER = ' Powered by Elixer';
+
+type
+  TScriptReport = record
+    Action: String;
+    Runtime: UInt64;
+    TotalActions, ActionLimit, TotalExp, TotalProfit: Int64;
+    BreaksOff, SleepsOff: Boolean;
+    Lines: TStringArray;
+  end;
+
+  TScriptReportEvent = procedure(var report: TScriptReport) of object;
+
+(*
+## ScriptReport.Line
+```pascal
+function TScriptReport.Line(name, value: String): String; static;
+```
+One report line in the shared style: ' Name          : value'.
+Names up to 13 characters keep the colons lined up.
+*)
+function TScriptReport.Line(name, value: String): String; static;
+begin
+  Result := ' ' + PadR(name, 13, ' ') + ' : ' + value;
+end;
+
+(*
+## ScriptReport.PerHour
+```pascal
+function TScriptReport.PerHour(n: Int64): Int64;
+```
+**n** per hour of **TScriptReport.Runtime**; 0 while the runtime is still 0.
+*)
+function TScriptReport.PerHour(n: Int64): Int64;
+begin
+  if Self.Runtime = 0 then
+    Exit(0);
+  Result := NumberPerHour(n, Self.Runtime);
+end;
+
+(*
+## ScriptReport.Add
+```pascal
+procedure TScriptReport.Add(name, value: String);
+```
+Adds one of the script's own lines to the report.
+*)
+procedure TScriptReport.Add(name, value: String);
+begin
+  Self.Lines += TScriptReport.Line(name, value);
+end;
+
+(*
+## ScriptReport.AddCount
+```pascal
+procedure TScriptReport.AddCount(name: String; n: Int64);
+```
+Adds a count and its rate as a pair of lines: 'name : n' and 'name/Hour : n per hour'.
+*)
+procedure TScriptReport.AddCount(name: String; n: Int64);
+begin
+  Self.Add(name, ToStr(n));
+  Self.Add(name + '/Hour', ToStr(Self.PerHour(n)));
+end;
+
+(*
+## ScriptReport.Build
+```pascal
+function TScriptReport.Build(): TStringArray;
+```
+All the report lines in print order; the footer is the last one.
+*)
+function TScriptReport.Build(): TStringArray;
+var
+  actions: String;
+begin
+  actions := ToStr(Self.TotalActions);
+  if Self.ActionLimit > 0 then
+    actions += '/' + ToStr(Self.ActionLimit);
+
+  Result += TScriptReport.Line('Action', Self.Action);
+  Result += TScriptReport.Line('Runtime', SRL.MsToTime(Self.Runtime, Time_Short).Strip());
+  Result += TScriptReport.Line('Total Actions', actions);
+  Result += TScriptReport.Line('Actions/Hour', ToStr(Self.PerHour(Self.TotalActions)));
+  Result += TScriptReport.Line('Total Exp', SRL.FormatNumber(Self.TotalExp, 2));
+  Result += TScriptReport.Line('Exp/Hour', SRL.FormatNumber(Self.PerHour(Self.TotalExp), 2));
+  Result += TScriptReport.Line('Total Profit', SRL.FormatNumber(Self.TotalProfit, 2));
+  Result += TScriptReport.Line('Profit/Hour', SRL.FormatNumber(Self.PerHour(Self.TotalProfit), 2));
+
+  // An odd number of script lines gets an empty partner, so the time lines
+  // below stay in their pairs.
+  Result += Self.Lines;
+  if Length(Self.Lines) mod 2 = 1 then
+    SetLength(Result, Length(Result) + 1);
+
+  Result += Antiban.ElixerTimeReport(not Self.BreaksOff, not Self.SleepsOff);
+  Result += SCRIPT_REPORT_FOOTER;
+end;
+
+(*
+## ScriptReport.PrintLines
+```pascal
+procedure TScriptReport.PrintLines(text: TStringArray); static;
+```
+Writes report lines to the log, two per row; the last line, the footer, gets a row of its own.
+A short report of its own, like the farm run summary, ends its lines with SCRIPT_REPORT_FOOTER.
+*)
+procedure TScriptReport.PrintLines(text: TStringArray); static;
+var
+  i: Int32;
+  row: String;
+begin
+  WriteLn();
+  i := 0;
+  while i < High(text) do
+  begin
+    row := text[i];
+    if (i + 1 < High(text)) and (text[i + 1] <> '') then
+      row := PadR(row, 40, ' ') + text[i + 1];
+    WriteLn(row);
+    i += 2;
+  end;
+  if Length(text) > 0 then
+    WriteLn(text[High(text)]);
+  WriteLn();
+end;
+
+(*
+## ScriptReport.Print
+```pascal
+procedure TScriptReport.Print();
+```
+Builds the report and writes it to the log.
+*)
+procedure TScriptReport.Print();
+begin
+  TScriptReport.PrintLines(Self.Build());
+end;
+
+(*
 ## type TBaseScript
 Record that holds common variables for most basic scripts.
 The variables that are part of **TBaseScript** are the following:
@@ -26,6 +195,7 @@ The variables that are part of **TBaseScript** are the following:
  - **TotalProfit**:  Integer that holds the total profit our script has done.
  - **TimeLimit**: Integer variable to set a time limit for our script in milliseconds before ending the current script.
  - **ActionLimit**: Integer variable to set total action limit before ending the script.
+ - **OnReport**: Optional method that adds the script's own lines to the progress report, see **TBaseScript.BuildTextReport**.
 
 TBaseScript can be used as is or inherited from to extend it's functionality.
 
@@ -38,7 +208,7 @@ end;
 *)
 type
   TBaseScript = record(TSRLBaseRecord)
-    ID, Revision, Welcome, Action, PreviousAction, ExtraInfo: String;
+    ID, Revision, Action, PreviousAction, ExtraInfo: String; // osrs-bot: the report footer is fixed, see TScriptReport.Build
 
     PrintTimer: TCountDown;
     TimeRunning: TStopwatch;
@@ -48,6 +218,8 @@ type
     TimeLimit: UInt64;
 
     OnAntiban, IsSetup: Boolean;
+
+    OnReport: TScriptReportEvent; // osrs-bot: the script's own report lines
   end;
 
 (*
@@ -87,66 +259,46 @@ end;
 ```pascal
 function TBaseScript.BuildTextReport(): TStringArray;
 ```
-Internal method used to build our text progress report.
-To set custom messages simply override this method and pass in each line of you report into the Result array.
-Keep in mind that editing this will probably mess up the HUD report so if you customize this you should also customize **TBaseScript.BuildHUDReport()**.
+Internal method used to build our text progress report: a **TScriptReport** filled in from
+the script's action, runtime, actions, exp and profit.
+A script adds its own lines by pointing **TBaseScript.OnReport** at a method that calls
+**TScriptReport.Add** or **TScriptReport.AddCount**; it can also adjust the standard values there.
 
 Example:
 ```pascal
-function TBaseScript.BuildTextReport(): TStringArray; override;
-var
-  ElapsedTime: UInt64;
-  XPEarned: Int32;
+procedure TMiner.AddReportLines(var report: TScriptReport);
 begin
-  ElapsedTime := Self.TimeRunning.ElapsedTime();
-  XPEarned := WL.PreviousXP - WL.InitialXP;
+  report.AddCount('Nuggets', Self.NuggetCount);
+  report.Add('Rock', Self.RockName);
+end;
 
-  //Keep in mind this is just a quick example without spacing adjustments. This won't look good unless you add some variable padding.
-
-  Result += '[===============================]';
-  Result += '[ ' + Self.Name + ' ]';                    //Self.Name is the script name, usually set in TBaseScript.Init();
-  Result += '[===============================]';
-  Result += '[ Runtime    :  ' + SRL.MsToTime(ElapsedTime, Time_Short) +' ];
-  Result += '[ Xp gained  : ' + XPEarned + '(' + ToStr(NumberPerHour(XPEarned, ElapsedTime)) + ' / hr)     ]';
-  Result += '[ Nuggets    : ' + NuggetsCount + '(' + ToStr(NumberPerHour(NuggetsCount, ElapsedTime)) + ' / hr)     ]';
-  Result += '[ Coal       : ' + CoalCount + '(' + ToStr(NumberPerHour(CoalCount, ElapsedTime)) + ' / hr)     ]';
-  Result += '[ Gold       : ' + GoldCount + '(' + ToStr(NumberPerHour(GoldCount, ElapsedTime)) + ' / hr)     ]';
-  Result += '[ Mithril    : ' + MithrilCount + '(' + ToStr(NumberPerHour(MithrilCount, ElapsedTime)) + ' / hr)     ]';
-  Result += '[ Adamantite : ' + AdamantiteCount + '(' + ToStr(NumberPerHour(AdamantiteCount, ElapsedTime)) + ' / hr)     ]';
-  Result += '[ Runite     : ' + RuniteCount + '(' + ToStr(NumberPerHour(RuniteCount, ElapsedTime)) + ' / hr)     ]';
-  Result += '[===============================]';
-  Result += '[ ' + Self.Name + SRL.MsToTime(ShutdownTimer.TimeRemaining, Time_Short) + ' ]';
-  Result += '[===============================]';
+procedure TMiner.Init(maxActions: UInt32; maxTime: UInt64); override;
+begin
+  inherited;
+  Self.OnReport := @Self.AddReportLines;
 end;
 ```
 *)
 function TBaseScript.BuildTextReport(): TStringArray;
 var
-  elapsedTime: UInt64;
+  report: TScriptReport;
 begin
   if Self.Action = Self.PreviousAction then
     Exit(ProgressReport.ProgressArray);
 
-  elapsedTime := Self.TimeRunning.ElapsedTime();
+  // osrs-bot: the shared layout, see TScriptReport.
+  report.Action := Self.Action;
+  report.Runtime := Self.TimeRunning.ElapsedTime();
+  report.TotalActions := Self.TotalActions;
+  report.ActionLimit := Self.ActionLimit;
+  report.TotalExp := XPBar.TotalEarnedXP();
+  report.TotalProfit := Self.TotalProfit;
+  report.BreaksOff := not WLSettings.GetObject('antiban').getBoolean('breaks');
 
-  Result += ' Action        : ' + Self.Action;
-  Result += ' Runtime       : ' + SRL.MsToTime(elapsedTime, Time_Short).Strip();
+  if (@Self.OnReport <> nil) then
+    Self.OnReport(report);
 
-  Result += ' Total Actions : ' + ToStr(Self.TotalActions);
-  if Self.ActionLimit > 0 then
-    Result[High(Result)] += '/' + ToStr(Self.ActionLimit);
-
-  Result += ' Actions/Hour  : ' + ToStr(NumberPerHour(Self.TotalActions, elapsedTime));
-
-  Result += ' Total Exp     : ' + SRL.FormatNumber(XPBar.TotalEarnedXP(), 2);
-  Result += ' Exp/Hour      : ' + SRL.FormatNumber(NumberPerHour(XPBar.TotalEarnedXP(), elapsedTime), 2);
-
-  Result += ' Total Profit  : ' + SRL.FormatNumber(Self.TotalProfit, 2);
-  Result += ' Profit/Hour   : ' + SRL.FormatNumber(NumberPerHour(Self.TotalProfit, elapsedTime), 2);
-
-  Result += Antiban.ElixerTimeReport(WLSettings.GetObject('antiban').getBoolean('breaks'));
-
-  Result += ' ' + Self.Welcome + ' Elixer';
+  Result := report.Build();
 end;
 
 (*
@@ -159,9 +311,6 @@ This is run on a timer setup by TBaseScript and also handles drawing the HUD pro
 It also is responsible for debugging the script with SRL.Debug() if we enable it.
 *)
 procedure TBaseScript.PrintReport();
-var
-  i: Int32;
-  str: String;
 begin
   ProgressReport.ProgressArray := Self.BuildTextReport();
 
@@ -200,18 +349,7 @@ begin
     ProgressReport.ProgressArray := Self.BuildTextReport();
   end;
 
-  WriteLn();
-  for i := 0 to High(ProgressReport.ProgressArray) do
-  begin
-    str := ProgressReport.ProgressArray[i];
-
-    if i < High(ProgressReport.ProgressArray) -1 then
-      str := PadR(str, 40, ' ') + ProgressReport.ProgressArray[i+1];
-
-    WriteLn str;
-    i += 1;
-  end;
-  WriteLn();
+  TScriptReport.PrintLines(ProgressReport.ProgressArray); // osrs-bot: the shared two-column print
 
   Self.PreviousAction := Self.Action;
   Self.PrintTimer.Restart();
@@ -241,17 +379,6 @@ end;
 ```
 *)
 procedure TBaseScript.Init(maxActions: UInt32; maxTime: UInt64);
-const
-  WELCOME_SENTENCES: TStringArray = [
-      'Powered by',
-      'Running on',
-      'Automated with',
-      'Grinding away on',
-      'Another session with',
-      'Max cape loading —',
-      'Set and forget with',
-      'Brewed with'
-    ];
 begin
   {$IFNDEF SCRIPT_CHAINER}
   {$IFNDEF SIMBAHEADLESS} // osrs-bot: ClearDebug is a GUI-only call; old Simba errors on it headless.
@@ -261,7 +388,7 @@ begin
   AddOnTerminate(@ForceSaveScreenshot);
 
   if Self.Name = '' then
-    Self.Name := 'Bot';
+    Self.Name := 'Script'; // osrs-bot: the log tag of a script without a name
 
   if Login.Players = [] then
     Login.AddPlayer(ToStr(Random()),''); //make a random username for a random biohash if no users were added.
@@ -275,8 +402,6 @@ begin
   WriteLn(SRL.TimeStamp(), ':[', Self.Name, ']: Welcome to ',
           Self.Name, ' Revision ', Self.Revision
   );
-
-  Self.Welcome := WELCOME_SENTENCES.RandomValue();
 
   if maxActions > 0 then
     Self.ActionLimit := Self.TotalActions + maxActions;
@@ -340,8 +465,9 @@ Script.DoAntiban();
 *)
 function TBaseScript.DoAntiban(checkBreaks: Boolean = True; checkSleeps: Boolean = True): Boolean;
 begin
-  Antiban.DismissRandom();
   Self.TimeRunning.Pause();
+  Antiban.WaitWhilePaused(); // osrs-bot: also with every antiban option off
+  Antiban.DismissRandom();
   Self.OnAntiban := True;
 
   checkBreaks := checkBreaks and WLSettings.GetObject('antiban').getBoolean('breaks');

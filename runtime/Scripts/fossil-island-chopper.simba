@@ -487,7 +487,7 @@ begin
 end;
 
 procedure TBot.DebugLn(s: String); begin
-  if DEBUG_MODE then WriteLn(s);
+  if DEBUG_MODE then WriteLn(SRL.LogPrefix('Fossil Island Chopper'), s);
 end;
 
 function TLogin.LoginPlayer(): Boolean; override;
@@ -499,67 +499,34 @@ end;
 
 procedure TBot.Report();
 var
-  SArr: TStringArray;
-  VArr: TVariantArray;
-  XPGained: Int32;
+  progress: TScriptReport;
 begin
-  XPGained := XPBar.Read() - Self.StartingXp;
+  progress.Action := ToStr(Self.State);
+  progress.Runtime := Self.Runtime.ElapsedTime();
+  progress.TotalExp := XPBar.Read() - Self.StartingXp;
+  progress.ActionLimit := Self.PlankLimit;
   if Bot.ChopMethod.Contains('Make') then begin
-    SArr := ['Runtime', 'Plank type', 'Planks made', 'Planks per hour', 'Xp gained', 'Xp per hour'];
-    VArr := [
-    {runtime}         SRL.MsToTime(Self.Runtime.ElapsedTime(), Time_Short),
-    {plank type}      toStr(Self.TreeType),
-    {planks made}     Self.PlanksMade,
-    {planks per hour} NumberPerHour(Self.PlanksMade, Self.Runtime.ElapsedTime()),
-    {xp gained}       ToStr(XPGained),
-    {xp per hour}     NumberPerHour(XPGained, Self.Runtime.ElapsedTime())];
+    progress.TotalActions := Self.PlanksMade;
     if not DEBUG_MODE then ClearDebug();
   end;
 
   if Bot.ChopMethod.Contains('Powerchop') or Bot.ChopMethod.Contains('Bank') then begin
-    SArr := ['Runtime', 'Plank type', 'Chops', 'Chops per hour', 'Xp gained', 'Xp per hour'];
-    VArr := [
-    {runtime}         SRL.MsToTime(Self.Runtime.ElapsedTime(), Time_Short),
-    {plank type}      toStr(Self.TreeType),
-    {chops}           Self.ChopsDone,
-    {chops per hour}  NumberPerHour(Self.ChopsDone, Self.Runtime.ElapsedTime()),
-    {xp gained}       ToStr(XPGained),
-    {xp per hour}     NumberPerHour(XPGained, Self.Runtime.ElapsedTime())];
+    progress.TotalActions := Self.ChopsDone;
     if not DEBUG_MODE then ClearDebug();
   end;
 
-  SArr += 'Playtime';
-  VArr += Antiban.ElixerTimeText(Antiban.ElixerPlaytime());
-  SArr += 'Total time';
-  VArr += Antiban.ElixerTimeText(Antiban.ElixerTotalTime());
-  SArr += 'Break time';
-  VArr += Antiban.ElixerTimeText(Antiban.BreakTotalMs);
-  SArr += 'Sleep time';
-  VArr += Antiban.ElixerTimeText(Antiban.SleepTotalMs);
-  SArr += 'Next break';
-  VArr += Antiban.ElixerNextBreak();
-  SArr += 'Next sleep';
-  VArr += Antiban.ElixerNextSleep();
+  progress.Add('Plank type', Self.TreeType);
 
   if Self.DoFarmRuns then
-  begin
-    SArr += 'Next Farm run';
-    VArr += SRL.MsToTime(FarmRunner.ReadyTimer.TimeRemaining, TTimeFormat.Time_Short);
-  end;
+    progress.Add('Next farm run', SRL.MsToTime(FarmRunner.ReadyTimer.TimeRemaining, TTimeFormat.Time_Short));
 
   if Self.DoBHRuns then
-  begin
-    SArr += 'Next BH run';
-    VArr += SRL.MsToTime(BirdHouseRunner.ScriptIntervalTimer.TimeRemaining, TTimeFormat.Time_Short);
-  end;
+    progress.Add('Next BH run', SRL.MsToTime(BirdHouseRunner.ScriptIntervalTimer.TimeRemaining, TTimeFormat.Time_Short));
 
   if Self.ShutdownTime > 0 then
-  begin
-    SArr += 'Shutdown';
-    VArr +=  ToStr(SRL.MsToTime(Self.ShutdownTime - Self.Runtime.ElapsedTime(), Time_Short));
-  end;
+    progress.Add('Shutdown', SRL.MsToTime(Self.ShutdownTime - Self.Runtime.ElapsedTime(), Time_Short));
 
-  ProgReport(1, 'Fossil Island Chopper','Elixer', 'Rev '+{$MACRO SCRIPT_REVISION}, SArr, VArr);
+  progress.Print();
   Self.ReportTimer.Restart();
 end;
 
@@ -571,7 +538,7 @@ end;
 
 procedure TBot.WriteMsg(Message: String);
 begin
-  WriteLn(SRL.TimeStamp() + '[Fossil Island Chopper]: '+ Message);
+  WriteLn(SRL.LogPrefix('Fossil Island Chopper'), Message);
 end;
 
 procedure TBot.Terminate(Reason: String); begin
@@ -999,7 +966,7 @@ function TBot.handleTeleport(TTLocation: TTeleportLocation; useMagic: Boolean; t
 var
   attempts : Int32;
 begin
-  writeln('Teleporting to ' +  locString);
+  WriteLn(SRL.LogPrefix('Fossil Island Chopper'), 'Teleporting to ' +  locString);
   for attempts := 1 to 5 do
   begin
     MyPos := Self.RSW.GetMyPos();
@@ -1787,7 +1754,7 @@ begin
                                  + Inventory.CountItem('Rosewood plank');
   end;
 
-  WriteLn('Planks per inventory: ', Self.PlanksPerInv);
+  WriteLn(SRL.LogPrefix('Fossil Island Chopper'), 'Planks per inventory: ', Self.PlanksPerInv);
   Self.HouseTabs := Inventory.ContainsItem('Teleport to house');
 
   if Inventory.ContainsItem('Log basket') then
@@ -1887,7 +1854,7 @@ procedure TBot.Run(); begin
     if Login.GetPlayer.Password <> '' then
       Login.LoginPlayer
     else begin
-      WriteLn('No player credentials');
+      WriteLn(SRL.LogPrefix('Fossil Island Chopper'), 'No player credentials');
       Exit;
     end
   end;
@@ -1923,13 +1890,13 @@ procedure TBot.Run(); begin
         or (Self.ChopsDone >= PlankLimit);
 
   if Self.InactivityTimer.IsFinished() then
-    WriteLn('Terminating due to inactivity.');
+    WriteLn(SRL.LogPrefix('Fossil Island Chopper'), 'Terminating due to inactivity.');
   if ((Self.ShutdownTime > 0) and (Self.Runtime.ElapsedTime() > Self.ShutdownTime)) then
-    WriteLn('Max runtime reached.');
+    WriteLn(SRL.LogPrefix('Fossil Island Chopper'), 'Max runtime reached.');
   if Self.PlanksMade >= PlankLimit then
-    WriteLn('Max actions reached.');
+    WriteLn(SRL.LogPrefix('Fossil Island Chopper'), 'Max actions reached.');
   if Self.ChopsDone >= PlankLimit then
-    WriteLn('Max actions reached.');
+    WriteLn(SRL.LogPrefix('Fossil Island Chopper'), 'Max actions reached.');
 end;
 
 begin

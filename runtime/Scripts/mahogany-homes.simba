@@ -409,7 +409,7 @@ var
                              ];
 procedure TScript.WriteMsg(Message: String);
 begin
-  WriteLn(SRL.TimeStamp() + '[Mahogany Homes]: '+ Message);
+  WriteLn(SRL.LogPrefix('Mahogany Homes'), Message);
 end;
 
 procedure TIniConfig.Init();
@@ -855,7 +855,7 @@ begin
   if not self.IsUnloadedVisible(blackTPA) then
     Exit(False);
 
-  WriteLn('clicking into unloaded minimap region');
+  WriteLn(SRL.LogPrefix('Minimap'), 'clicking into unloaded minimap region');
   Mouse.Click(blackTPA.RandomMean(), MOUSE_LEFT);
   if Mainscreen.DidRedClick() then
     Debug(Mainscreen.Bounds);
@@ -947,35 +947,21 @@ procedure TScript.Report();
 var
   CurrentXP := XPBar.Read();
   GainedXP := ((CurrentXP) - (StartXP));
-  RunTime: Int64;
+  progress: TScriptReport;
 begin
-  RunTime  := Self.TrueRunTime.ElapsedTime();
-
-  WriteLn('|===================================|');
-  WriteLn('|------- ~ Mahogany Homes ~ -------|');
-  WriteLn('|===================================|');
-  WriteLn(padR('| Runtime: ' + SRL.MsToTime(RunTime, Time_Short), 36, ' ') + '|');
-  WriteLn(padR('| Contracts: ' + IntToStr(GameCount), 36, ' ') + '|');
-  WriteLn(padR('| Contracts/Hr: ' + IntToStr(Round(GameCount / (RunTime / 3600000))), 36, ' ') + '|');
-  WriteLn(padR('| XP Gained: ' + ToString(Round(GainedXP)), 36, ' ') + '|');
-  WriteLn(padR('| XP/Hr: ' + ToString(Round((GainedXP) / (RunTime / 3600000))), 36, ' ') + '|');
-  WriteLn(padR('| Points: ' + (IntToStr(Self.pointsperContract * GameCount)), 36, ' ') + '|');
-  WriteLn(padR('| Point/Hr: ' + IntToStr(Round(((Self.pointsperContract) * (GameCount)) / (RunTime / 3600000))), 36, ' ') + '|');
-  WriteLn(padR('| Playtime: ' + Antiban.ElixerTimeText(Antiban.ElixerPlaytime()), 36, ' ') + '|');
-  WriteLn(padR('| Total time: ' + Antiban.ElixerTimeText(Antiban.ElixerTotalTime()), 36, ' ') + '|');
-  WriteLn(padR('| Break time: ' + Antiban.ElixerTimeText(Antiban.BreakTotalMs), 36, ' ') + '|');
-  WriteLn(padR('| Sleep time: ' + Antiban.ElixerTimeText(Antiban.SleepTotalMs), 36, ' ') + '|');
-  WriteLn(padR('| Next break: ' + Antiban.ElixerNextBreak(), 36, ' ') + '|');
-  WriteLn(padR('| Next sleep: ' + Antiban.ElixerNextSleep(), 36, ' ') + '|');
+  progress.Action := ToStr(Self.State);
+  progress.Runtime := Self.TrueRunTime.ElapsedTime();
+  progress.TotalActions := GameCount;
+  progress.ActionLimit := Self.ContractLimit;
+  progress.TotalExp := GainedXP;
+  progress.AddCount('Points', Self.pointsperContract * GameCount);
   if self.DoBHRuns then
-    WriteLn(padR('| Next BH run: ' + SRL.MsToTime(BirdHouseRunner.ScriptIntervalTimer.TimeRemaining(), TTimeFormat.Time_Short), 36, ' ') + '|');
+    progress.Add('Next BH run', SRL.MsToTime(BirdHouseRunner.ScriptIntervalTimer.TimeRemaining(), TTimeFormat.Time_Short));
   if self.DoFarmRuns then
-    WriteLn(padR('| Next farm run: ' + SRL.MsToTime(FarmRunner.ReadyTimer.TimeRemaining(), TTimeFormat.Time_Short), 36, ' ') + '|');
+    progress.Add('Next farm run', SRL.MsToTime(FarmRunner.ReadyTimer.TimeRemaining(), TTimeFormat.Time_Short));
   if Self.ShutdownTime > 0 then
-    WriteLn(padR('| Shutdown: ' + ToStr(SRL.MsToTime(Self.ShutdownTime - GetTimeRunning, Time_Short)), 36, ' ') + '|');
-  WriteLn('|===================================|');
-  WriteLn('|=-=-=-=-=- ~ Elixer ~ -=-=-=-=-=-=-|');
-  WriteLn('|===================================|');
+    progress.Add('Shutdown', SRL.MsToTime(Self.ShutdownTime - GetTimeRunning, Time_Short));
+  progress.Print();
 end;
 
 function TChat.FindMessage(Message: String; Colors: TIntegerArray = CHAT_MESSAGE_COLORS; startLine, endLine: Int32): Boolean; overload;
@@ -1475,7 +1461,7 @@ procedure TScript.HandleNPC(NPCMMDot: TMMDot);
 var
   attempts: int32;
 begin
-  writeln('Turning in the contract');
+  WriteLn(SRL.LogPrefix('Mahogany Homes'), 'Turning in the contract');
   for attempts := 0 to 10 do
   begin
     if NPCMMDot.SelectOption(['lk-t'], 10) then
@@ -3705,7 +3691,7 @@ begin
             Break;
         end;
 
-        Writeln('Did not manage to click Ross Door');
+        WriteLn(SRL.LogPrefix('Mahogany Homes'), 'Did not manage to click Ross Door');
 
         if attempts >= 7 then
           Antiban.SmallCameraRotation();
@@ -4100,9 +4086,9 @@ end;
 
 procedure TScript.SafetyNetEndScript();
 begin
-  Writeln(Self.OnContract);
-  Writeln(Self.Contract);
-  Writeln(Self.WhichNPC);
+  WriteLn(SRL.LogPrefix('Mahogany Homes'), Self.OnContract);
+  WriteLn(SRL.LogPrefix('Mahogany Homes'), Self.Contract);
+  WriteLn(SRL.LogPrefix('Mahogany Homes'), Self.WhichNPC);
 
   Self.TakeScreenshot('SafetyNet');
   Logout.ClickLogout();
@@ -4198,7 +4184,7 @@ begin
   if Self.IsDisabled then
     Exit;
 
-  Writeln("Birdhouse runner init!");
+  WriteLn(SRL.LogPrefix('BirdhouseRunner'), 'Birdhouse runner init!');
   Self.RSW.Setup('world');
   Self.RSW.AddRegionFromURL('https://raw.githubusercontent.com/TwistedSlayerHelm/Images/refs/heads/main/maps/fsQF2NF.png', [0, 5831], 'FarmRunnerCivitas.png');
   Self.RSW.OnWalkingEvent := @OnWalkEvent;
@@ -4278,7 +4264,7 @@ begin
   if (not GetHouseOnHillRegion().Contains(ScriptWalker^.GetMyPos()))
     and not (Self.TeleportToIsland()) then
   begin
-    Writeln("Not in hill region!");
+    WriteLn(SRL.LogPrefix('BirdhouseRunner'), 'Not in hill region!');
     Exit;
   end;
 

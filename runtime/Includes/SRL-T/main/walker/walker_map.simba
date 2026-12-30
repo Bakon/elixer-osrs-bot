@@ -130,7 +130,7 @@ begin
       if not ForceDirectories(path) then
         TerminateScript('Failed to create TWalker cache directories.');
 
-      WriteLn('Caching ' + ExtractfileName(fileName) + ' this can take ~10 seconds.');
+      WriteLn(SRL.LogPrefix('Walker'), 'Caching ' + ExtractfileName(fileName) + ' this can take ~10 seconds.'); // osrs-bot: shared status line format
 
       // osrs-bot: FindMap returns '' when the map can't be located; LoadFromFile('')
       // then crashes with a cryptic "Unable to open file "". Fail with a clear,

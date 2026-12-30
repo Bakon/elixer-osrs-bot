@@ -1157,10 +1157,10 @@ begin
 
   if not Result then
   begin
-    WriteLn onGroundLevel;
-    WriteLn('Invalid step');
-    WriteLn('Step: '+ ToStr(Step));
-    WriteLn('Position: ' + ToStr(Position));
+    WriteLn(SRL.LogPrefix(Self.Name), onGroundLevel);
+    WriteLn(SRL.LogPrefix(Self.Name), 'Invalid step');
+    WriteLn(SRL.LogPrefix(Self.Name), 'Step: '+ ToStr(Step));
+    WriteLn(SRL.LogPrefix(Self.Name), 'Position: ' + ToStr(Position));
 
     //SRL.Debug(GameClient.Image);
   end;
@@ -1256,7 +1256,7 @@ begin
   if zoom >= Antiban.MaxZoom div 2 then
     Exit;
 
-  WriteLn('Camera is zoomed far out (' + ToStr(zoom) + '), zooming in.');
+  WriteLn(SRL.LogPrefix(Self.Name), 'Camera is zoomed far out (' + ToStr(zoom) + '), zooming in.');
   RSMouseZoom.SetZoomLevel(Random(Antiban.MaxZoom - 10, Antiban.MaxZoom));
 end;
 
@@ -1405,7 +1405,7 @@ begin
       if XPBar.WaitXP(3000) then
         Break;
 
-      WriteLn('Step ' + ToStr(Self.CourseStep) + ', attempt ' + ToStr(Attempt + 1) + ': ' + Self.MissReason + '.');
+      WriteLn(SRL.LogPrefix(Self.Name), 'Step ' + ToStr(Self.CourseStep) + ', attempt ' + ToStr(Attempt + 1) + ': ' + Self.MissReason + '.');
 
       case Attempt of
       1: Self.ZoomInIfFarOut();
@@ -1428,9 +1428,9 @@ begin
         end;
       10:
         begin
-          WriteLn('Last position: ' + ToStr(Position));
-          WriteLn('Up-text: ' + MainScreen.GetUpText());
-          WriteLn('CurrentStep: ' + ToStr(Self.CourseStep));
+          WriteLn(SRL.LogPrefix(Self.Name), 'Last position: ' + ToStr(Position));
+          WriteLn(SRL.LogPrefix(Self.Name), 'Up-text: ' + MainScreen.GetUpText());
+          WriteLn(SRL.LogPrefix(Self.Name), 'CurrentStep: ' + ToStr(Self.CourseStep));
           Self.AgilityCourse.Obstacles[Self.CourseStep].SaveDebug();
           TerminateScript('We reached 10 attempts trying to advance. Terminating.');
         end;

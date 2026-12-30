@@ -200,6 +200,12 @@ begin
 end;
 
 
+// The report's profit is net of the furnace fee paid over the runtime.
+procedure TBlastFurnace.ReportFee(var progress: TScriptReport);
+begin
+  progress.TotalProfit -= Round(Self.Fee * Self.TimeRunning.ElapsedTime);
+end;
+
 procedure TBlastFurnace.Init(maxActions: UInt32; maxTime: UInt64); override;
 begin
   Antiban.Skills := [ESkill.SMITHING, ESkill.TOTAL];
@@ -207,6 +213,8 @@ begin
   Antiban.MaxZoom := 10;
 
   inherited;
+
+  Self.OnReport := @Self.ReportFee;
 
   Map.SetupChunk(EChunk.BLAST_FURNACE);
   Objects.Setup(Map.Objects(), @Map.Walker);
@@ -340,7 +348,7 @@ function TBlastFurnace.CountMoney(attempt: Int32 = 0): Int32;
 begin
   while XPBar.Bounds.Expand(0, 10).Contains(Mouse.Position()) do
   begin
-    WriteLn 'Moving mouse out of the XPBar';
+    WriteLn(SRL.LogPrefix(Self.Name), 'Moving mouse out of the XPBar');
     Mouse.Move(MainScreen.Bounds, True);
   end;
 
@@ -1125,16 +1133,6 @@ var
 procedure TMinimap.WaitMoving(doAntiban: Boolean); override;
 begin
   BlastFurnace.WaitMoving(doAntiban, Antiban.BioDice());
-end;
-
-function TBlastFurnace.BuildTextReport(): TStringArray; override;
-var
-  cache: Int32;
-begin
-  cache := Self.TotalProfit;
-  Self.TotalProfit -= Round(Self.Fee * Self.TimeRunning.ElapsedTime);
-  Result := inherited();
-  Self.TotalProfit := cache;
 end;
 
 {$IFDEF SCRIPT_GUI}

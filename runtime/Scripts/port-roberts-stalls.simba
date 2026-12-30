@@ -724,7 +724,7 @@ begin
         'Veg (2)': Bot.Mode := 1;
         else
         begin
-          WriteLn('Error: Invalid stall option selected. Terminating script.');
+          WriteLn(SRL.LogPrefix('Script'), 'Error: Invalid stall option selected. Terminating script.');
           TerminateScript;
           Exit;
         end;
@@ -796,18 +796,18 @@ begin
       else      Bot.JailIntensity := 0; // Off
     end;
 
-    WriteLn('Settings saved:');
-    WriteLn('Stall thief Option: ', Self.GetSelectedString(Self.StallModeOpt));
-    WriteLn('Use Sailor' 's Amulet Option: ', Self.GetSelectedString(Self.UseTeleportOpt));
-    WriteLn('World Hop Interval: ', Self.GetSelectedString(Self.WorldHopIntervalOpt));
-    WriteLn('Intentional Jail: ', Self.GetSelectedString(Self.JailModeOpt));
-    WriteLn('Max time: ', WLSettings.MaxTime(), ' min (0 = no limit)');
+    WriteLn(SRL.LogPrefix('Script'), 'Settings saved:');
+    WriteLn(SRL.LogPrefix('Script'), 'Stall thief Option: ', Self.GetSelectedString(Self.StallModeOpt));
+    WriteLn(SRL.LogPrefix('Script'), 'Use Sailor' 's Amulet Option: ', Self.GetSelectedString(Self.UseTeleportOpt));
+    WriteLn(SRL.LogPrefix('Script'), 'World Hop Interval: ', Self.GetSelectedString(Self.WorldHopIntervalOpt));
+    WriteLn(SRL.LogPrefix('Script'), 'Intentional Jail: ', Self.GetSelectedString(Self.JailModeOpt));
+    WriteLn(SRL.LogPrefix('Script'), 'Max time: ', WLSettings.MaxTime(), ' min (0 = no limit)');
     Bot.DropItemList := MyListHandler.GetTotalListToDrop();
     Bot.BankItemList := MyListHandler.GetTotalListToKeep();
-    writeln("Items to Drop: ", Bot.DropItemList);
-    writeln("Items to Keep: ", Bot.BankItemList);
+    WriteLn(SRL.LogPrefix('Script'),"Items to Drop: ", Bot.DropItemList);
+    WriteLn(SRL.LogPrefix('Script'),"Items to Keep: ", Bot.BankItemList);
   except
-    WriteLn('[Error] StartScript: ', GetExceptionMessage());
+    WriteLn(SRL.LogPrefix('Error'), 'StartScript: ', GetExceptionMessage());
   end;
 end;
 
@@ -835,13 +835,13 @@ begin
   if not CachedWorldHopEnabled then
     Exit;
 
-  WriteLn('Time to hop worlds!');
+  WriteLn(SRL.LogPrefix('Script'), 'Time to hop worlds!');
 
   playerWorlds := Login.GetPlayer().Worlds;
 
   if not Logout.Open() then
   begin
-    WriteLn('Failed to open logout menu');
+    WriteLn(SRL.LogPrefix('Script'), 'Failed to open logout menu');
     Self.NextWorldHopTime := GetTickCount() + 120000;
     Exit;
   end;
@@ -850,8 +850,8 @@ begin
     Logout.GetButton(ELogoutButton.WORLD_SWITCHER).Click(MOUSE_LEFT);
   WaitUntil((currentWorld := WorldHopper.GetCurrentWorld()) <> 0, 65, 20000);
 
-  WriteLn('Current world: ' + ToStr(currentWorld));
-  WriteLn('Available worlds: ' + ToStr(playerWorlds));
+  WriteLn(SRL.LogPrefix('Script'), 'Current world: ' + ToStr(currentWorld));
+  WriteLn(SRL.LogPrefix('Script'), 'Available worlds: ' + ToStr(playerWorlds));
 
   availableWorlds := [];
   for i := 0 to High(playerWorlds) do
@@ -862,27 +862,27 @@ begin
 
   if Length(availableWorlds) = 0 then
   begin
-    WriteLn('No other worlds available to hop to, disabling world hopping!');
+    WriteLn(SRL.LogPrefix('Script'), 'No other worlds available to hop to, disabling world hopping!');
     CachedWorldHopEnabled := False;
     Exit;
   end;
 
   targetWorld := availableWorlds[Random(Length(availableWorlds))];
-  WriteLn('Randomly selected target world: ' + ToStr(targetWorld));
+  WriteLn(SRL.LogPrefix('Script'), 'Randomly selected target world: ' + ToStr(targetWorld));
 
   if WorldHopper.Hop([targetWorld]) then
   begin
-    WriteLn('Successfully hopped to world ' + ToStr(targetWorld) + '!');
+    WriteLn(SRL.LogPrefix('Script'), 'Successfully hopped to world ' + ToStr(targetWorld) + '!');
 
     Inc(Self.WorldHopsCompleted);
     Self.LastWorldHopTime := GetTickCount();
 
     Self.NextWorldHopTime := LastWorldHopTime + ((WORLDHOPINTERVAL+random(-3,3))*60000);
-    WriteLn('Next world hop in: ' + SRL.MsToTime(Self.NextWorldHopTime - GetTickCount(), Time_Short));
+    WriteLn(SRL.LogPrefix('Script'), 'Next world hop in: ' + SRL.MsToTime(Self.NextWorldHopTime - GetTickCount(), Time_Short));
   end
   else
   begin
-    WriteLn('World hop to ' + ToStr(targetWorld) + ' failed, trying again in 2 minutes');
+    WriteLn(SRL.LogPrefix('Script'), 'World hop to ' + ToStr(targetWorld) + ' failed, trying again in 2 minutes');
     Self.NextWorldHopTime := GetTickCount() + 120000;
   end;
 end;
@@ -943,7 +943,7 @@ end;
 
 procedure TScript.WriteMsg(Message: String);
 begin
-  WriteLn(SRL.TimeStamp() + '[Bot]: ' + Message);
+  WriteLn(SRL.LogPrefix('Script'), Message);
 end;
 
 function LoginIfNot(): Boolean;
@@ -961,34 +961,28 @@ end;
 
 procedure TScript.Report();
 var
-  RunTime: Int64;
   ActiveRunTime: Int64;
   Myexp: Int64;
+  progress: TScriptReport;
 begin
-  RunTime := Self.TrueRunTime.ElapsedTime();
   ActiveRunTime  := Self.ActiveRunTime.ElapsedTime();
   Myexp := XPBar.TotalEarnedXP(true);
-  WriteLn('|======================================|');
-  WriteLn('|~~~ Thieving @ Port Roberts Stalls ~~~|');
-  WriteLn('|======================================|');
-  WriteLn(padR('| Thieving Mode: ' + ModeStr, 39, ' ') + '|');
-  WriteLn(padR('| Runtime: ' + SRL.MsToTime(RunTime, Time_Short), 39, ' ') + '|');
-  //WriteLn(padR('| Stalls Robbed: ' + IntToStr(self.ActionsDone), 39, ' ') + '|');
-  WriteLn(padR('| Exp/Hr(Total): ' + IntToStr(Round(Myexp / (RunTime / 3600000))), 39, ' ') + '|');
-  WriteLn(padR('| Exp/Hr(Active): ' + IntToStr(Round(Myexp / (ActiveRunTime / 3600000))), 39, ' ') + '|');
-  WriteLn(padR('| Total Exp Earned: ' + IntToStr(Myexp), 39, ' ') + '|');
+
+  progress.Action := ToStr(Self.State);
+  progress.Runtime := Self.TrueRunTime.ElapsedTime();
+  progress.TotalActions := Self.Steals;
+  progress.ActionLimit := Self.ActionLimit;
+  progress.TotalExp := Myexp;
+  progress.Add('Mode', ModeStr);
+  if ActiveRunTime > 0 then
+    progress.Add('Active Exp/Hr', SRL.FormatNumber(NumberPerHour(Myexp, ActiveRunTime), 2))
+  else
+    progress.Add('Active Exp/Hr', '0');
   if self.CachedWorldHopEnabled then
-    WriteLn(padR('| Next world hop in: ' + SRL.MsToTime(Self.NextWorldHopTime - GetTickCount(), Time_Short), 39, ' ') + '|');
-  WriteLn(padR('| Playtime: ' + Antiban.ElixerTimeText(Antiban.ElixerPlaytime()), 39, ' ') + '|');
-  WriteLn(padR('| Total time: ' + Antiban.ElixerTimeText(Antiban.ElixerTotalTime()), 39, ' ') + '|');
-  WriteLn(padR('| Break time: ' + Antiban.ElixerTimeText(Antiban.BreakTotalMs), 39, ' ') + '|');
-  WriteLn(padR('| Sleep time: ' + Antiban.ElixerTimeText(Antiban.SleepTotalMs), 39, ' ') + '|');
-  WriteLn(padR('| Next break: ' + Antiban.ElixerNextBreak(), 39, ' ') + '|');
-  WriteLn(padR('| Next sleep: ' + Antiban.ElixerNextSleep(), 39, ' ') + '|');
+    progress.Add('Next hop', SRL.MsToTime(Self.NextWorldHopTime - GetTickCount(), Time_Short));
   if Self.ShutdownTime > 0 then
-    WriteLn(padR('| Shutdown: ' + ToStr(SRL.MsToTime(Self.ShutdownTime - GetTimeRunning, Time_Short)), 39, ' ') + '|');
-  WriteLn('|======================================|');
-  WriteLn('|======================================|');
+    progress.Add('Shutdown', SRL.MsToTime(Self.ShutdownTime - GetTimeRunning, Time_Short));
+  progress.Print();
 end;
 
 procedure SetupObjectCache(var Cache: TGameObjectV2; Size: Vector3; Coords: TPointArray; UpText: String; PathName: String; ColorParams: TCTS2ColorArray);
@@ -1068,7 +1062,7 @@ var
 begin
   if (inventory.containsany(DropList)) then
   begin
-    writeln(SRL.TimeStamp(), "we need to drop some items");
+    WriteLn(SRL.LogPrefix('Script'), "we need to drop some items");
     errorPat := Inventory.ErrorPattern(DROP_PATTERN_REGULAR, 5);
     inventory.shiftdrop(DropList, errorpat);
   end;
@@ -1076,7 +1070,7 @@ begin
   if inventory.countemptyslots < random(16, 20) then
   begin
     if Inventory.containsany(BankItemList) then begin
-    writeln(SRL.TimeStamp(), "we need to deposit some items");
+    WriteLn(SRL.LogPrefix('Script'), "we need to deposit some items");
     freshstart := true;
     if not DoBanking() then
       TerminateScript('Failed to bank');
@@ -1105,7 +1099,7 @@ end;
 
 procedure Tscript.Handle_FreshStart;
 begin
-  writeln('Returning to starting location');
+  WriteLn(SRL.LogPrefix('Script'),'Returning to starting location');
   if not map.position.inbox(startingarea) then
   begin
     try
@@ -1131,7 +1125,7 @@ end;
 
 procedure Tscript.Handle_Resync;
 begin
-  Writeln('attemping to Resync');
+  WriteLn(SRL.LogPrefix('Script'),'attemping to Resync');
   if not map.position.inbox(activityarea) then
     exit;
   GuardTile := self.GetNPCTile;
@@ -1141,16 +1135,16 @@ begin
     waituntil(not (NPCPosition = GetNPCTile), 1, 15000);
     waituntil((NPCPosition = GetNPCTile), 1, 15000);
     timer.reset;
-    writeln('started');
+    WriteLn(SRL.LogPrefix('Script'),'started');
   end
   else
   begin
 
     waituntil((NPCPosition = GetNPCTile), 1, 15000);
     timer.reset;
-    writeln('started');
+    WriteLn(SRL.LogPrefix('Script'),'started');
   end;
-  Writeln('Resynced');
+  WriteLn(SRL.LogPrefix('Script'),'Resynced');
   ForceResync := false;
 end;
 
@@ -1248,10 +1242,10 @@ var
   mypos: tpoint;
 begin
   mytime := ((timer.ElapsedTime mod 18000) / 600);
-  writeln(mytime);
+  WriteLn(SRL.LogPrefix('Script'),mytime);
   if (myTime >= TickSecondMin - 0.2) and (myTime <= TickSecondMin + 0.2) or (myTime >= TickSecondMax - 0.2) and (myTime <= TickSecondMax + 0.2) then
   begin
-    writeln('Force wait');
+    WriteLn(SRL.LogPrefix('Script'),'Force wait');
     Wait(600);
   end;
   //waituntil(((timer.ElapsedTime mod 18000)/600)>22.5,10,100000)
@@ -1276,7 +1270,7 @@ begin
     end;
 
     if Self.JailArmed and (action = 'Primary') then begin
-      writeln(SRL.TimeStamp(), '[Jail]: intentionally getting caught this trip');
+      WriteLn(SRL.LogPrefix('Jail'), 'intentionally getting caught this trip');
       wait(2000,5000);
       antiban.doantiban(false,false);
       Self.JailArmed := False;
@@ -1287,13 +1281,13 @@ begin
     if ((mytime > self.TickPrimeMin) and (mytime < self.TickPrimeMax) and not (action = 'Primary')) or ((mytime > self.TicksecondMax) and not (action = 'Primary')) then
     begin
       wait(0, 50);
-      writeln("Primary: ", mytime);
+      WriteLn(SRL.LogPrefix('Script'),"Primary: ", mytime);
       action := 'Primary';
-      writeln(mypos);
+      WriteLn(SRL.LogPrefix('Script'),mypos);
       if (mypos = primepos) and (mytime > 23) and (mytime < 24) then
       begin
         wait(650);
-        writeln('forced delay');
+        WriteLn(SRL.LogPrefix('Script'),'forced delay');
       end;
       if (not (mypos = primepos)) and (mytime > 10) and (mytime < 13) then
         continue;
@@ -1308,9 +1302,9 @@ begin
     if (mytime > self.TickSecondMin) and (mytime < self.TickSecondMax) and not (action = 'Second') then
     begin
       wait(0, 50);
-      writeln("Secondary: ", mytime);
+      WriteLn(SRL.LogPrefix('Script'),"Secondary: ", mytime);
       action := 'Second';
-      writeln(mypos);
+      WriteLn(SRL.LogPrefix('Script'),mypos);
       if inventory.containsany(droplist) then
       begin
         inventory.shiftdrop(DropList, DROP_PATTERN_SNAKE);
@@ -1332,10 +1326,10 @@ var
   mypos: tpoint;
 begin
   mytime := ((timer.ElapsedTime mod 18000) / 600);
-  writeln(mytime);
+  WriteLn(SRL.LogPrefix('Script'),mytime);
   if (myTime >= TickSecondMin - 0.2) and (myTime <= TickSecondMin + 0.2) or (myTime >= TickSecondMax - 0.2) and (myTime <= TickSecondMax + 0.2) then
   begin
-    writeln('Force wait');
+    WriteLn(SRL.LogPrefix('Script'),'Force wait');
     Wait(600);
   end;
   //waituntil(((timer.ElapsedTime mod 18000)/600)>10.5,10,100000)
@@ -1360,7 +1354,7 @@ begin
     end;
 
     if Self.JailArmed and (action = 'Primary') then begin
-      writeln(SRL.TimeStamp(), '[Jail]: intentionally getting caught this trip');
+      WriteLn(SRL.LogPrefix('Jail'), 'intentionally getting caught this trip');
       wait(2000,5000);
       antiban.doantiban(false,false);
       Self.JailArmed := False;
@@ -1371,18 +1365,18 @@ begin
     if ((mytime > self.TickPrimeMin) and (mytime < self.TickPrimeMax) and not (action = 'Primary')) or ((mytime > self.TicksecondMax) and not (action = 'Primary')) then
     begin
       wait(0, 50);
-      writeln("Primary: ", mytime);
+      WriteLn(SRL.LogPrefix('Script'),"Primary: ", mytime);
       action := 'Primary';
-      writeln(mypos = primepos);
+      WriteLn(SRL.LogPrefix('Script'),mypos = primepos);
 {if (mypos = primepos) and (mytime > self.TickPrimeMax- 3) and (mytime < self.TickPrimeMax) then begin
     wait(600);
-    writeln('forced delay 1');
+    WriteLn(SRL.LogPrefix('Script'),'forced delay 1');
 
   end;}
       if (mypos = primepos) and (mytime > self.TicksecondMax) and (mytime < self.TicksecondMax + 3) then
       begin
         wait(900);
-        writeln('forced delay 2');
+        WriteLn(SRL.LogPrefix('Script'),'forced delay 2');
       end;
       if (not (mypos = primepos)) and (mytime > self.TickPrimeMax - 3) and (mytime < self.TickPrimeMax) then
         continue;
@@ -1397,9 +1391,9 @@ begin
     if (mytime > self.TickSecondMin) and (mytime < self.TickSecondMax) and not (action = 'Second') then
     begin
       wait(0, 50);
-      writeln("Secondary: ", mytime);
+      WriteLn(SRL.LogPrefix('Script'),"Secondary: ", mytime);
       action := 'Second';
-      writeln(mypos);
+      WriteLn(SRL.LogPrefix('Script'),mypos);
       if (not (mypos = secondpos)) and (mytime > TickSecondMax - 3) and (mytime < TickSecondMax) then
         continue;
       if not (mypos = secondpos) then
@@ -1423,10 +1417,10 @@ var
   mypos: tpoint;
 begin
   mytime := ((timer.ElapsedTime mod 18000) / 600);
-  writeln(mytime);
+  WriteLn(SRL.LogPrefix('Script'),mytime);
   if (myTime >= TickSecondMin - 0.2) and (myTime <= TickSecondMin + 0.2) or (myTime >= TickSecondMax - 0.2) and (myTime <= TickSecondMax + 0.2) then
   begin
-    writeln('Force wait');
+    WriteLn(SRL.LogPrefix('Script'),'Force wait');
     Wait(600);
   end;
   //waituntil(((timer.ElapsedTime mod 18000)/600)>10.5,10,100000)
@@ -1451,7 +1445,7 @@ begin
     end;
 
     if Self.JailArmed and (action = 'Primary') then begin
-      writeln(SRL.TimeStamp(), '[Jail]: intentionally getting caught this trip');
+      WriteLn(SRL.LogPrefix('Jail'), 'intentionally getting caught this trip');
       wait(2000,5000);
       antiban.doantiban(false,false);
       Self.JailArmed := False;
@@ -1462,14 +1456,14 @@ begin
     if ((mytime > self.TickPrimeMin) and (mytime < self.TickPrimeMax) and not (action = 'Primary')) or ((mytime > self.TicksecondMax) and not (action = 'Primary')) then
     begin
       wait(0, 50);
-      writeln("Primary: ", mytime);
+      WriteLn(SRL.LogPrefix('Script'),"Primary: ", mytime);
       action := 'Primary';
-      writeln(mypos);
-      writeln(mypos = primepos);
+      WriteLn(SRL.LogPrefix('Script'),mypos);
+      WriteLn(SRL.LogPrefix('Script'),mypos = primepos);
       if (mypos = primepos) and (mytime > self.TicksecondMax) and (mytime < self.TicksecondMax + 3) then
       begin
         wait(900);
-        writeln('forced delay 2');
+        WriteLn(SRL.LogPrefix('Script'),'forced delay 2');
       end;
       if (not (mypos = primepos)) and (mytime > self.TickPrimeMax - 3) and (mytime < self.TickPrimeMax) then
         continue;
@@ -1484,10 +1478,10 @@ begin
     if (mytime > self.TickSecondMin) and (mytime < self.TickSecondMax) and not (action = 'Second') then
     begin
       wait(0, 50);
-      writeln("Secondary: ", mytime);
+      WriteLn(SRL.LogPrefix('Script'),"Secondary: ", mytime);
       action := 'Second';
-      writeln(mypos);
-      writeln(mypos = secondpos);
+      WriteLn(SRL.LogPrefix('Script'),mypos);
+      WriteLn(SRL.LogPrefix('Script'),mypos = secondpos);
       //if (not( mypos = secondpos)) and (mytime>TickSecondMax-3) and (mytime< TickSecondMax) then
       //  continue;
       begin
@@ -1510,10 +1504,10 @@ var
   mypos: tpoint;
 begin
   mytime := ((timer.ElapsedTime mod 18000) / 600);
-  writeln(mytime);
+  WriteLn(SRL.LogPrefix('Script'),mytime);
   if (myTime >= TickSecondMin - 0.2) and (myTime <= TickSecondMin + 0.2) or (myTime >= TickSecondMax - 0.2) and (myTime <= TickSecondMax + 0.2) then
   begin
-    writeln('Force wait');
+    WriteLn(SRL.LogPrefix('Script'),'Force wait');
     Wait(600);
   end;
   //waituntil(((timer.ElapsedTime mod 18000)/600)=0,10,100000);
@@ -1539,7 +1533,7 @@ begin
     end;
 
     if Self.JailArmed and (action = 'Primary') then begin
-      writeln(SRL.TimeStamp(), '[Jail]: intentionally getting caught this trip');
+      WriteLn(SRL.LogPrefix('Jail'), 'intentionally getting caught this trip');
       wait(2000,5000);
       antiban.doantiban(false,false);
       Self.JailArmed := False;
@@ -1550,18 +1544,18 @@ begin
     if ((mytime > self.TickPrimeMin) and (mytime < self.TickPrimeMax) and not (action = 'Primary')) or ((mytime > self.TicksecondMax) and not (action = 'Primary')) then
     begin
       wait(0, 50);
-      writeln("Primary: ", mytime);
+      WriteLn(SRL.LogPrefix('Script'),"Primary: ", mytime);
       action := 'Primary';
-      writeln(mypos.x = primepos.x);
+      WriteLn(SRL.LogPrefix('Script'),mypos.x = primepos.x);
 {if (mypos = primepos) and (mytime > self.TickPrimeMax- 3) and (mytime < self.TickPrimeMax) then begin
     wait(600);
-    writeln('forced delay 1');
+    WriteLn(SRL.LogPrefix('Script'),'forced delay 1');
 
   end;}
       if (mypos.x = primepos.x) and (mytime > self.TicksecondMax) and (mytime < self.TicksecondMax + 3) then
       begin
         wait(900);
-        writeln('forced delay 2');
+        WriteLn(SRL.LogPrefix('Script'),'forced delay 2');
       end;
       if (not (mypos = primepos)) and (mytime > self.TickPrimeMax - 4) and (mytime < self.TickPrimeMax) then
         continue;
@@ -1576,9 +1570,9 @@ begin
     if (mytime > self.TickSecondMin) and (mytime < self.TickSecondMax) and not (action = 'Second') then
     begin
       wait(0, 50);
-      writeln("Secondary: ", mytime);
+      WriteLn(SRL.LogPrefix('Script'),"Secondary: ", mytime);
       action := 'Second';
-      writeln(mypos.x);
+      WriteLn(SRL.LogPrefix('Script'),mypos.x);
       if (not (mypos.x = secondpos.x)) and (mytime > TickSecondMax - 4) and (mytime < TickSecondMax) then
         continue;
       if not (mypos.x = secondpos.x) then
@@ -1602,10 +1596,10 @@ var
   mypos: tpoint;
 begin
   mytime := ((timer.ElapsedTime mod 18000) / 600);
-  writeln(mytime);
+  WriteLn(SRL.LogPrefix('Script'),mytime);
   if (myTime >= TickSecondMin - 0.2) and (myTime <= TickSecondMin + 0.2) or (myTime >= TickSecondMax - 0.2) and (myTime <= TickSecondMax + 0.2) then
   begin
-    writeln('Force wait');
+    WriteLn(SRL.LogPrefix('Script'),'Force wait');
     Wait(600);
   end;
   //waituntil(((timer.ElapsedTime mod 18000)/600)=0,10,100000);
@@ -1631,7 +1625,7 @@ begin
     end;
 
     if Self.JailArmed and (action = 'Primary') then begin
-      writeln(SRL.TimeStamp(), '[Jail]: intentionally getting caught this trip');
+      WriteLn(SRL.LogPrefix('Jail'), 'intentionally getting caught this trip');
       wait(2000,5000);
       antiban.doantiban(false,false);
       Self.JailArmed := False;
@@ -1642,18 +1636,18 @@ begin
     if ((mytime > self.TickPrimeMin) and (mytime < self.TickPrimeMax) and not (action = 'Primary')) or ((mytime > self.TicksecondMax) and not (action = 'Primary')) then
     begin
       wait(0, 50);
-      writeln("Primary: ", mytime);
+      WriteLn(SRL.LogPrefix('Script'),"Primary: ", mytime);
       action := 'Primary';
-      writeln(mypos = primepos);
+      WriteLn(SRL.LogPrefix('Script'),mypos = primepos);
 {if (mypos = primepos) and (mytime > self.TickPrimeMax- 3) and (mytime < self.TickPrimeMax) then begin
     wait(600);
-    writeln('forced delay 1');
+    WriteLn(SRL.LogPrefix('Script'),'forced delay 1');
 
   end;}
       if (mypos = primepos) and (mytime > self.TicksecondMax) and (mytime < self.TicksecondMax + 3) then
       begin
         wait(900);
-        writeln('forced delay 2');
+        WriteLn(SRL.LogPrefix('Script'),'forced delay 2');
       end;
       if (not (mypos = primepos)) and (mytime > self.TickPrimeMax - 4) and (mytime < self.TickPrimeMax) then
         continue;
@@ -1668,9 +1662,9 @@ begin
     if (mytime > self.TickSecondMin) and (mytime < self.TickSecondMax) and not (action = 'Second') then
     begin
       wait(0, 50);
-      writeln("Secondary: ", mytime);
+      WriteLn(SRL.LogPrefix('Script'),"Secondary: ", mytime);
       action := 'Second';
-      writeln(mypos);
+      WriteLn(SRL.LogPrefix('Script'),mypos);
       if (not (mypos = secondpos)) and (mytime > TickSecondMax - 4) and (mytime < TickSecondMax) then
         continue;
       if not (mypos = secondpos) then
@@ -1694,10 +1688,10 @@ var
   mypos: tpoint;
 begin
   mytime := ((timer.ElapsedTime mod 18000) / 600);
-  writeln(mytime);
+  WriteLn(SRL.LogPrefix('Script'),mytime);
   if (myTime >= TickSecondMin - 0.2) and (myTime <= TickSecondMin + 0.2) or (myTime >= TickSecondMax - 0.2) and (myTime <= TickSecondMax + 0.2) then
   begin
-    writeln('Force wait');
+    WriteLn(SRL.LogPrefix('Script'),'Force wait');
     Wait(600);
   end;
   waituntil(((timer.ElapsedTime mod 18000) / 600) = 0, 10, 100000);
@@ -1723,7 +1717,7 @@ begin
     end;
 
     if Self.JailArmed and (action = 'Primary') then begin
-      writeln(SRL.TimeStamp(), '[Jail]: intentionally getting caught this trip');
+      WriteLn(SRL.LogPrefix('Jail'), 'intentionally getting caught this trip');
       wait(2000,5000);
       antiban.doantiban(false,false);
       Self.JailArmed := False;
@@ -1734,22 +1728,22 @@ begin
     if ((mytime > self.TickPrimeMin) and (mytime < self.TickPrimeMax) and not (action = 'Primary')) or ((mytime > self.TicksecondMax) and not (action = 'Primary')) then
     begin
       wait(0, 50);
-      writeln("Primary: ", mytime);
+      WriteLn(SRL.LogPrefix('Script'),"Primary: ", mytime);
       action := 'Primary';
-      writeln(mypos = primepos);
+      WriteLn(SRL.LogPrefix('Script'),mypos = primepos);
       if (mypos = primepos) and (mytime > self.TickPrimeMin) and (mytime < self.TickPrimeMin + 3) then
       begin
         wait(900);
-        writeln('forced delay 1');
+        WriteLn(SRL.LogPrefix('Script'),'forced delay 1');
       end;
       if (mypos = primepos) and (mytime > self.TicksecondMax) and (mytime < self.TicksecondMax + 3) then
       begin
         wait(900);
-        writeln('forced delay 2');
+        WriteLn(SRL.LogPrefix('Script'),'forced delay 2');
       end;
       if (not (mypos = primepos)) and (mytime > self.TickPrimeMax - 4) and (mytime < self.TickPrimeMax) then
       begin
-        writeln('continued c 1');
+        WriteLn(SRL.LogPrefix('Script'),'continued c 1');
         continue;
       end;
       try
@@ -1763,9 +1757,9 @@ begin
     if (mytime > self.TickSecondMin) and (mytime < self.TickSecondMax) and not (action = 'Second') then
     begin
       wait(0, 50);
-      writeln("Secondary: ", mytime);
+      WriteLn(SRL.LogPrefix('Script'),"Secondary: ", mytime);
       action := 'Second';
-      writeln(mypos);
+      WriteLn(SRL.LogPrefix('Script'),mypos);
       if (not (mypos = secondpos)) and (mytime > TickSecondMax - 4) and (mytime < TickSecondMax) then
         continue;
       if not (mypos = secondpos) then
@@ -1789,10 +1783,10 @@ var
   mypos: tpoint;
 begin
   mytime := ((timer.ElapsedTime mod 18000) / 600);
-  writeln(mytime);
+  WriteLn(SRL.LogPrefix('Script'),mytime);
   if (myTime >= TickSecondMin - 0.2) and (myTime <= TickSecondMin + 0.2) or (myTime >= TickSecondMax - 0.2) and (myTime <= TickSecondMax + 0.2) then
   begin
-    writeln('Force wait');
+    WriteLn(SRL.LogPrefix('Script'),'Force wait');
     Wait(600);
   end;
   while true do
@@ -1816,7 +1810,7 @@ begin
     end;
 
     if Self.JailArmed and (action = 'Primary') then begin
-      writeln(SRL.TimeStamp(), '[Jail]: intentionally getting caught this trip');
+      WriteLn(SRL.LogPrefix('Jail'), 'intentionally getting caught this trip');
       wait(2000,5000);
       antiban.doantiban(false,false);
       Self.JailArmed := False;
@@ -1827,12 +1821,12 @@ begin
     if (mytime > self.TickPrimeMin) and (mytime < self.TickPrimeMax) and not (action = 'Primary') then
     begin
       wait(0, 50);
-      writeln("Primary: ", mytime);
+      WriteLn(SRL.LogPrefix('Script'),"Primary: ", mytime);
       action := 'Primary';
       if (mypos = primepos) and (mytime > self.TickPrimeMin) and (mytime < self.TickPrimeMin + 3) then
       begin
         wait(900);
-        writeln('forced delay 1');
+        WriteLn(SRL.LogPrefix('Script'),'forced delay 1');
       end;
       try
         mainstall.walkclick(true, 2);
@@ -1845,7 +1839,7 @@ begin
     if (mytime > self.TickSecondMin) and (mytime < self.TickSecondMax) and not (action = 'Second') then
     begin
       wait(0, 50);
-      writeln("Secondary: ", mytime);
+      WriteLn(SRL.LogPrefix('Script'),"Secondary: ", mytime);
       action := 'Second';
       if not (mypos = secondpos) then
       begin
@@ -1868,10 +1862,10 @@ var
   mypos: tpoint;
 begin
   mytime := ((timer.ElapsedTime mod 18000) / 600);
-  writeln(mytime);
+  WriteLn(SRL.LogPrefix('Script'),mytime);
   if (myTime >= TickSecondMin - 0.2) and (myTime <= TickSecondMin + 0.2) or (myTime >= TickSecondMax - 0.2) and (myTime <= TickSecondMax + 0.2) then
   begin
-    writeln('Force wait');
+    WriteLn(SRL.LogPrefix('Script'),'Force wait');
     Wait(600);
   end;
   //waituntil(((timer.ElapsedTime mod 18000)/600)>22.5,10,100000)
@@ -1896,7 +1890,7 @@ begin
     end;
 
     if Self.JailArmed and (action = 'Primary') then begin
-      writeln(SRL.TimeStamp(), '[Jail]: intentionally getting caught this trip');
+      WriteLn(SRL.LogPrefix('Jail'), 'intentionally getting caught this trip');
       wait(2000,5000);
       antiban.doantiban(false,false);
       Self.JailArmed := False;
@@ -1907,13 +1901,13 @@ begin
     if ((mytime > self.TickPrimeMin) and (mytime < self.TickPrimeMax) and not (action = 'Primary')) or ((mytime > self.TicksecondMax) and not (action = 'Primary')) then
     begin
       wait(0, 50);
-      writeln("Primary: ", mytime);
+      WriteLn(SRL.LogPrefix('Script'),"Primary: ", mytime);
       action := 'Primary';
-      writeln(mypos);
+      WriteLn(SRL.LogPrefix('Script'),mypos);
       if (mypos = primepos) and (mytime > TickSecondMax) and (mytime < TickSecondMax + 1) then
       begin
         wait(650);
-        writeln('forced delay');
+        WriteLn(SRL.LogPrefix('Script'),'forced delay');
       end;
       if (not (mypos = primepos)) and (mytime > TickPrimeMax - 4) and (mytime < TickPrimeMax) then
         continue;
@@ -1928,9 +1922,9 @@ begin
     if (mytime > self.TickSecondMin) and (mytime < self.TickSecondMax) and not (action = 'Second') then
     begin
       wait(0, 50);
-      writeln("Secondary: ", mytime);
+      WriteLn(SRL.LogPrefix('Script'),"Secondary: ", mytime);
       action := 'Second';
-      writeln(mypos);
+      WriteLn(SRL.LogPrefix('Script'),mypos);
       if (not (mypos = secondpos)) and (mytime > TickSecondMax - 4) and (mytime < TickSecondMax) then
         continue;
       if not (mypos = secondpos) then
@@ -1953,10 +1947,10 @@ var
   mypos: tpoint;
 begin
   mytime := ((timer.ElapsedTime mod 18000) / 600);
-  writeln(mytime);
+  WriteLn(SRL.LogPrefix('Script'),mytime);
   if (myTime >= TickSecondMin - 0.2) and (myTime <= TickSecondMin + 0.2) or (myTime >= TickSecondMax - 0.2) and (myTime <= TickSecondMax + 0.2) then
   begin
-    writeln('Force wait');
+    WriteLn(SRL.LogPrefix('Script'),'Force wait');
     Wait(600);
   end;
   while true do
@@ -1980,7 +1974,7 @@ begin
     end;
 
     if Self.JailArmed and (action = 'Primary') then begin
-      writeln(SRL.TimeStamp(), '[Jail]: intentionally getting caught this trip');
+      WriteLn(SRL.LogPrefix('Jail'), 'intentionally getting caught this trip');
       wait(2000,5000);
       antiban.doantiban(false,false);
       Self.JailArmed := False;
@@ -1991,14 +1985,14 @@ begin
     if ((mytime > self.TickPrimeMin) and (mytime < self.TickPrimeMax) and not (action = 'Primary')) or ((mytime > self.TicksecondMax) and not (action = 'Primary')) then
     begin
       wait(0, 50);
-      writeln("Primary: ", mytime);
+      WriteLn(SRL.LogPrefix('Script'),"Primary: ", mytime);
       action := 'Primary';
       if (not (mypos = primepos)) and (mytime > TickPrimeMax - 3.25) and (mytime < TickPrimeMax) then
         continue;
       if (mypos = primepos) and (mytime > TickSecondMax) and (mytime < TickSecondMax + 3) then
       begin
         wait(650);
-        writeln('forced delay');
+        WriteLn(SRL.LogPrefix('Script'),'forced delay');
       end;
       try
         mainstall.walkclick(true, 2);
@@ -2011,7 +2005,7 @@ begin
     if (mytime > self.TickSecondMin) and (mytime < self.TickSecondMax) and not (action = 'Second') then
     begin
       wait(0, 50);
-      writeln("Secondary: ", mytime);
+      WriteLn(SRL.LogPrefix('Script'),"Secondary: ", mytime);
       action := 'Second';
       if not (mypos = secondpos) then
       begin
@@ -2080,7 +2074,7 @@ begin
   if Task = nil then; // param required by the OnFinishBreak signature; unused
   Bot.LastBreakEnd := GetTimeRunning();
   Bot.JailArmed := False;
-  WriteLn(SRL.TimeStamp(), '[Jail]: back from break - jail chance dampened for ~30 min');
+  WriteLn(SRL.LogPrefix('Jail'), 'back from break - jail chance dampened for ~30 min');
 end;
 
 procedure Tscript.Assign_Stall_Handler;
@@ -2093,7 +2087,7 @@ begin
   chance := Self.JailChancePercent();
   Self.JailArmed := (chance > 0) and SRL.Dice(chance);
   if Self.JailIntensity > 0 then
-    WriteLn(SRL.TimeStamp(), '[Jail]: chance ', FormatFloat('0.0', chance),
+    WriteLn(SRL.LogPrefix('Jail'), 'chance ', FormatFloat('0.0', chance),
             '% | fatigue ', FormatFloat('0.00', Antiban.ElixerFatigue()),
             ' | armed=', BoolToStr(Self.JailArmed, 'YES', 'no'));
 
@@ -2112,7 +2106,7 @@ end;
 
 procedure Tscript.Loadmodeinfo;
 begin
-  writeln('loading information of: ', mode);
+  WriteLn(SRL.LogPrefix('Script'),'loading information of: ', mode);
   case mode of
     1:
       begin
@@ -2228,7 +2222,7 @@ procedure Tscript.assignmode;
 var
   CurrentThievingLvl: integer;
 begin
-  writeln('Checking mode');
+  WriteLn(SRL.LogPrefix('Script'),'Checking mode');
   CurrentThievingLvl := stats.getlevel(ESkill.thieving);
   if CurrentThievingLvl >= 2 then
     mode := 1;
@@ -2248,7 +2242,7 @@ begin
     mode := 8;
   if CurrentThievingLvl >= 87 then
     mode := 9;
-  Writeln('Assigning mode: ',mode);
+  WriteLn(SRL.LogPrefix('Script'),'Assigning mode: ',mode);
   self.loadmodeinfo;
 end;
 procedure TScript.Antiban_CheckThievinglvl();
@@ -2278,7 +2272,7 @@ var
 begin
   ClearDebug();
   GameClient.Image.Clear();
-  writeln(SRL.TimeStamp(), 'Initializing');
+  WriteLn(SRL.LogPrefix('Script'), 'Initializing');
   if (not GameClient.IsLoggedIn()) then
     Login.LoginPlayer();
   Mouse.Distribution := MOUSE_DISTRIBUTION_GAUSS;
@@ -2352,10 +2346,10 @@ begin
 
   StallArea := Box(3356, 37250, 3384, 37270).Expand(2);
   DropList := DropItemList;
-  writeln(droplist);
+  WriteLn(SRL.LogPrefix('Script'),droplist);
   mytime := ((timer.ElapsedTime mod 18000) / 600);
 
-  writeln(updatemode);
+  WriteLn(SRL.LogPrefix('Script'),updatemode);
   Self.NextWorldHopTime := GetTickCount() + ((WORLDHOPINTERVAL + Random(-3, 3)) * 60000);
 end;
 
@@ -2392,7 +2386,7 @@ begin
     Exit(Estate.ForceReSync);
   if not inventory.isfull then
     Exit(Estate.StallRob);
-  Writeln('End of get state');
+  WriteLn(SRL.LogPrefix('Script'),'End of get state');
   //antiban.randomrotate;
   terminatescript("end of states");
 end;
@@ -2402,7 +2396,7 @@ begin
   repeat
     LoginIfNot();
     Self.State := Self.GetState();
-    writeln(SRL.TimeStamp(), "Current state :", self.getstate);
+    WriteLn(SRL.LogPrefix('State'), "Current state :", self.getstate);
     case Self.State of
       EState.OPEN_CHAT: ChatButtons.Open(EChatButton.GAME_CHAT);
       EState.CHANGE_CHAT_FILTER: ChatButtons.ChangeState(EChatButton.GAME_CHAT, EChatButtonState.ENABLED);
@@ -2414,7 +2408,7 @@ begin
       Estate.EscapeJail: self.Handle_EscapeJail;
     end;
   until Self.ActionLimitReached();
-  WriteLn(SRL.TimeStamp(), 'Action limit reached: ', Self.Steals, ' steals');
+  WriteLn(SRL.LogPrefix('Script'), 'Action limit reached: ', Self.Steals, ' steals');
   Logout.ClickLogout();
 end;
 

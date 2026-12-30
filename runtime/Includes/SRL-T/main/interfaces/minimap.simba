@@ -242,8 +242,8 @@ var
   Available, Start: TBox;
   Top: Int32;
   Remaining, Previous: Int32;
-  LeftToRight, ArrowsFlipped: Boolean;
-  Key: Int32;
+  LeftToRight, ArrowsFlipped, DragTurned: Boolean;
+  Key, DeadKeys, DeadDrags: Int32;
   Hold: Int32;
   Destination: TPoint;
   MousePosition: TPoint;
@@ -290,7 +290,7 @@ begin
 
       if not GameClient.IsLoggedIn() then
         Login.LoginPlayer()
-      else
+      else if not DragTurned then // osrs-bot: only when dragging never turned it
         Self.DebugLn('Make sure the setting "Middle mouse button controls the camera" is enabled in the game settings.');
 
       Exit;
@@ -298,7 +298,25 @@ begin
 
     LeftToRight := ((Remaining > 0) and (Abs(Remaining) <= 180)) or ((Remaining < 0) and (Abs(Remaining) > 180));
 
-    if Abs(Remaining) <= ARROW_DEGREES then
+    // osrs-bot: two drags that turned nothing: more won't either, so the
+    // arrow keys turn it; neither working, it stops.
+    if (DeadDrags >= 2) and (DeadKeys >= 2) then
+    begin
+      Self.DebugLn('SetCompassAngle: neither dragging nor the arrow keys turn the camera: ' + Trace);
+      if not DragTurned then
+        Self.DebugLn('Make sure the setting "Middle mouse button controls the camera" is enabled in the game settings.');
+      Exit;
+    end;
+
+    // osrs-bot: arrow keys that don't reach the game turn nothing; a drag
+    // can't make a turn this small, so close is good enough then.
+    if (DeadKeys >= 2) and (Abs(Remaining) <= 15) then
+    begin
+      Self.DebugLn('SetCompassAngle: the arrow keys don''t turn the camera, ' + IntToStr(Abs(Remaining)) + ' degrees off');
+      Exit;
+    end;
+
+    if ((Abs(Remaining) <= ARROW_DEGREES) or (DeadDrags >= 2)) and (DeadKeys < 2) then
     begin
       // Which way an arrow key turns is learnt: turned the wrong way, the
       // other key is used from then on.
@@ -306,7 +324,7 @@ begin
         Key := VK_RIGHT
       else
         Key := VK_LEFT;
-      Hold := Max(40, Min(400, Abs(Remaining) * ARROW_MS_PER_DEGREE));
+      Hold := Max(40, Min(1200, Abs(Remaining) * ARROW_MS_PER_DEGREE));
 
       Trace += ' | key ' + IntToStr(Key) + ' ' + IntToStr(Hold) + 'ms';
       Keyboard.KeyDown(Key);
@@ -322,6 +340,10 @@ begin
 
       if Abs(Remaining) > Abs(Previous) + 2 then
         ArrowsFlipped := not ArrowsFlipped;
+      if Remaining = Previous then // osrs-bot
+        Inc(DeadKeys)
+      else
+        DeadKeys := 0;
 
       Continue;
     end;
@@ -365,9 +387,17 @@ begin
 
     Wait(100, 1000, wdLeft);
 
+    Previous := Remaining;
     Angle := Self.GetCompassAngle();
     Remaining := Round(SRL.DeltaAngle(Angle, degrees));
     Trace += ', read ' + IntToStr(Round(Angle));
+    if Abs(Remaining - Previous) > 2 then // osrs-bot
+    begin
+      DragTurned := True;
+      DeadDrags := 0;
+    end
+    else
+      Inc(DeadDrags);
   end;
 end;
 

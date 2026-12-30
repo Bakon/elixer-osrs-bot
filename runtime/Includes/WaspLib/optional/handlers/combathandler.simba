@@ -659,7 +659,7 @@ end;
 
 function TCombatHandler.WalkSafeSpot(): Boolean;
 begin
-  WriteLn(Self.Monster.Walker^.Position, ' and ', Self.SafeSpot);
+  WriteLn(SRL.LogPrefix(Self.Name), Self.Monster.Walker^.Position, ' and ', Self.SafeSpot); // osrs-bot: shared status line format
   Self.IsFighting := False;
   Result := Self.Monster.Walker^.WebWalk(Self.SafeSpot, 3, 0.2);
 end;

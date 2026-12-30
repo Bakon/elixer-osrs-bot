@@ -163,7 +163,7 @@ var
 
 procedure TScript.WriteMsg(Message: String);
 begin
-  WriteLn(SRL.TimeStamp() + '[ShopBuyer]: '+Message);
+  WriteLn(SRL.LogPrefix('ShopBuyer'), Message);
 end;
 
 procedure TScriptForm.StartScript(Sender: TObject); override;
@@ -840,26 +840,24 @@ end;
 
 
 procedure TScript.Report();
+var
+  progress: TScriptReport;
 begin
   ProfitCalc := (ItemData.GetAverage(Self.ShopFor) * Self.BuyCount);
 
-  WriteLn('|==============================|');
-  WriteLn('|------- ~ Shop Buyer ~ -------|');
-  WriteLn('|==============================|');
-  WriteLn(padR('| Runtime: ' + SRL.MsToTime(GetTimeRunning, Time_Short), 31, ' ') + '|');
-  WriteLn(padR('| Currently buying: ' + Self.ShopFor, 31, ' ') + '|');
-  WriteLn(padR('| Bought: ' + IntToStr(BuyCount), 31, ' ') + '|');
-  WriteLn(padR('| Bought/Hr: ' + IntToStr(Round(BuyCount / (GetTimeRunning() / 3600000))), 31, ' ') + '|');
-  WriteLn(padR('| Playtime: ' + Antiban.ElixerTimeText(Antiban.ElixerPlaytime()), 31, ' ') + '|');
-  WriteLn(padR('| Total time: ' + Antiban.ElixerTimeText(Antiban.ElixerTotalTime()), 31, ' ') + '|');
-  WriteLn(padR('| Break time: ' + Antiban.ElixerTimeText(Antiban.BreakTotalMs), 31, ' ') + '|');
-  WriteLn(padR('| Sleep time: ' + Antiban.ElixerTimeText(Antiban.SleepTotalMs), 31, ' ') + '|');
-  WriteLn(padR('| Next break: ' + Antiban.ElixerNextBreak(), 31, ' ') + '|');
-  WriteLn(padR('| Next sleep: ' + Antiban.ElixerNextSleep(), 31, ' ') + '|');
+  progress.Action := ToStr(Self.State);
+  progress.Runtime := GetTimeRunning();
+  progress.TotalActions := BuyCount;
+  // The run stops at whichever buy limit comes first.
+  progress.ActionLimit := Self.TotalLimit;
+  if (Self.ActionLimit > 0) and ((progress.ActionLimit <= 0) or (Self.ActionLimit < progress.ActionLimit)) then
+    progress.ActionLimit := Self.ActionLimit;
+  progress.TotalExp := XPBar.TotalEarnedXP();
+  progress.TotalProfit := ProfitCalc;
+  progress.Add('Buying', Self.ShopFor);
   if Self.ShutdownTime > 0 then
-    WriteLn(padR('| Shutdown: ' + ToStr(SRL.MsToTime(Self.ShutdownTime - GetTimeRunning, Time_Short)), 31, ' ') + '|');
-  WriteLn('|==============================|');
-  WriteLn('|==============================|');
+    progress.Add('Shutdown', SRL.MsToTime(Self.ShutdownTime - GetTimeRunning, Time_Short));
+  progress.Print();
 end;
 
 procedure TMinimap.RotateWithinAngles(min, max: Int32);

@@ -219,13 +219,13 @@ begin
     begin
       FocusState := fsUnfocused;
       FocusTimer := GetTimeRunning() + unfocusedDuration;
-      WriteLn('Switching to Unfocused mode. Will switch again in ', SRL.MsToTime(unfocusedDuration, Time_Short));
+      WriteLn(SRL.LogPrefix('Script'), 'Switching to Unfocused mode. Will switch again in ', SRL.MsToTime(unfocusedDuration, Time_Short));
     end
     else
     begin
       FocusState := fsFocused;
       FocusTimer := GetTimeRunning() + focusedDuration;
-      WriteLn('Switching to Focused mode. Will switch again in ', SRL.MsToTime(focusedDuration, Time_Short));
+      WriteLn(SRL.LogPrefix('Script'), 'Switching to Focused mode. Will switch again in ', SRL.MsToTime(focusedDuration, Time_Short));
     end;
   end
   else
@@ -237,13 +237,13 @@ begin
       begin
         FocusState := fsUnfocused;
         FocusTimer := GetTimeRunning() + unfocusedDuration;
-        WriteLn('Switching to Unfocused mode. Will switch again in ', SRL.MsToTime(unfocusedDuration, Time_Short));
+        WriteLn(SRL.LogPrefix('Script'), 'Switching to Unfocused mode. Will switch again in ', SRL.MsToTime(unfocusedDuration, Time_Short));
       end
       else
       begin
         FocusState := fsFocused;
         FocusTimer := GetTimeRunning() + focusedDuration;
-        WriteLn('Switching to Focused mode. Will switch again in ', SRL.MsToTime(focusedDuration, Time_Short));
+        WriteLn(SRL.LogPrefix('Script'), 'Switching to Focused mode. Will switch again in ', SRL.MsToTime(focusedDuration, Time_Short));
       end;
     end;
   end;
@@ -286,9 +286,9 @@ begin
     SetHTTPHeader(HTTP, 'Content-Type', 'application/json');
     Response := PostHTTPPage(HTTP, WEBHOOKURL, Payload);
     if Response = '' then
-      WriteLn('Webhook successfully sent with JSON payload.')
+      WriteLn(SRL.LogPrefix('Script'), 'Webhook successfully sent with JSON payload.')
     else
-      WriteLn('Webhook sent with JSON payload. Response: ', Response);
+      WriteLn(SRL.LogPrefix('Script'), 'Webhook sent with JSON payload. Response: ', Response);
 
     // Fallback to FORMS if JSON Fails - some users had issues with JSON.
     if Pos('"code": 50006', Response) > 0 then
@@ -298,9 +298,9 @@ begin
       AddPostVariable(HTTP, 'content', msg);
       Response := PostHTTPPageEx(HTTP, WEBHOOKURL);
       if Response = '' then
-        WriteLn('Webhook fallback successfully sent with form data after code 50006 error.')
+        WriteLn(SRL.LogPrefix('Script'), 'Webhook fallback successfully sent with form data after code 50006 error.')
       else
-        WriteLn('Webhook fallback sent with form data after code 50006 error. Response: ', Response);
+        WriteLn(SRL.LogPrefix('Script'), 'Webhook fallback sent with form data after code 50006 error. Response: ', Response);
     end;
   finally
     FreeHTTPClient(HTTP);
@@ -548,31 +548,31 @@ begin
   if Inventory.ContainsItem(RunePouch) then
   begin
     HasRunePouch := True;
-    WriteLn('Rune Pouch Found. Ensure your pouch is full.');
+    WriteLn(SRL.LogPrefix('Script'), 'Rune Pouch Found. Ensure your pouch is full.');
     if BUYRUNESCHECK then
     begin
       BUYRUNESCHECK := False;
-      WriteLn('Rune buying is not supported with Rune Pouch - Disabling buying runes.');
+      WriteLn(SRL.LogPrefix('Script'), 'Rune buying is not supported with Rune Pouch - Disabling buying runes.');
     end;
   end;
 
   if Inventory.ContainsItem(DivineRunePouch) then
   begin
     HasDivineRunePouch := True;
-    WriteLn('Divine Rune Pouch Found. Ensure your pouch is full.');
+    WriteLn(SRL.LogPrefix('Script'), 'Divine Rune Pouch Found. Ensure your pouch is full.');
     if BUYRUNESCHECK then
     begin
       BUYRUNESCHECK := False;
-      WriteLn('Rune buying is not supported with Rune Pouch - Disabling buying runes.');
+      WriteLn(SRL.LogPrefix('Script'), 'Rune buying is not supported with Rune Pouch - Disabling buying runes.');
     end;
   end;
 
   if (CHOSENSPELL = PLANK_MAKE) and Inventory.ContainsItem('Sawmill voucher') then
   begin
     HasSawmillVoucher := True;
-    WriteLn('Sawmill Voucher Found. Each Plank Make cast will create an extra plank.');
+    WriteLn(SRL.LogPrefix('Script'), 'Sawmill Voucher Found. Each Plank Make cast will create an extra plank.');
   end;
-  writeln('has sawmill voucher: ', HasSawmillVoucher);
+  WriteLn(SRL.LogPrefix('Script'), 'has sawmill voucher: ', HasSawmillVoucher);
   Bank.WalkOpen();
   WaitUntil(Bank.IsOpen(), 65, 2150);
 end;
@@ -599,7 +599,7 @@ begin
 
   if slotNumber = -1 then
   begin
-    WriteLn('All slots are full');
+    WriteLn(SRL.LogPrefix('Script'), 'All slots are full');
     exit;
   end;
   itemName := StringReplace(itemName, 'noted ', '', [rfIgnoreCase]);
@@ -613,13 +613,13 @@ begin
 
   if offerStatus.Progress < 100 then
   begin
-    WriteLn('The sell offer for ' + itemName + ' has not been fully fulfilled after 3 minutes');
+    WriteLn(SRL.LogPrefix('Script'), 'The sell offer for ' + itemName + ' has not been fully fulfilled after 3 minutes');
     Logout.ClickLogout();
     TerminateScript('Sell offer not fully fulfilled. Script terminated.');
   end
   else
   begin
-    WriteLn('The sell offer for ' + itemName + ' has been fulfilled');
+    WriteLn(SRL.LogPrefix('Script'), 'The sell offer for ' + itemName + ' has been fulfilled');
   end;
 end;
 
@@ -632,7 +632,7 @@ begin
   WaitUntil(Inventory.Count() = 0, 65, 2150);
   if SELLNOTEDITEMCHECK then
   begin
-    WriteLn('Going to sell ' + ProcessedItem + ' Before Buying');
+    WriteLn(SRL.LogPrefix('Script'), 'Going to sell ' + ProcessedItem + ' Before Buying');
     if not Inventory.ContainsItem(RawItem) then
     begin
       attempts := 0;
@@ -674,7 +674,7 @@ begin
   slotNumber := GrandExchange.nextEmptySlot();
   if slotNumber = -1 then
   begin
-    WriteLn('All slots are full');
+    WriteLn(SRL.LogPrefix('Script'), 'All slots are full');
     exit;
   end;
   GrandExchange.CreateBuyOffer(itemName, '+10', quantity, slotNumber);
@@ -687,13 +687,13 @@ begin
 
   if offerStatus.Progress = 0 then
   begin
-    WriteLn('The buy offer for ' + itemName + ' has not been fully fulfilled after 3 minutes');
+    WriteLn(SRL.LogPrefix('Script'), 'The buy offer for ' + itemName + ' has not been fully fulfilled after 3 minutes');
     Logout.ClickLogout();
     TerminateScript('Buy offer not fully fulfilled. Script terminated.');
   end
   else
   begin
-    WriteLn('The buy offer for ' + itemName + ' has been fulfilled');
+    WriteLn(SRL.LogPrefix('Script'), 'The buy offer for ' + itemName + ' has been fulfilled');
   end;
 end;
 
@@ -741,7 +741,7 @@ begin
 
       if Inventory.ContainsItem(item.Item) then
       begin
-        WriteLn('How we still got an item?, attempting to deposit again.');
+        WriteLn(SRL.LogPrefix('Script'), 'How we still got an item?, attempting to deposit again.');
         Bank.DepositItem(item, True);
         WaitUntil(not Inventory.ContainsItem(ProcessedItem), GetRandomRangeShort(ScriptSpeed), GetRandomRangeLong(ScriptSpeed));
       end;
@@ -750,7 +750,7 @@ begin
   else
   begin
     TakeScreenshot('Bankfailed');
-    WriteLn('Failed to open the bank after multiple attempts');
+    WriteLn(SRL.LogPrefix('Script'), 'Failed to open the bank after multiple attempts');
     Logout.ClickLogout;
     TerminateScript();
   end;
@@ -766,7 +766,7 @@ begin
       Exit
     else
     begin
-      WriteLn('Looking for Divine Rune Pouch');
+      WriteLn(SRL.LogPrefix('Script'), 'Looking for Divine Rune Pouch');
       attempts := 0;
       repeat
         Bank.WalkOpen();
@@ -779,7 +779,7 @@ begin
 
       if not Inventory.ContainsItem('Divine Rune Pouch') then
       begin
-        WriteLn('Divine Rune Pouch not found in the bank.');
+        WriteLn(SRL.LogPrefix('Script'), 'Divine Rune Pouch not found in the bank.');
         HasDivineRunePouch := False;
       end
       else
@@ -793,7 +793,7 @@ begin
       Exit
     else
     begin
-      WriteLn('Looking for Rune Pouch');
+      WriteLn(SRL.LogPrefix('Script'), 'Looking for Rune Pouch');
       attempts := 0;
       repeat
         Bank.WalkOpen();
@@ -806,7 +806,7 @@ begin
 
       if not Inventory.ContainsItem('Rune pouch') then
       begin
-        WriteLn('Rune Pouch not found in the bank.');
+        WriteLn(SRL.LogPrefix('Script'), 'Rune Pouch not found in the bank.');
         HasRunePouch := False;
       end
       else
@@ -816,7 +816,7 @@ begin
 
   if Inventory.CountItemStack(AstralRune) < 30 then
   begin
-    WriteLn('Looking for ' + AstralRune);
+    WriteLn(SRL.LogPrefix('Script'), 'Looking for ' + AstralRune);
     Bank.WithdrawItem(AstralRuneBank, True);
     WaitUntil(Inventory.ContainsItem(AstralRune), GetRandomRangeShort(ScriptSpeed), GetRandomRangeLong(ScriptSpeed));
 
@@ -835,7 +835,7 @@ begin
             AstralRunesToBuy := QuantityInput;
         RECHARGE_DRAGONSTONE: AstralRunesToBuy := QuantityInput;
       end;
-      WriteLn('We are out of ' + AstralRune + '. Will purchase ' + IntToStr(AstralRunesToBuy) + ' runes.');
+      WriteLn(SRL.LogPrefix('Script'), 'We are out of ' + AstralRune + '. Will purchase ' + IntToStr(AstralRunesToBuy) + ' runes.');
     end;
   end;
 end;
@@ -859,14 +859,14 @@ begin
 
   if (Inventory.CountItem(RawItem) < requiredQuantity) then
   begin
-    WriteLn('Withdrawing ' + RawItem);
+    WriteLn(SRL.LogPrefix('Script'), 'Withdrawing ' + RawItem);
     Bank.WithdrawItem(RawItemBank, True);
     WaitUntil(Inventory.CountItem(RawItem) >= requiredQuantity, 65, 900);
   end;
     
   if (Inventory.CountItem(RawItem) < requiredQuantity) and (Bank.CountItem(RawItem) > 0) then
   begin
-    WriteLn('No ' + Rawitem + ' Found in inventory but found in bank? Attempting again');
+    WriteLn(SRL.LogPrefix('Script'), 'No ' + Rawitem + ' Found in inventory but found in bank? Attempting again');
     Bank.WithdrawItem(RawItemBank, True);
     WaitUntil(Inventory.CountItem(RawItem) >= requiredQuantity, 65, 900);
   end;
@@ -874,17 +874,17 @@ begin
   if BUYRAWMATERIALS and ((Inventory.CountItem(RawItem) = 0) or ((Inventory.CountItem(RawItem) <= 4) and ((CHOSENSPELL = SPIN_FLAX) or (CHOSENSPELL = TAN_LEATHER)))) then
   begin
     RawItemToBuy := QuantityInput;
-    WriteLn('Will purchase ' + IntToStr(RawItemToBuy) + ' ' + RawItem);
+    WriteLn(SRL.LogPrefix('Script'), 'Will purchase ' + IntToStr(RawItemToBuy) + ' ' + RawItem);
   end
   else if not Inventory.ContainsItem(RawItem) and not BUYRAWMATERIALS then
   begin
-    WriteLn(RawItem + ' Not in Inventory after withdraw, Buy Materials is disabled. Logging out.');
+    WriteLn(SRL.LogPrefix('Script'), RawItem +' Not in Inventory after withdraw, Buy Materials is disabled. Logging out.');
     Logout.ClickLogout;
     TerminateScript();
   end
   else if ((CHOSENSPELL = SPIN_FLAX) or (CHOSENSPELL = TAN_LEATHER)) and (Inventory.CountItem(RawItem) < 5) and not BUYRAWMATERIALS then
   begin
-    WriteLn(RawItem + ' Not in Inventory after withdraw, Buy Materials is disabled. Logging out.');
+    WriteLn(SRL.LogPrefix('Script'), RawItem +' Not in Inventory after withdraw, Buy Materials is disabled. Logging out.');
     Logout.ClickLogout;
     TerminateScript();
   end;
@@ -938,10 +938,10 @@ begin
         if not Inventory.ContainsItem(itemName) or (astralRunesCount < 30) or (itemArray5Count < 30) then
         begin
           Logout.ClickLogout;
-          WriteLn('We are out of ' + itemName + ', AstralRunes or ItemArray5 and buying is disabled. Logging out.');
-          WriteLn('If this is incorrect, make sure your item/runes are at the top on the all tab.');
-          WriteLn('Item Array 5 Count: ' + IntToStr(itemArray5Count));
-          WriteLn('Astral Runes Count: ' + IntToStr(astralRunesCount));
+          WriteLn(SRL.LogPrefix('Script'), 'We are out of ' + itemName + ', AstralRunes or ItemArray5 and buying is disabled. Logging out.');
+          WriteLn(SRL.LogPrefix('Script'), 'If this is incorrect, make sure your item/runes are at the top on the all tab.');
+          WriteLn(SRL.LogPrefix('Script'), 'Item Array 5 Count: ' + IntToStr(itemArray5Count));
+          WriteLn(SRL.LogPrefix('Script'), 'Astral Runes Count: ' + IntToStr(astralRunesCount));
           TerminateScript();
         end;
       end;
@@ -960,7 +960,7 @@ begin
   begin
     if Inventory.CountItem(ItemArray5) < 23 then
     begin
-      WriteLn('Looking for ' + ItemArray5);
+      WriteLn(SRL.LogPrefix('Script'), 'Looking for ' + ItemArray5);
       Bank.WithdrawItem(ItemArray5Bank, True);
       WaitUntil(Inventory.ContainsItem(ItemArray5), GetRandomRangeShort(ScriptSpeed), GetRandomRangeLong(ScriptSpeed));
       if Inventory.CountItem(ItemArray5) < 3 then
@@ -971,7 +971,7 @@ begin
             Array5QuantityToBuy := (18 * QuantityInput) div 3
           else
             Array5QuantityToBuy := QuantityInput;
-          WriteLn('Will purchase ' + IntToStr(Array5QuantityToBuy) + ' ' + ItemArray5);
+          WriteLn(SRL.LogPrefix('Script'), 'Will purchase ' + IntToStr(Array5QuantityToBuy) + ' ' + ItemArray5);
         end;
       end;
     end;
@@ -980,7 +980,7 @@ begin
   begin
     if (Inventory.CountItemStack(ItemArray5) < 30) and (CHOSENSPELL <> HUMIDIFY) then
     begin
-      WriteLn('Looking for ' + ItemArray5);
+      WriteLn(SRL.LogPrefix('Script'), 'Looking for ' + ItemArray5);
       Bank.WithdrawItem(ItemArray5Bank, True);
       WaitUntil(Inventory.ContainsItem(ItemArray5), GetRandomRangeShort(ScriptSpeed), GetRandomRangeLong(ScriptSpeed));
       if Inventory.CountItemStack(ItemArray5) < 30 then
@@ -995,13 +995,13 @@ begin
             Array5QuantityToBuy := (QuantityInput + 4) div 5
           else
             Array5QuantityToBuy := QuantityInput div 5;
-          WriteLn('We are out of ' + ItemArray5 + '. Will purchase ' + IntToStr(Array5QuantityToBuy) + ' runes.');
+          WriteLn(SRL.LogPrefix('Script'), 'We are out of ' + ItemArray5 + '. Will purchase ' + IntToStr(Array5QuantityToBuy) + ' runes.');
         end;
         if BUYRAWMATERIALS then
         begin
           if CHOSENSPELL = RECHARGE_DRAGONSTONE then
             Array5QuantityToBuy := QuantityInput;
-          WriteLn('Will purchase ' + IntToStr(Array5QuantityToBuy) + ' ' + ItemArray5);
+          WriteLn(SRL.LogPrefix('Script'), 'Will purchase ' + IntToStr(Array5QuantityToBuy) + ' ' + ItemArray5);
         end;
       end;
     end;
@@ -1034,7 +1034,7 @@ begin
   WaitUntil(Magic.IsOpen(), 65, 2150);
   if Magic.FiltersIsOpen then
   begin
-    WriteLn('Attempting to close filters');
+    WriteLn(SRL.LogPrefix('Script'), 'Attempting to close filters');
     Magic.CloseFilters;
     Wait(RandomRange(1000, 2000)); 
   end;
@@ -1043,14 +1043,14 @@ begin
   begin
     if Magic.InfoIsOpen() then
     begin
-      //WriteLn('Info box blocking spell');
+      //WriteLn(SRL.LogPrefix('Script'), 'Info box blocking spell');
       Magic.CloseInfo();
       Wait(RandomRange(1000, 2000)); 
     end;
 
     if not Magic.CanActivate(spell) then
     begin
-      WriteLn('Spell cannot be cast, logging out and terminating script.');
+      WriteLn(SRL.LogPrefix('Script'), 'Spell cannot be cast, logging out and terminating script.');
       TakeScreenshot('CannotCast');
       Logout.ClickLogout;
       TerminateScript();
@@ -1072,7 +1072,7 @@ begin
   begin
     TakeScreenshot('BlackTextError');
     Logout.ClickLogout;
-    WriteLn('Got black text error, screenshot taken and logged out.');
+    WriteLn(SRL.LogPrefix('Script'), 'Got black text error, screenshot taken and logged out.');
     TerminateScript();
   end; 
 end;
@@ -1366,7 +1366,7 @@ var
 begin
   MainScreen.CloseInterface(True);
   WaitUntil(not Bank.IsOpen(), 65, 2100); 
-  WriteLn('Fast casting reverse order.');
+  WriteLn(SRL.LogPrefix('Script'), 'Fast casting reverse order.');
 
   while RawItemCount > 0 do
   begin
@@ -1378,7 +1378,7 @@ begin
     itemFound := ItemFinder.Find([RawItem], [Inventory.GetSlotBox(27)], match);
     if not itemFound or not (27 in slots) then
     begin
-      WriteLn('Item in slot 27 is no longer a log. Skipping.');
+      WriteLn(SRL.LogPrefix('Script'), 'Item in slot 27 is no longer a log. Skipping.');
       Dec(RawItemCount);
       Continue;
     end;
@@ -1389,7 +1389,7 @@ begin
     WaitUntil(Magic.IsOpen(), 65, 1250);
     if not XPBar.EarnedXP() then
     begin
-      WriteLn('Spell did not cast, no XP gained.');
+      WriteLn(SRL.LogPrefix('Script'), 'Spell did not cast, no XP gained.');
       Continue;
     end;
 
@@ -1398,7 +1398,7 @@ begin
 
   if Inventory.ContainsItem(RawItem) then
   begin
-    WriteLn('Waiting for remaining ' + RawItem + ' to be processed.');
+    WriteLn(SRL.LogPrefix('Script'), 'Waiting for remaining ' + RawItem + ' to be processed.');
     Wait(waitTimeCasting);
   end;
 end;
@@ -1412,7 +1412,7 @@ var
 begin
   MainScreen.CloseInterface(True);
   WaitUntil(not Bank.IsOpen(), 65, 2100); 
-  WriteLn('Fast casting standard order.');
+  WriteLn(SRL.LogPrefix('Script'), 'Fast casting standard order.');
   
   fixedSlot := -1;
   RawItemTRS := RawItem;
@@ -1425,7 +1425,7 @@ begin
       fixedSlot := 19
     else
       fixedSlot := slots[High(slots)];
-    WriteLn('Using fixed slot ' + IntToStr(fixedSlot) + ' for spam clicking.');
+    WriteLn(SRL.LogPrefix('Script'), 'Using fixed slot ' + IntToStr(fixedSlot) + ' for spam clicking.');
   end;
   
   while RawItemCount > 0 do
@@ -1465,7 +1465,7 @@ var
 begin
   MainScreen.CloseInterface(True);
   WaitUntil(not Bank.IsOpen(), 65, 2100); 
-  WriteLn('Slow/AFK Casting.');
+  WriteLn(SRL.LogPrefix('Script'), 'Slow/AFK Casting.');
 
   failCount := 0;
 
@@ -1488,7 +1488,7 @@ begin
       Inc(failCount);
       if failCount >= 5 then
       begin
-        WriteLn('Spell did not cast, no XP gained for 5 consecutive casts. Logging out and terminating script.');
+        WriteLn(SRL.LogPrefix('Script'), 'Spell did not cast, no XP gained for 5 consecutive casts. Logging out and terminating script.');
         Logout.ClickLogout();
         TerminateScript();
       end;
@@ -1519,10 +1519,10 @@ begin
 
   if not CoinsChecked then
   begin
-    WriteLn('Counting ' + RawItem);
+    WriteLn(SRL.LogPrefix('Script'), 'Counting ' + RawItem);
     Bank.ContainsItem(RawItemBank);
     RawItemCount := Bank.CountItemStack(RawItem);
-    WriteLn('Amount of logs in bank ' + IntToStr(RawItemCount));
+    WriteLn(SRL.LogPrefix('Script'), 'Amount of logs in bank ' + IntToStr(RawItemCount));
     case RawItem of
     'Logs': CoinsCount := ceil(RawItemCount * 70 / 1000) * 1000;
     'Oak logs': CoinsCount := ceil(RawItemCount * 172 / 1000) * 1000;
@@ -1537,7 +1537,7 @@ begin
       CoinsBank := TBankItem.Setup(CoinsItem, bank.QUANTITY_ALL, False)
     else
       CoinsBank := TBankItem.Setup(CoinsItem, CoinsCount, False); 
-    WriteLn('Coins needed: ' + IntToStr(CoinsCount));
+    WriteLn(SRL.LogPrefix('Script'), 'Coins needed: ' + IntToStr(CoinsCount));
   end;
 
   if not CoinsChecked and (Inventory.CountItem('Coins') < CoinsCount) and (Inventory.CountItem('Coins') = 0) then
@@ -1546,8 +1546,8 @@ begin
     WaitUntil(Inventory.ContainsItem('Coins'), GetRandomRangeShort(ScriptSpeed), GetRandomRangeLong(ScriptSpeed));
     if Inventory.CountItemStack('Coins') < CoinsCount then
     begin
-      //WriteLn('ItemArray5 Count: ' + IntToStr(Inventory.CountItemStack(ItemArray5)));
-      WriteLn('You do not have enough gold to cover all the planks in your bank.');
+      //WriteLn(SRL.LogPrefix('Script'), 'ItemArray5 Count: ' + IntToStr(Inventory.CountItemStack(ItemArray5)));
+      WriteLn(SRL.LogPrefix('Script'), 'You do not have enough gold to cover all the planks in your bank.');
     end;
     CoinsChecked := True;
   end;
@@ -1570,7 +1570,7 @@ begin
   begin
     HasSawmillVoucher := True;
     Bank.CachedQuantity := 0;
-    WriteLn('Sawmill Voucher found.');
+    WriteLn(SRL.LogPrefix('Script'), 'Sawmill Voucher found.');
   end
   else
   begin
@@ -1587,7 +1587,7 @@ begin
   begin
     LocalRawItemBank := TBankItem.Setup(RawItem, EmptySlots, FALSE);
   end;
-  writeln('quantity input: ', QuantityInput);
+  WriteLn(SRL.LogPrefix('Script'), 'quantity input: ', QuantityInput);
   WithdrawRawItem(RawItem, LocalRawItemBank, QuantityInput, BUYRAWMATERIALS);
 
   if (RawItemToBuy > 0) or (AstralRunesToBuy > 0) or (Array5QuantityToBuy > 0) then
@@ -1673,8 +1673,6 @@ begin
 
   CheckBreakSleepLevel();
   Self.DoAntiban();
-  If SRL.dice(1) then
-    WriteLn('nice cock');
 end;
 
 procedure AIOLunarSpells.Run(MaxActions: Int32; MaxTime: Int64);
@@ -1684,7 +1682,7 @@ begin
     Self.doAction();
     if WL.Activity.IsFinished() then
     begin
-      WriteLn('No activity detected in 5 minutes! Shutting down.');
+      WriteLn(SRL.LogPrefix('Script'), 'No activity detected in 5 minutes! Shutting down.');
       Break;
     end;
       if BIRDHOUSEENABLED and BirdHouseRunner.CanDoBirdHouseRun() then
@@ -1755,7 +1753,7 @@ begin
 
     if not Self.WithdrawNextRun() then
     begin
-      writeln('Failed to get birdhouse run items from bank, disabling birdhouse runs.');
+      WriteLn(SRL.LogPrefix('Script'), 'Failed to get birdhouse run items from bank, disabling birdhouse runs.');
       BirdhouseRunner.IsDisabled := true;
       Bank.DepositAll();
       Exit(false);
@@ -1794,7 +1792,7 @@ begin
       begin
         if not Bank.WithdrawItem(returnItem, True) then
         begin
-          writeln('Failed to get ' + returnItem + ' from bank, disabling birdhouse runs.');
+          WriteLn(SRL.LogPrefix('Script'), 'Failed to get ' + returnItem + ' from bank, disabling birdhouse runs.');
           BirdhouseRunner.IsDisabled := true;
           Bank.DepositAll();
           Exit(false);
@@ -1802,7 +1800,7 @@ begin
       end
       else if not Transport.withdrawTeleportItem(teleportLocation) then
       begin
-        writeln('Failed to get ' + returnItem + ' from bank, disabling birdhouse runs.');
+        WriteLn(SRL.LogPrefix('Script'), 'Failed to get ' + returnItem + ' from bank, disabling birdhouse runs.');
         BirdhouseRunner.IsDisabled := true;
         Bank.DepositAll();
         Exit(false);
@@ -1852,7 +1850,7 @@ begin
     begin
       if not Equipment.ClickItem(returnItem, 'Teleport') then
       begin
-        Writeln("Teleport using " + returnItem + " failed");
+        WriteLn(SRL.LogPrefix('Script'), "Teleport using " + returnItem + " failed");
         Logout.ClickLogout();
         TerminateScript();
       end;
@@ -1910,10 +1908,10 @@ begin
 
     if not teleportSuccess then
     begin
-      WriteLn('All teleport attempts failed.');
+      WriteLn(SRL.LogPrefix('Script'), 'All teleport attempts failed.');
       if attempts >= maxAttempts then
       begin
-        WriteLn('Teleport using ' + selectedReturnMethod + ' failed after all attempts');
+        WriteLn(SRL.LogPrefix('Script'), 'Teleport using ' + selectedReturnMethod + ' failed after all attempts');
         Logout.ClickLogout();
         TerminateScript();
       end;
@@ -1977,12 +1975,12 @@ begin
     if WaitUntil(selectedRegion.Contains(Script.RSW.GetMyPos()), 65, 25000) then
       Break; // Successfully teleported and in the right region
 
-    WriteLn('Failed to reach the desired region. Trying again...');
+    WriteLn(SRL.LogPrefix('Script'), 'Failed to reach the desired region. Trying again...');
   until attempts >= maxAttempts;
 
   if attempts >= maxAttempts then
   begin
-    WriteLn('Failed to teleport to the correct location after all attempts');
+    WriteLn(SRL.LogPrefix('Script'), 'Failed to teleport to the correct location after all attempts');
     Logout.ClickLogout();
     TerminateScript();
   end;
@@ -1996,7 +1994,7 @@ begin
       begin
         if Inventory.ContainsItem(Nests[i]) then
         begin
-          writeln('Searching birds nests');
+          WriteLn(SRL.LogPrefix('Script'), 'Searching birds nests');
           Wait(100, 200);
           Inventory.ClickItem(Nests[i]);
           if Inventory.IsFull() then
@@ -2010,7 +2008,7 @@ begin
 
   while not bankTimeOut.IsFinished() and not Bank.IsOpen() do
   begin
-    writeln('Attempting to open bank');
+    WriteLn(SRL.LogPrefix('Script'), 'Attempting to open bank');
     Bank.WalkOpen();
   end;
   
@@ -2107,8 +2105,7 @@ var
   CurrentXP, GainedXP, Profit, ProfitAPI: Integer;
   FocusStateStr: String;
   RemainingFocusTime: Int64;
-  BirdHouseReport: TStringArray;
-  i: Integer;
+  progress: TScriptReport;
 begin
   GameClient.Image.Clear;
   ClearDebug();
@@ -2126,72 +2123,54 @@ begin
     FocusStateStr := 'Unfocused';
   RemainingFocusTime := FocusTimer - GetTimeRunning();
 
-  WriteLn('========================================');
-  WriteLn('     AIO Lunar Spells      ');
-  WriteLn('========================================');
-  WriteLn('   Runtime: ' + SRL.MsToTime(GetTimeRunning, Time_Short) + '   Script Speed: ' + ScriptSpeedToString(SCRIPTSPEED));
-  WriteLn('   Playtime: ' + Antiban.ElixerTimeText(Antiban.ElixerPlaytime()) + '   Total time: ' + Antiban.ElixerTimeText(Antiban.ElixerTotalTime()));
-  WriteLn('   Break time: ' + Antiban.ElixerTimeText(Antiban.BreakTotalMs) + '   Sleep time: ' + Antiban.ElixerTimeText(Antiban.SleepTotalMs));
-  WriteLn('   Next break: ' + Antiban.ElixerNextBreak(WLSettings.GetObject('antiban').getBoolean('breaks')) + '   Next sleep: ' + Antiban.ElixerNextSleep());
+  progress.Action := SpellToString(ChosenSpell);
+  progress.Runtime := GetTimeRunning();
+  progress.TotalActions := CastCount;
+  progress.TotalExp := GainedXP;
+  progress.TotalProfit := Profit;
+  progress.BreaksOff := not WLSettings.GetObject('antiban').getBoolean('breaks');
+
+  progress.Add('Item', RawItem);
+  progress.Add('Processed', IntToStr(RawTotal));
+  progress.Add('Script speed', ScriptSpeedToString(SCRIPTSPEED));
   if ChosenSpell = PLANK_MAKE then
   begin
     if RemainingFocusTime <= 0 then
-      WriteLn('   Current Focus State: ' + FocusStateStr + ' (Will switch soon)')
+      progress.Add('Focus', FocusStateStr + ' (switches soon)')
     else
-      WriteLn('   Current Focus State: ' + FocusStateStr + ' (will switch in ' + SRL.MsToTime(RemainingFocusTime, Time_Short) + ')');
+      progress.Add('Focus', FocusStateStr + ' (switches in ' + SRL.MsToTime(RemainingFocusTime, Time_Short) + ')');
   end;
-  WriteLn('   Total Casts: ' + IntToStr(CastCount) + ' ' + SpellToString(ChosenSpell) + ' on ' + RawItem);
-  WriteLn('   Total Processed Items: ' + IntToStr(RawTotal));
-  WriteLn('   XP Gained: ' + FormatRoundedNumber(GainedXP));
-  if Profit = 0 then
-    WriteLn('   Total Profit: Calculating')
-  else
-    WriteLn('   Total Profit: ' + FormatRoundedNumber(Profit));
   if STOP_AT_LEVEL <> -1 then
-   WriteLn('   Current Level: ' + IntToStr(currentLevel) + ' / Stop at Level: ' + IntToStr(STOP_AT_LEVEL));
-  WriteLn('----------------------------------------');
-  WriteLn('   XP/Hour: ' + FormatRoundedNumber(Round((GainedXP) / (GetTimeRunning() / 3600000))));
-  WriteLn('   Casts/Hour: ' + IntToStr(Round(CastCount / (GetTimeRunning() / 3600000))));
-  if Profit = 0 then
-    WriteLn('   Profit/Hour: Calculating')
-  else
-    WriteLn('   Profit/Hour: ' + FormatRoundedNumber(Round((Profit) / (GetTimeRunning() / 3600000))));
+    progress.Add('Level', IntToStr(currentLevel) + ' / ' + IntToStr(STOP_AT_LEVEL));
 
   if BUYRAWMATERIALS then
   begin
     if RawPurchased > 0 then
-      WriteLn('Total ' + RawItem + ' Purchased: ' + IntToStr(RawPurchased))
+      progress.Add('Items bought', IntToStr(RawPurchased) + ' ' + RawItem)
     else
-      WriteLn('   Will attempt to purchase ' + IntToStr(QUANTITYINPUT) + ' ' + RawItem);
+      progress.Add('Items to buy', IntToStr(QUANTITYINPUT) + ' ' + RawItem);
   end;
 
   if BUYRUNESCHECK then
   begin
     if RunesPurchased > 0 then
-      WriteLn('   Total Runes Purchased: ' + IntToStr(RunesPurchased))
+      progress.Add('Runes bought', IntToStr(RunesPurchased))
     else
-      WriteLn('   Purchase Runes is Enabled.');
+      progress.Add('Buy runes', 'on');
   end;
 
   if SELLNOTEDITEMCHECK then
   begin
     if NotedTotal > 0 then
-      WriteLn('   Total ' + ProcessedItem + ' Sold: ' + IntToStr(NotedTotal))
+      progress.Add('Items sold', IntToStr(NotedTotal) + ' ' + ProcessedItem)
     else
-      WriteLn('   Sell Finished item is Enabled.');
+      progress.Add('Sell items', 'on');
   end;
-  WriteLn('========================================');
-  WriteLn('     AIO Lunar Spells      ');
-  WriteLn('           Version: ' + {$MACRO SCRIPT_REVISION});
-  WriteLn('========================================');
 
-  // Birdhouse include - Report function.
   if BIRDHOUSEENABLED then
-  begin
-    BirdHouseReport := BirdHouseRunner.GetReportStrings();
-    for i := Low(BirdHouseReport) to High(BirdHouseReport) do
-      WriteLn(BirdHouseReport[i]);
-  end;
+    progress.Lines += BirdHouseRunner.GetReportStrings();
+
+  progress.Print();
 end;
 
 {$IFDEF SCRIPT_GUI}
@@ -2490,7 +2469,7 @@ begin
   if ReadINI(Username + ' AIO Lunar Settings', 'CHOSENSPELL', 'Configs/BASettings.ini') = '' then
     Username := '';
 
-  writeln('Reading previous settings.');
+  WriteLn(SRL.LogPrefix('Script'), 'Reading previous settings.');
   SavedDiscordUID := ReadINI(Username + ' Webhook Settings', 'DiscordUID', 'Configs/BASettings.ini');
   SavedWebhookURL := ReadINI(Username + ' Webhook Settings', 'WebhookURL', 'Configs/BASettings.ini');
   SavedEnableWebhooks := StrToBoolDef(ReadINI(Username + ' Webhook Settings', 'EnableWebhooks', 'Configs/BASettings.ini'), False);

@@ -62,7 +62,7 @@ begin
   // IsRecording too, so it isn't tried again on every login check.
   if window = 0 then
   begin
-    WriteLn('Recorder: no client window found, so recording is skipped.');
+    WriteLn(SRL.LogPrefix('Recorder'), 'no client window found, so recording is skipped.'); // osrs-bot: shared status line format
     WL.IsRecording := True;
     Exit;
   end;

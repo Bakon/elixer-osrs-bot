@@ -553,7 +553,7 @@ begin
       Self.TotalProfit += count * Self.LogPrice;
   end
   else
-    WriteLn 'Failed to deposit!';
+    WriteLn(SRL.LogPrefix(Self.Name), 'Failed to deposit!');
 end;
 
 function TWoodcutter.EmptySack(): Boolean;

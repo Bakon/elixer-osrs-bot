@@ -92,7 +92,7 @@ begin
   if not BHWriteDebug then
     Exit;
 
-  WriteLn(SRL.TimeStamp() + ':[' + 'BirdhouseRunner' + ']: ' + message);
+  WriteLn(SRL.LogPrefix('BirdhouseRunner'), message); // osrs-bot: shared status line format
 end;
 
 function TBirdHouseInclude.GetBirdHouseSpace() : TPointArray;
@@ -338,7 +338,7 @@ begin
   if Self.IsDisabled then
     Exit;
 
-  Writeln("Birdhouse runner init!");
+  WriteLn(SRL.LogPrefix('BirdhouseRunner'), 'Birdhouse runner init!'); // osrs-bot: shared status line format
   Self.RSW.SetupRegions([RSRegions.FOSSIL_ISLAND, Self.GetHouseOnHillRegion()]);
   Self.RSW.AdaptiveWalk := true;
   RSW_ADAPTIVE_SCREEN_TOGGLE_DISTANCES := Point(Random(6, 12), Random(6, 12));
@@ -628,7 +628,7 @@ begin
 
   if timeout.IsFinished() then
   begin
-    Writeln("Timed out on filling, skipping this birdhouse");
+    WriteLn(SRL.LogPrefix('BirdhouseRunner'), 'Timed out on filling, skipping this birdhouse'); // osrs-bot: shared status line format
     Self.CurrentBirdHouse^.IsFilled := true;
     Self.BirdHousesFilled += 1;
     Exit;
@@ -882,7 +882,7 @@ var
 begin
   if SRL.FindColors(tpa, CAVE_FLOOR_COL, Mainscreen.Bounds) < 1000 then
   begin
-    Writeln("Not in cave!");
+    WriteLn(SRL.LogPrefix('BirdhouseRunner'), 'Not in cave!'); // osrs-bot: shared status line format
     Exit(true);
   end;
 
@@ -1075,46 +1075,24 @@ begin
     Self.DebugLn("Could not teleport");
 end;
 
+// osrs-bot: the birdhouse lines in the shared report style (TScriptReport), so
+// a script can add them to its own report.
 function TBirdHouseInclude.GetReportStrings() : TStringArray;
-const
-  spacingStart : string := "[";
-    spacingEnd : string := "|]";
-  var
-  listOfStrings : TStringArray;
-  i : Int32;
 begin
-  listOfStrings += spacingStart + "=================================" + spacingEnd;
-  listOfStrings += "Birdhouse Include by CJ";
-  listOfStrings += listOfStrings[0];
-  listOfStrings += "Next run in " + SRL.MsToTime(Self.ScriptIntervalTimer.TimeRemaining(), TTimeFormat.Time_Short);
-  listOfStrings += "Runs Completed: " + ToStr(Self.RunsCompleted);
-  listOfStrings += "XP Earned: " + ToStr(Self.TotalXPEarned);
-  listOfStrings += "Nests Looted: " + ToStr(Self.NestsLooted);
-  listOfStrings += listOfStrings[0];
-
-  //Header text
-  Result += listofStrings[0];
-  Result += spacingStart + PadL(" ", 3, " ") + PadR(listofStrings[1], 30, " ") + spacingEnd;
-  Result += listofStrings[2];
-
-  for i := 3 to High(listOfStrings) - 1 do
-  begin
-    Result += spacingStart + PadL(" ", 3, " ") + PadR(listOfStrings[i], 30, " ") + spacingEnd;
-  end;
-
-  Result += listOfStrings[High(listOfStrings)];
+  Result += TScriptReport.Line('Next BH run', SRL.MsToTime(Self.ScriptIntervalTimer.TimeRemaining(), TTimeFormat.Time_Short));
+  Result += TScriptReport.Line('BH runs', ToStr(Self.RunsCompleted));
+  Result += TScriptReport.Line('BH exp', ToStr(Self.TotalXPEarned));
+  Result += TScriptReport.Line('Nests', ToStr(Self.NestsLooted));
 end;
 
+// osrs-bot: printed in the shared report style, with the shared footer.
 procedure TBirdHouseInclude.DisplayReport();
 var
-  report : TStringArray;
-  i : Int32;
+  lines : TStringArray;
 begin
-  report := Self.GetReportStrings();
-  for i := 0 to High(report) do
-  begin
-    Writeln(report[i]);
-  end;
+  lines := Self.GetReportStrings();
+  lines += SCRIPT_REPORT_FOOTER;
+  TScriptReport.PrintLines(lines);
 end;
 
 //These 3 functions together look dumb
@@ -1147,7 +1125,7 @@ begin
   if (not GetHouseOnHillRegion().Contains(ScriptWalker^.GetMyPos()))
     and not (Self.TeleportToIsland()) then
   begin
-    Writeln("Not in hill region!");
+    WriteLn(SRL.LogPrefix('BirdhouseRunner'), 'Not in hill region!'); // osrs-bot: shared status line format
     Exit;
   end;
 
@@ -1201,7 +1179,7 @@ begin
         or (Self.NextRunSpewTimer.IsFinished()) then
     begin
       NextRunSpewTimer.Init(5 * ONE_MINUTE);
-      WriteLn('Next birdhouse run in ' + SRL.MsToTime(Self.ScriptIntervalTimer.TimeRemaining(), TTimeFormat.Time_Short));
+      WriteLn(SRL.LogPrefix('BirdhouseRunner'), 'Next birdhouse run in ' + SRL.MsToTime(Self.ScriptIntervalTimer.TimeRemaining(), TTimeFormat.Time_Short)); // osrs-bot: shared status line format
     end;
 
     Exit(false);
@@ -1305,9 +1283,9 @@ begin
     TaskInterval := interval;
   end;
 
-  Writeln("SETUP INTERVAL: ", ToStr(Self.TaskInterval));
+  WriteLn(SRL.LogPrefix('BirdhouseRunner'), 'SETUP INTERVAL: ', ToStr(Self.TaskInterval)); // osrs-bot: shared status line format
   Self.ScriptIntervalTimer.Init(Self.GetNewRunInterval());
-  Writeln("SETUP birdhouse run in: ", SRL.MsToTime(Self.ScriptIntervalTimer.TimeRemaining(), TTimeFormat.Time_Formal_Long));
+  WriteLn(SRL.LogPrefix('BirdhouseRunner'), 'SETUP birdhouse run in: ', SRL.MsToTime(Self.ScriptIntervalTimer.TimeRemaining(), TTimeFormat.Time_Formal_Long)); // osrs-bot: shared status line format
 end;
 
 //Weird name because it'll likely get used as a regular formutil at some point

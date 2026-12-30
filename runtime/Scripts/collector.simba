@@ -249,7 +249,7 @@ var
 
 procedure TScript.WriteMsg(Message: String);
 begin
-  WriteLn(SRL.TimeStamp() + '[Collector]: '+ Message);
+  WriteLn(SRL.LogPrefix('Collector'), Message);
 end;
 
 procedure TIniConfig.Init();
@@ -718,7 +718,7 @@ begin
   if not self.IsUnloadedVisible(blackTPA) then
     Exit(False);
 
-  WriteLn('clicking into unloaded minimap region');
+  WriteLn(SRL.LogPrefix('Minimap'), 'clicking into unloaded minimap region');
   Mouse.Click(blackTPA.RandomMean(), MOUSE_LEFT);
   if Mainscreen.DidRedClick() then
     Debug(Mainscreen.Bounds);
@@ -739,32 +739,24 @@ begin
 end;
 
 procedure TScript.Report();
+var
+  progress: TScriptReport;
 begin
   ProfitCalc :=  (ItemData.GetAverage(Self.CollectItem) * Self.CollectCount);
 
-  WriteLn('|==============================|');
-  WriteLn('|-------- ~ Collector ~ -------|');
-  WriteLn('|==============================|');
-  WriteLn(padR('| Runtime: ' + SRL.MsToTime(GetTimeRunning, Time_Short), 31, ' ') + '|');
-  WriteLn(padR('| Items Collected: ' + IntToStr(CollectCount), 31, ' ') + '|');
-  WriteLn(padR('| Items/Hr: ' + IntToStr(Round(CollectCount / (GetTimeRunning() / 3600000))), 31, ' ') + '|');
-  WriteLn(padR('| Profit: ' + IntToStr(ProfitCalc), 31, ' ') + '|');
-  WriteLn(padR('| Profit/Hr: ' + IntToStr(Round(ProfitCalc / (GetTimeRunning() / 3600000))), 31, ' ') + '|');
-  WriteLn(padR('| Playtime: ' + Antiban.ElixerTimeText(Antiban.ElixerPlaytime()), 31, ' ') + '|');
-  WriteLn(padR('| Total time: ' + Antiban.ElixerTimeText(Antiban.ElixerTotalTime()), 31, ' ') + '|');
-  WriteLn(padR('| Break time: ' + Antiban.ElixerTimeText(Antiban.BreakTotalMs), 31, ' ') + '|');
-  WriteLn(padR('| Sleep time: ' + Antiban.ElixerTimeText(Antiban.SleepTotalMs), 31, ' ') + '|');
-  WriteLn(padR('| Next break: ' + Antiban.ElixerNextBreak(), 31, ' ') + '|');
-  WriteLn(padR('| Next sleep: ' + Antiban.ElixerNextSleep(), 31, ' ') + '|');
+  progress.Action := ToStr(Self.State);
+  progress.Runtime := GetTimeRunning();
+  progress.TotalActions := Self.CollectCount;
+  progress.ActionLimit := Self.CollectLimit;
+  progress.TotalExp := XPBar.TotalEarnedXP();
+  progress.TotalProfit := ProfitCalc;
   if self.DoBHRuns then
-    WriteLn(padR('| Next BH run: ' + SRL.MsToTime(BirdHouseRunner.ScriptIntervalTimer.TimeRemaining(), TTimeFormat.Time_Short), 31, ' ') + '|');
+    progress.Add('Next BH run', SRL.MsToTime(BirdHouseRunner.ScriptIntervalTimer.TimeRemaining(), TTimeFormat.Time_Short));
   if self.DoFarmRuns then
-    WriteLn(padR('| Next farm run: ' + SRL.MsToTime(FarmRunner.ReadyTimer.TimeRemaining(), TTimeFormat.Time_Short), 31, ' ') + '|');
+    progress.Add('Next farm run', SRL.MsToTime(FarmRunner.ReadyTimer.TimeRemaining(), TTimeFormat.Time_Short));
   if Self.ShutdownTime > 0 then
-    WriteLn(padR('| Shutdown: ' + ToStr(SRL.MsToTime(Self.ShutdownTime - GetTimeRunning, Time_Short)), 31, ' ') + '|');
-  WriteLn('|==============================|');
-  WriteLn('|=-=-= ~ Elixer ~ =-=-=|');
-  WriteLn('|==============================|');
+    progress.Add('Shutdown', SRL.MsToTime(Self.ShutdownTime - GetTimeRunning, Time_Short));
+  progress.Print();
 end;
 
 function TScript.ringofduelingCheck(): Boolean
@@ -786,7 +778,7 @@ begin
   if ((MyPos := RSW.GetMyPos()).InBox(telBox)) then
     Exit();
 
-  writeln('Teleporting to ' +  locString);
+  WriteLn(SRL.LogPrefix('Collector'), 'Teleporting to ' +  locString);
   for attempts := 0 to 15 do
   begin
     Transport.run(TTLocation, useMagic);
@@ -923,7 +915,7 @@ begin
 
   if Self.ringofdueling then
   begin
-    Writeln('Our ring of dueling is finished, withdrawing a new one');
+    WriteLn(SRL.LogPrefix('Collector'), 'Our ring of dueling is finished, withdrawing a new one');
 
     Self.WithdrawHelper('Ring of dueling(8)', 1);
     Self.RingOfDuelEquip();
@@ -1730,13 +1722,13 @@ begin
   else
   begin
     if not playerNearbyCountdown.IsFinished() and not playerNearbyCountdown.IsPaused() then
-      WriteLn 'Player left before we were crashed';
+      WriteLn(SRL.LogPrefix('Collector'), 'Player left before we were crashed');
     playerNearbyCountdown.Init(15000);
     playerNearbyCountdown.Pause();
     Exit(False);
   end;
 
-  WriteLn 'Player nearby. Will hop in ' + ToString(playerNearbyCountdown.TimeRemaining()) + 'ms if they remain';
+  WriteLn(SRL.LogPrefix('Collector'), 'Player nearby. Will hop in ' + ToString(playerNearbyCountdown.TimeRemaining()) + 'ms if they remain');
   if playerNearbyCountdown.IsFinished then
     Exit(True);
 end;
@@ -1756,7 +1748,7 @@ var
 begin
   QuickPrayer.Open;
   OldSelected := QuickPrayer.GetSelectedPrayers;
-  writeln(OldSelected);
+  WriteLn(SRL.LogPrefix('Collector'), OldSelected);
   DesiredPrayer := EPrayer.PROTECT_FROM_MELEE; // change to the ones you want
 
   Match := False;
