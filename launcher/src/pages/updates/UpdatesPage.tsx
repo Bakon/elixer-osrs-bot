@@ -8,7 +8,7 @@ import { Markdown } from "../../components/Markdown"
 import { Switch } from "../../components/Switch"
 import { channelManager } from "../../lib/channels"
 import { toasts } from "../../lib/toasts"
-import { updates, type UpdateEntry } from "../../lib/updates"
+import { updates, versionLabel, type UpdateEntry } from "../../lib/updates"
 import { useStore } from "../../lib/store"
 import frame from "../../shell/Frame.module.css"
 import styles from "./UpdatesPage.module.css"
@@ -124,6 +124,7 @@ export function UpdatesPage() {
 		try {
 			const report = await invoke<UpdateReport>("set_version", { tag })
 			await updates.syncPin()
+			await updates.readVersion()
 			await loadStatus()
 			if (report.updated + report.removed > 0) await reload()
 		} catch (e) {
@@ -136,34 +137,23 @@ export function UpdatesPage() {
 	const author = status?.author ?? true
 	const newLauncher = updates.info?.launcher
 	const blocked = running ? "Stop the running scripts first" : undefined
-	// Held at a release, or else the launcher's (its scripts follow the latest).
-	const mine = status?.pinned ?? `v${version}`
-	const scriptsRelease = status?.pinned
-		? releases?.find((r) => r.tag === status.pinned)
-		: status?.commit
-			? releases?.find((r) => r.commit === status.commit)
-			: undefined
-	const scripts = !status
+	// Held at a release, or else the version of the scripts.
+	const mine = status?.pinned ?? `v${updates.runtimeVersion || version}`
+	const shown = !status
 		? "…"
 		: status.author
 			? "Development copy (git)"
 			: status.pinned
-				? `${status.pinned} (held)`
-				: scriptsRelease
-					? scriptsRelease.tag
-					: status.commit
-						? status.commit.slice(0, 7)
-						: "Unknown"
+				? `${versionLabel(status.pinned)} (held)`
+				: versionLabel(updates.runtimeVersion || version)
 
 	return (
 		<>
 			<aside className={frame.nav}>
 				<span className={frame.eyebrow}>This PC</span>
 				<dl className={styles.facts}>
-					<dt>Launcher</dt>
-					<dd>{version ? `v${version}` : "…"}</dd>
-					<dt>Scripts</dt>
-					<dd>{scripts}</dd>
+					<dt>Version</dt>
+					<dd>{shown}</dd>
 				</dl>
 				{!author && status?.pinned && (
 					<div className={styles.asideAction}>
@@ -208,7 +198,7 @@ export function UpdatesPage() {
 									{updates.note}
 								</>
 							) : newLauncher ? (
-								`Update to ${newLauncher}`
+								`Update to ${versionLabel(newLauncher)}`
 							) : (
 								"Check for updates"
 							)}
@@ -279,7 +269,7 @@ export function UpdatesPage() {
 									return (
 										<div key={r.tag} className={styles.release}>
 											<div className={styles.releaseHead}>
-												<span className={styles.tag}>{r.tag}</span>
+												<span className={styles.tag}>{versionLabel(r.tag)}</span>
 												{yours && <span className={styles.current}>Your version</span>}
 												{pickable && (
 													<button
@@ -320,9 +310,10 @@ export function UpdatesPage() {
 }
 
 function title(entry: UpdateEntry) {
-	if (entry.kind === "launcher") return `Launcher changed to v${entry.version}`
-	if (entry.kind === "pin") return entry.version ? `Version set to ${entry.version}` : "Back to the latest version"
-	return "Scripts updated"
+	if (entry.kind === "launcher") return `Launcher updated to ${versionLabel(entry.version ?? "")}`
+	if (entry.kind === "pin")
+		return entry.version ? `Version set to ${versionLabel(entry.version)}` : "Back to the latest version"
+	return entry.version ? `Scripts updated to ${versionLabel(entry.version)}` : "Scripts updated"
 }
 
 function Entry({ entry, fresh }: { entry: UpdateEntry; fresh: boolean }) {

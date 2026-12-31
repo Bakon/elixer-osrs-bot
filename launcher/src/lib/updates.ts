@@ -13,7 +13,7 @@ import { toasts } from "./toasts"
 export interface UpdateEntry {
 	at: number
 	kind: "scripts" | "launcher" | "pin"
-	version?: string // the launcher version it moved to, or the release it was set to
+	version?: string // the version it moved to, or the release it was set to
 	notes: string[] // first lines of the commits behind a script update
 }
 
@@ -32,6 +32,13 @@ export interface UpdateReport {
 	pinned: string | null // the release the scripts are held at
 }
 
+// One number for launcher and scripts: a launcher is a minor version (v2.4),
+// the script updates after it count up the patch (v2.4.1, v2.4.2, ...).
+export function versionLabel(version: string) {
+	const v = version.replace(/^v/, "")
+	return "v" + (/^\d+\.\d+\.0$/.test(v) ? v.slice(0, -2) : v)
+}
+
 const MAX_ENTRIES = 200
 const NOTE_MS = 8000
 const JUST_UPDATED_MS = 5_000
@@ -47,6 +54,7 @@ class Updates extends Store {
 	justUpdated: "" | "scripts" | "launcher" = "" // what was updated a moment ago
 	note = "" // how the last clicked update went, for a moment
 	noteTone: "ok" | "error" | "" = ""
+	runtimeVersion = "" // of the scripts and libraries (runtime/VERSION)
 	announced: string[] = [] // the announcements already shown
 	#newInstall = false
 	#store: TauriStore | null = null
@@ -61,6 +69,7 @@ class Updates extends Store {
 
 		// A launcher version this install hasn't run before means it was updated.
 		// A version picked on the Updates page also explains a launcher change.
+		await this.readVersion()
 		const picked = await this.syncPin()
 		const version = await getVersion().catch(() => "")
 		const last = (await this.#store.get("launcher")) as string | undefined
@@ -89,8 +98,16 @@ class Updates extends Store {
 		return this.log.some((e) => e.at > this.seen)
 	}
 
-	scriptsUpdated(notes: string[]) {
-		this.#add({ at: Date.now(), kind: "scripts", notes })
+	async readVersion() {
+		const status = await invoke<{ version?: string }>("update_status").catch(() => null)
+		this.runtimeVersion = status?.version ?? ""
+		this.emit()
+		return this.runtimeVersion
+	}
+
+	async scriptsUpdated(notes: string[]) {
+		const version = (await this.readVersion()) || undefined
+		this.#add({ at: Date.now(), kind: "scripts", version, notes })
 		this.#flashUpdated("scripts")
 	}
 

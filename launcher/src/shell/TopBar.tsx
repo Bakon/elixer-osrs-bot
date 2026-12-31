@@ -3,7 +3,7 @@ import { NavLink, useNavigate } from "react-router-dom"
 import { getVersion } from "@tauri-apps/api/app"
 import { ChartColumn, Check, History, LayoutList, RefreshCw, SlidersHorizontal, SquareTerminal } from "lucide-react"
 import { channelManager } from "../lib/channels"
-import { updates } from "../lib/updates"
+import { updates, versionLabel } from "../lib/updates"
 import { useStore } from "../lib/store"
 import { UpdateWatcher } from "./UpdateWatcher"
 import styles from "./TopBar.module.css"
@@ -79,18 +79,18 @@ export function TopBar() {
 					data-state={versionState}
 					title={
 						versionState === "new"
-							? `New launcher ${updates.info?.launcher}: click to update`
+							? `New launcher ${versionLabel(updates.info?.launcher ?? "")}: click to update`
 							: versionState === "updating"
 								? "Updating…"
 								: versionState === "updated"
 									? "Updated: see what changed"
-									: "Launcher version: updates and what changed"
+									: "Version: updates and what changed"
 					}
 				>
-					{version && `v${version}`}
+					{(updates.runtimeVersion || version) && versionLabel(updates.runtimeVersion || version)}
 					{versionState === "new" && (
 						<>
-							{` → ${updates.info?.launcher}`}
+							{` → ${versionLabel(updates.info?.launcher ?? "")}`}
 							<span className={styles.versionNote}>Launcher update</span>
 						</>
 					)}

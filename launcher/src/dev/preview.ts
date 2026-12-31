@@ -97,7 +97,9 @@ function sampleSessions() {
 
 // ?update=launcher shows a new launcher waiting on the Update button;
 // ?update=scripts puts new scripts in place, with the toast that lists them.
+// ?version=2.4.3 is the version of the scripts (runtime/VERSION).
 const UPDATE = new URLSearchParams(location.search).get("update")
+const VERSION = new URLSearchParams(location.search).get("version") ?? pkg.version
 const RELEASE_COMMITS: Record<string, string> = {
 	"v2.2.29": "882bbfd96ac772b5cb20841cebb537ff1d729cd5",
 	"v2.2.28": "7b74f1f707be143277d5f7163d35d0f29f01c2aa"
@@ -195,8 +197,13 @@ mockIPC(
 			case "update_status":
 				// ?update=pinned: an install from the release zip, held at a release
 				return UPDATE === "pinned"
-					? { author: false, commit: RELEASE_COMMITS[pinned ?? "v2.2.29"], pinned }
-					: { author: REAL && !UPDATE, commit: REAL ? "" : RELEASE_COMMITS["v2.2.29"], pinned: null }
+					? { author: false, commit: RELEASE_COMMITS[pinned ?? "v2.2.29"], pinned, version: VERSION }
+					: {
+							author: REAL && !UPDATE,
+							commit: REAL ? "" : RELEASE_COMMITS["v2.2.29"],
+							pinned: null,
+							version: VERSION
+						}
 			case "set_version":
 				pinned = (args as { tag: string | null }).tag
 				return { checked: true, busy: false, updated: 4, removed: 0, error: null, pinned }

@@ -14,9 +14,12 @@
 // configs, logs, caches) are never touched. The messages of the commits that
 // touched the runtime double as the changelog shown on the button.
 //
-// The launcher exe itself follows the latest GitHub release: when its tag is
-// newer than this build's version, the new exe is swapped in next to the
-// running one and the app restarts.
+// The launcher exe itself follows the latest GitHub release. A new launcher is
+// a new minor version (v2.4.0); the releases after it in that line (v2.4.1,
+// v2.4.2, ...) are script updates that carry the same exe. When the latest
+// release is a newer line than this build's, the new exe is swapped in next to
+// the running one and the app restarts. runtime/VERSION holds the version of
+// the scripts and libraries, the one number the launcher shows.
 //
 // From the Updates page an install can also take an older release: its
 // launcher and its scripts and libraries, held there (updates bring the
@@ -42,6 +45,7 @@ use crate::LauncherVariables;
 const REPO: &str = "Bakon/elixer-osrs-bot";
 const BRANCH: &str = "main";
 const MANIFEST: &str = ".elixer-manifest.json";
+const VERSION: &str = "VERSION";
 const STAGING: &str = ".update-staging";
 const EXE_ASSET: &str = "elixer-launcher.exe";
 // Older launchers can't hold a version (they update the scripts by themselves),
@@ -346,6 +350,11 @@ fn parse_version(text: &str) -> Option<(u64, u64, u64)> {
     Some((next()?, next()?, next()?))
 }
 
+// The launcher a version belongs to: script updates only change the patch.
+fn launcher_line(text: &str) -> Option<(u64, u64)> {
+    parse_version(text).map(|(major, minor, _)| (major, minor))
+}
+
 // (tag, exe download url) of the latest release, if it's newer than this build.
 fn newer_release(app: &AppHandle) -> Result<Option<(String, String)>, String> {
     let release = get_json(&format!(
@@ -353,7 +362,7 @@ fn newer_release(app: &AppHandle) -> Result<Option<(String, String)>, String> {
     ))?;
     let tag = release["tag_name"].as_str().unwrap_or_default().to_string();
     let current = app.package_info().version.to_string();
-    match (parse_version(&tag), parse_version(&current)) {
+    match (launcher_line(&tag), launcher_line(&current)) {
         (Some(latest), Some(running)) if latest > running => {}
         _ => return Ok(None), // up to date, newer than the release, or unparseable
     }
@@ -419,6 +428,8 @@ pub struct UpdateStatus {
     commit: String,
     // the release they're held at
     pinned: Option<String>,
+    // runtime/VERSION ("" when missing)
+    version: String,
 }
 
 #[derive(Serialize)]
@@ -439,6 +450,10 @@ pub fn update_status(launcher: State<'_, Mutex<LauncherVariables>>) -> UpdateSta
         author: is_author(&simba),
         commit: manifest.commit,
         pinned: manifest.pin.map(|pin| pin.tag),
+        version: fs::read_to_string(simba.join(VERSION))
+            .unwrap_or_default()
+            .trim()
+            .to_string(),
     }
 }
 
@@ -607,7 +622,7 @@ pub fn set_version(
     let swap = match &tag {
         Some(tag)
             if parse_version(tag).is_some_and(|v| v >= FIRST_VERSION)
-                && parse_version(tag) != parse_version(&app.package_info().version.to_string()) =>
+                && launcher_line(tag) != launcher_line(&app.package_info().version.to_string()) =>
         {
             let release = get_json(&format!(
                 "https://api.github.com/repos/{REPO}/releases/tags/{}",
