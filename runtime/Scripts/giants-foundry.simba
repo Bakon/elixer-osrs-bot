@@ -50,7 +50,7 @@ type
     Aimed: Boolean;
     AimList: TPointArray;
     AimNext, AimPasses: Int32;
-    ClickedAt, MovedAt, LostAt, NextChat, NextXP, NothingSince: UInt64;
+    ClickedAt, MovedAt, LostAt, NextChat, NextXP, NothingSince, NextIdle: UInt64;
     LastProgress: Int32;
     BonusClicked: Boolean;
     CommissionTries: Int32;
@@ -113,6 +113,8 @@ const
   PROGRESS_PER_ACTION: array [ETool] of Int32 = [0, 20, 10, 10];
   // Longest a tool may go without progress before it counts as not working.
   IDLE_LIMIT: array [ETool] of Int32 = [0, 12000, 9000, 9000];
+  // Seconds one action of a tool takes, on the short side.
+  SECONDS_PER_ACTION: array [ETool] of Double = [0, 2.4, 1.0, 1.0];
   TOOL_UPTEXT: array [ETool] of String = ['', 'Trip', 'Grindstone', 'Polishing'];
   // How the plugin colours the tool: heat right, nearly wrong, wrong, bonus.
   TOOL_COLORS: TIntegerArray = [EGF_GREEN, EGF_GREEN_DARK, EGF_ORANGE, EGF_ORANGE_DARK, EGF_RED, EGF_RED_DARK, EGF_CYAN, EGF_CYAN_DARK];
@@ -128,10 +130,39 @@ begin
   ElixerMode := EElixerAttention.LOCKED_IN;
 end;
 
-// The zoom stays where it is: the stations have to stay on screen. Turning the
-// camera is still part of the antiban.
+// No camera antiban: the script turns the camera itself, towards the stations,
+// and remembers where they show. Zoom stays put so they all stay on screen.
 procedure TAntiban.AdjustZoom(); override;
 begin
+end;
+
+procedure TAntiban.RandomPOVTask(); override;
+begin
+end;
+
+procedure TAntiban.RandomRotate(); override;
+begin
+end;
+
+procedure TAntiban.SmallCameraRotation(); override;
+begin
+end;
+
+// Key presses, but not the arrow keys, which turn the camera.
+procedure TAntiban.RandomKeyboard(); override;
+begin
+  case Random(100) of
+    0..64:  Keyboard.PressKey(KEYBOARD_FKEYS[Random(0, High(KEYBOARD_FKEYS))]);
+    65..89: Keyboard.PressKey(KEYBOARD_MISC[Random(0, High(KEYBOARD_MISC))]);
+    90..95: Keyboard.PressKey(KEYBOARD_CHARACTERS[Random(0, High(KEYBOARD_CHARACTERS))]);
+    else    Keyboard.PressKey(KEYBOARD_NUMBERS[Random(0, High(KEYBOARD_NUMBERS))]);
+  end;
+end;
+
+// A short look at a skill: it can happen while a tool works the preform.
+procedure TAntiban.HoverSkills(); override;
+begin
+  Self.HoverSkill(Self.Skills[Random(Length(Self.Skills))], SRL.TruncatedGauss(800, 3000), SRL.Dice(50));
 end;
 
 // An active method: at the screen, now and then bored and fiddling, and away
@@ -929,6 +960,37 @@ begin
     Self.GoTo(EPlace(Ord(tool)));
 end;
 
+// Seconds the tool keeps working on its own before anything needs doing: until
+// the heat leaves the band or the section ends, whichever comes first.
+function TFoundry.QuietTime(tool: ETool; h, lo, hi: Int32): Double;
+var
+  d, room: Int32;
+begin
+  d := HEAT_PER_ACTION[tool];
+  if d < 0 then
+    room := (h - lo - 8) div Abs(d)
+  else
+    room := (hi - 8 - h) div d;
+  Result := Min(room, Self.ActionsLeft(tool) - 1) * SECONDS_PER_ACTION[tool];
+end;
+
+// While a tool works the preform for a good while: what a player does
+// meanwhile. The antiban's due tasks (all short here, no camera), now and then
+// the mouse off the client. The bars are read again right after, and the next
+// click brings the mouse back.
+procedure TFoundry.Idle();
+begin
+  if GetTickCount() < Self.NextIdle then
+    Exit;
+  Self.NextIdle := GetTickCount() + Random(2500, 6000);
+
+  if Antiban.ElixerParkMouse() and GetClientBounds().Contains(Mouse.Position()) and SRL.Dice(8) then
+    Antiban.ElixerParkOffClient()
+  else
+    Self.DoAntiban(False, False);
+  Self.Aimed := False;
+end;
+
 // Works the preform until it's finished, ruined or put away. The tool keeps
 // going by itself, also when the heat or the section is wrong, so this only
 // clicks when something has to change, and has the mouse on the next place
@@ -948,6 +1010,7 @@ begin
   Self.BonusClicked := False;
   Self.LastProgress := -1;
   Self.LostAt := 0;
+  Self.NextIdle := GetTickCount() + Random(3000, 8000);
   // The camera turned since: the remembered spots point elsewhere now.
   if Abs(SRL.DeltaAngle(Minimap.GetCompassAngle(), Self.SpotsAngle)) > 3 then
     Self.ForgetSpots();
@@ -1042,6 +1105,8 @@ begin
           Self.ClickBonus(tool)
         else if now - Max(Self.MovedAt, Self.ClickedAt) > IDLE_LIMIT[tool] then
           Self.GoTo(EPlace(Ord(tool)))
+        else if Self.QuietTime(tool, h, lo, hi) >= 8 then
+          Self.Idle()
         else
         begin
           // Ahead of time: where the next action leaves the heat, or where the
