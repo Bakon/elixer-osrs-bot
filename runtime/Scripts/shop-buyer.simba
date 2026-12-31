@@ -1025,6 +1025,17 @@ begin
   Result := WaitUntil(Self.RSW.AtTile([8216,2720], 6), 115, 5000);
 end;
 
+// The web walker raises an exception when no path joins the two points, for
+// example when the script is started far from the shop.
+function TScript.WalkRoute(tile: TPoint): Boolean;
+begin
+  try
+    Result := Self.RSW.WebWalk(tile);
+  except
+    TerminateScript('No walking route from here to ' + Self.Location + '. Start the script at that shop.');
+  end;
+end;
+
 function TScript.HandleWalking(Destination: String; Force:Boolean=False): Boolean;
 var
   attempt: Int32;
@@ -1035,7 +1046,7 @@ begin
      begin
        if (Self.ShopFor.Contains('Battlestaff')) then
        begin
-         Self.RSW.WebWalk(Self.ShopTile);
+         Self.WalkRoute(Self.ShopTile);
          Self.HandleEntrance();
          Exit;
        end;
@@ -1043,7 +1054,7 @@ begin
        if Self.Location.ContainsAny(['Baba', 'Aldarin', 'Lands', 'Ape']) then
          Result := Self.RSW.WalkBlind(Self.ShopTile)
        else
-         Result := Self.RSW.WebWalk(Self.ShopTile);
+         Result := Self.WalkRoute(Self.ShopTile);
      end;
 
     'Bank':
@@ -1060,8 +1071,8 @@ begin
          if Self.InsideStore then
            Exit;
 
-         Self.RSW.WebWalk([8208,2732]);
-         Self.RSW.WebWalk(Self.BankTile);
+         Self.WalkRoute([8208,2732]);
+         Self.WalkRoute(Self.BankTile);
 
          if (Self.BankObj.IsVisible) then
            Result := Bank.WalkOpen(BankObj);
@@ -1074,7 +1085,7 @@ begin
        if Self.Location.ContainsAny(['Baba', 'Aldarin', 'Lands', 'Ape']) then
          Result := Self.RSW.WalkBlind(Self.BankTile)
        else
-         Result := Self.RSW.WebWalk(Self.BankTile);
+         Result := Self.WalkRoute(Self.BankTile);
      end;
   end;
 end;
