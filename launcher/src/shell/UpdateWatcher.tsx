@@ -35,12 +35,9 @@ export function UpdateWatcher() {
 			invoke<UpdateInfo>("check_update")
 				.then((found) => updates.setInfo(found))
 				.catch((e) => console.log("update check:", e))
-		const first = setTimeout(check, 5000)
+		check()
 		const every = setInterval(check, CHECK_EVERY_MS)
-		return () => {
-			clearTimeout(first)
-			clearInterval(every)
-		}
+		return () => clearInterval(every)
 	}, [updates.auto])
 
 	// New scripts go in once nothing runs (the backend checks that again).
