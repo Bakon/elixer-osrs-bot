@@ -2,7 +2,7 @@ import { Fragment, useMemo, useState, type ReactNode } from "react"
 import { ChevronLeft, ChevronRight, User, X } from "lucide-react"
 import { CATEGORIES } from "../../lib/categories"
 import { Select } from "../../components/Field"
-import { Switch } from "../../components/Switch"
+import { NamesToggle } from "../../components/NamesToggle"
 import { names } from "../../lib/names"
 import { stats, type Session } from "../../lib/stats"
 import { useStore } from "../../lib/store"
@@ -358,13 +358,11 @@ export function StatsPage() {
 									</button>
 								</li>
 							))}
-							<li className={styles.namesToggle}>
-								<span>Show character names</span>
-								<Switch checked={showNames} onChange={(on) => names.set(on)} aria-label="Show character names" />
-							</li>
 						</>
 					)}
 				</ul>
+
+				{accountList.length > 0 && <NamesToggle />}
 			</aside>
 
 			<main className={frame.panel}>

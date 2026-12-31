@@ -9,7 +9,7 @@ import { stats } from "../../lib/stats"
 import { useStore } from "../../lib/store"
 import { toasts } from "../../lib/toasts"
 import { SearchInput } from "../../components/SearchInput"
-import { Switch } from "../../components/Switch"
+import { NamesToggle } from "../../components/NamesToggle"
 import frame from "../../shell/Frame.module.css"
 import styles from "./RunningLayout.module.css"
 
@@ -290,12 +290,9 @@ export function RunningLayout() {
 					{groups.length === 0 && shownOrphans.length === 0 && (
 						<p className={frame.empty}>{q ? "No matches." : "No game clients open."}</p>
 					)}
-
-					<div className={styles.namesToggle}>
-						<span>Show character names</span>
-						<Switch checked={names.shown} onChange={(on) => names.set(on)} aria-label="Show character names" />
-					</div>
 				</div>
+
+				<NamesToggle />
 			</aside>
 
 			<main className={frame.panel}>

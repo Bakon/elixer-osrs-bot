@@ -1,0 +1,11 @@
+.toggle {
+	display: flex;
+	flex: none;
+	align-items: center;
+	justify-content: space-between;
+	gap: 8px;
+	height: var(--row-h);
+	padding: 0 8px;
+	color: var(--text-3);
+	font-size: var(--fs-xs);
+}

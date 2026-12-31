@@ -20,19 +20,6 @@
 	flex: none;
 }
 
-/* Under the clients: show the character names in their headers */
-.namesToggle {
-	display: flex;
-	align-items: center;
-	justify-content: space-between;
-	gap: 8px;
-	height: var(--row-h);
-	margin-top: auto;
-	padding: 0 8px;
-	color: var(--text-3);
-	font-size: var(--fs-xs);
-}
-
 .groupEmpty {
 	padding: 2px 8px 2px 26px;
 	color: var(--text-4);
