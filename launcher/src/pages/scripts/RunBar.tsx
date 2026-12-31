@@ -3,8 +3,10 @@ import { useNavigate } from "react-router-dom"
 import { invoke } from "@tauri-apps/api/core"
 import { Check, ChevronDown, Eye, Monitor, Play, RefreshCw } from "lucide-react"
 import { channelManager } from "../../lib/channels"
-import { clientLabel, clients } from "../../lib/clients"
+import { clientDisplay, clientLabel, clients } from "../../lib/clients"
 import { library } from "../../lib/library"
+import { names } from "../../lib/names"
+import { stats } from "../../lib/stats"
 import { useStore } from "../../lib/store"
 import { toasts } from "../../lib/toasts"
 import type { ScriptEx } from "../../lib/types/collection"
@@ -14,6 +16,8 @@ import styles from "./RunBar.module.css"
 // Client picker, refresh, show client and Run, as one unit.
 export function RunBar({ script }: { script: ScriptEx }) {
 	useStore(clients)
+	useStore(names)
+	useStore(stats)
 	const navigate = useNavigate()
 	const [open, setOpen] = useState(false)
 	const [refreshing, setRefreshing] = useState(false)
@@ -104,7 +108,7 @@ export function RunBar({ script }: { script: ScriptEx }) {
 				>
 					<Monitor size={14} />
 					<span className={styles.clientName}>
-						{client ? clientLabel(client) : "Select a client"}
+						{client ? clientDisplay(client) : "Select a client"}
 					</span>
 					<ChevronDown size={12} />
 				</button>
@@ -124,7 +128,7 @@ export function RunBar({ script }: { script: ScriptEx }) {
 											await clients.select(c)
 										}}
 									>
-										<span className={styles.clientName}>{clientLabel(c)}</span>
+										<span className={styles.clientName}>{clientDisplay(c)}</span>
 										{c.pid === client?.pid && <Check size={13} />}
 									</button>
 								</li>
@@ -151,7 +155,7 @@ export function RunBar({ script }: { script: ScriptEx }) {
 			<button
 				className={styles.run}
 				disabled={!canRun}
-				title={client ? `Run on ${clientLabel(client)} (Ctrl+Enter)` : "Select a client first"}
+				title={client ? `Run on ${clientDisplay(client)} (Ctrl+Enter)` : "Select a client first"}
 				onClick={run}
 			>
 				<Play size={12} fill="currentColor" />

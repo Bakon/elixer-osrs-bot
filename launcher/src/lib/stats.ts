@@ -48,6 +48,7 @@ class Stats extends Store {
 	// account is filed under. Names without an entry are an account of their own.
 	accounts: Record<string, string> = {}
 	#open = new Map<number, OpenSession>()
+	#characters = new Map<number, string>() // channel → the name its script last read
 	#store: TauriStore | null = null
 	#heartbeat: ReturnType<typeof setInterval> | null = null
 
@@ -59,6 +60,11 @@ class Stats extends Store {
 		if (this.sessions.length !== sessions.length) void this.#store.set("sessions", this.sessions)
 		this.accounts = ((await this.#store.get("accounts")) as Record<string, string>) ?? {}
 		this.emit()
+	}
+
+	// The character a channel's script runs on, also after it stopped.
+	characterOf(channel: number) {
+		return this.#characters.get(channel)
 	}
 
 	accountOf(name: string) {
@@ -177,6 +183,7 @@ class Stats extends Store {
 	// accounts: from there on it's a run of its own.
 	#character(channel: number, open: OpenSession, name: string) {
 		if (!name || open.session.character === name) return
+		this.#characters.set(channel, name)
 		if (open.session.character) {
 			const { script, title, skill } = open.session
 			this.finish(channel)

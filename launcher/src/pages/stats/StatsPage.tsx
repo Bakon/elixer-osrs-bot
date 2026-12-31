@@ -3,6 +3,7 @@ import { ChevronLeft, ChevronRight, User, X } from "lucide-react"
 import { CATEGORIES } from "../../lib/categories"
 import { Select } from "../../components/Field"
 import { Switch } from "../../components/Switch"
+import { names } from "../../lib/names"
 import { stats, type Session } from "../../lib/stats"
 import { useStore } from "../../lib/store"
 import { library } from "../../lib/library"
@@ -92,10 +93,6 @@ function addSpan(t: Totals, s: Session, from: number, to: number) {
 	}
 }
 
-// Character names stay hidden until asked for, so a screenshot doesn't show
-// them: off each time the launcher starts, kept while it runs.
-let namesShown = false
-
 interface Row {
 	session: Session
 	title: string
@@ -120,6 +117,7 @@ interface Account {
 export function StatsPage() {
 	useStore(stats)
 	useStore(library)
+	useStore(names)
 	const { scripts } = useAppData()
 	const [skill, setSkill] = useState<string | null>(null)
 	const [account, setAccount] = useState<string | null>(null)
@@ -128,11 +126,7 @@ export function StatsPage() {
 	const [allRuns, setAllRuns] = useState(false)
 	const [view, setView] = useState<"overview" | "history">("overview")
 	const [hover, setHover] = useState<{ day: number; rect: DOMRect } | null>(null)
-	const [showNames, setShowNamesState] = useState(namesShown)
-	const setShowNames = (on: boolean) => {
-		namesShown = on
-		setShowNamesState(on)
-	}
+	const showNames = names.shown
 
 	// The heatmap's first column starts on a Monday, 52 weeks before this week.
 	const today = startOfDay(Date.now())
@@ -366,7 +360,7 @@ export function StatsPage() {
 							))}
 							<li className={styles.namesToggle}>
 								<span>Show character names</span>
-								<Switch checked={showNames} onChange={setShowNames} aria-label="Show character names" />
+								<Switch checked={showNames} onChange={(on) => names.set(on)} aria-label="Show character names" />
 							</li>
 						</>
 					)}

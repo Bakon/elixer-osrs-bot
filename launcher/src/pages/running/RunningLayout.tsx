@@ -3,9 +3,13 @@ import { Link, Outlet, useMatch, useNavigate } from "react-router-dom"
 import { invoke, type Channel } from "@tauri-apps/api/core"
 import { Clock, Copy, Monitor, Pause, Play, RotateCcw, Square, X } from "lucide-react"
 import { channelManager } from "../../lib/channels"
+import { clientDisplay, type ClientWindow } from "../../lib/clients"
+import { names } from "../../lib/names"
+import { stats } from "../../lib/stats"
 import { useStore } from "../../lib/store"
 import { toasts } from "../../lib/toasts"
 import { SearchInput } from "../../components/SearchInput"
+import { Switch } from "../../components/Switch"
 import frame from "../../shell/Frame.module.css"
 import styles from "./RunningLayout.module.css"
 
@@ -19,6 +23,8 @@ function getRuntime(start: number, finish: number): string {
 
 export function RunningLayout() {
 	useStore(channelManager)
+	useStore(names)
+	useStore(stats)
 	const navigate = useNavigate()
 
 	const match = useMatch("/running/:slug")
@@ -36,7 +42,7 @@ export function RunningLayout() {
 
 	// Realtime list of open game clients, so they show up (with RSN) even before
 	// a script runs on them.
-	const [liveClients, setLiveClients] = useState<{ pid: number; title: string; name: string }[]>([])
+	const [liveClients, setLiveClients] = useState<ClientWindow[]>([])
 	// Scripts still running from a previous launcher session. No logs — the
 	// pipes died with the old launcher — but they can be seen and stopped.
 	const [orphans, setOrphans] = useState<{ pid: number; script: string }[]>([])
@@ -44,11 +50,7 @@ export function RunningLayout() {
 		let live = true
 		async function refreshClients() {
 			try {
-				const clients = (await invoke("list_clients")) as {
-					pid: number
-					title: string
-					name: string
-				}[]
+				const clients = (await invoke("list_clients")) as ClientWindow[]
 				if (live) setLiveClients(clients)
 			} catch {
 				/* ignore */
@@ -130,32 +132,36 @@ export function RunningLayout() {
 		setTimeout(() => setCopied(false), 1500)
 	}
 
-	// Group running/stopped processes by the client (RSN) they run on. Open
+	// The client a channel runs on: the open window with its PID, else the
+	// window as it was when the script started.
+	const clientOf = (id: number) => {
+		const c = channelManager.channels[id]?.client as ClientWindow | null | undefined
+		if (!c) return undefined
+		return liveClients.find((l) => l.pid === c.pid) ?? c
+	}
+
+	// Group running/stopped processes by the client (PID) they run on. Open
 	// clients without a script yet still appear (as an empty group).
 	const q = search.trim().toLowerCase()
-	const map = new Map<string, { running: number[]; stopped: number[] }>()
-	const ensure = (k: string) => {
-		if (!map.has(k)) map.set(k, { running: [], stopped: [] })
-		return map.get(k)!
+	const map = new Map<string, { title: string; running: number[]; stopped: number[] }>()
+	const ensure = (key: string, title: string) => {
+		if (!map.has(key)) map.set(key, { title, running: [], stopped: [] })
+		return map.get(key)!
 	}
-	if (!q) for (const c of liveClients) ensure(c.title || c.name || "Unknown client")
+	if (!q) for (const c of liveClients) ensure(String(c.pid), clientDisplay(c))
 	for (const id of channelManager.processes) {
 		const e = channelManager.channels[id]
 		if (!e) continue
 		if (q && !e.name.toLowerCase().includes(q)) continue
-		// Client window titles change after login (RSN gets appended), so match
-		// the channel to its live client by PID and group under the live title;
-		// only fall back to the title captured at launch.
-		const pid = (e.client as { pid?: number } | null)?.pid
-		const live = pid ? liveClients.find((c) => c.pid === pid) : undefined
-		const key = live
-			? live.title || live.name || "Unknown client"
-			: e.clientTitle || "Unknown client"
-		const g = ensure(key)
+		const c = clientOf(id)
+		const g = c
+			? ensure(String(c.pid), clientDisplay(c))
+			: ensure(e.clientTitle || "Unknown client", e.clientTitle || "Unknown client")
 		if (e.stopped || e.stopping) g.stopped.push(id)
 		else g.running.push(id)
 	}
-	const groups = [...map.entries()].map(([title, v]) => ({ title, ...v }))
+	const groups = [...map.entries()].map(([key, v]) => ({ key, ...v }))
+	const channelClient = channel ? clientOf(process) : undefined
 	const shownOrphans = orphans.filter((o) => !q || o.script.toLowerCase().includes(q))
 
 	const isRunning = !!channel && !channel.stopped && !channel.stopping
@@ -181,7 +187,7 @@ export function RunningLayout() {
 
 				<div className={`${frame.scroll} ${styles.groups}`}>
 					{groups.map((group) => (
-						<section key={group.title}>
+						<section key={group.key}>
 							<h2 className={styles.groupHead} title={group.title}>
 								<Monitor size={13} />
 								<span className={frame.truncate}>{group.title}</span>
@@ -284,6 +290,11 @@ export function RunningLayout() {
 					{groups.length === 0 && shownOrphans.length === 0 && (
 						<p className={frame.empty}>{q ? "No matches." : "No game clients open."}</p>
 					)}
+
+					<div className={styles.namesToggle}>
+						<span>Show character names</span>
+						<Switch checked={names.shown} onChange={(on) => names.set(on)} aria-label="Show character names" />
+					</div>
 				</div>
 			</aside>
 
@@ -298,10 +309,10 @@ export function RunningLayout() {
 						<h1 className={styles.title} title={channel.name}>
 							{channel.name}
 						</h1>
-						{channel.clientTitle && (
+						{(channelClient || channel.clientTitle) && (
 							<span className={styles.chip} title="Game client">
 								<Monitor size={12} />
-								{channel.clientTitle}
+								{channelClient ? clientDisplay(channelClient) : channel.clientTitle}
 							</span>
 						)}
 						<span className={styles.spacer} />

@@ -1,6 +1,9 @@
 // The open game clients and the one picked to run scripts on. Lives outside
 // the pages so the pick stays put while browsing scripts.
 import { invoke } from "@tauri-apps/api/core"
+import { channelManager } from "./channels"
+import { names } from "./names"
+import { stats } from "./stats"
 import { Store } from "./store"
 
 export interface ClientWindow {
@@ -10,8 +13,27 @@ export interface ClientWindow {
 	title: string
 }
 
+// "RuneLite 12345": the window title without the character name RuneLite puts
+// after it, and the process id, which tells two clients apart.
 export function clientLabel(c: ClientWindow) {
-	return c.title || c.name || "Unknown client"
+	const title = c.title || c.name || "Unknown client"
+	const at = title.indexOf(" - ")
+	return `${at === -1 ? title : title.slice(0, at)} ${c.pid}`
+}
+
+// The label with the character logged in on that client, when names are shown:
+// as a script on it read the name, else from the window title.
+export function clientDisplay(c: ClientWindow) {
+	const label = clientLabel(c)
+	if (!names.shown) return label
+	let name = ""
+	for (const id of channelManager.processes) {
+		const e = channelManager.channels[id]
+		if ((e?.client as ClientWindow | null)?.pid === c.pid) name = stats.characterOf(id) || name
+	}
+	const at = c.title.indexOf(" - ")
+	if (!name && at !== -1) name = c.title.slice(at + 3)
+	return name ? `${label} · ${name}` : label
 }
 
 class Clients extends Store {
