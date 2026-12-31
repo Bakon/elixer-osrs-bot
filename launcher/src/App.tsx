@@ -31,6 +31,7 @@ export function App() {
 			await library.init()
 			await stats.init()
 			await updates.init()
+			updates.announce(library.announcements)
 			const [scripts, simbaPath] = await Promise.all([
 				getData(),
 				invoke<string>("get_executable_path", { exe: "simba" })
@@ -46,6 +47,7 @@ export function App() {
 			}
 			const reload = async () => {
 				const [fresh] = await Promise.all([getData(), library.loadShared()])
+				updates.announce(library.announcements)
 				if (fresh.length > 0) setData((d) => (d ? { ...d, scripts: fresh } : d))
 			}
 			setData({ scripts, simbaPath, reload })

@@ -1,4 +1,11 @@
 {
+	"announcements": [
+		{
+			"id": "giants-foundry-new",
+			"title": "New script: Giants' Foundry",
+			"text": "Makes swords for Kovac: moulds, crucible, heating, cooling and bonuses. Under Minigame."
+		}
+	],
 	"verdicts": {
 		"3cf5d02c-96bf-431d-8e6a-7945087a3f6e": "works",
 		"3d175960-582c-4781-86b6-32bf7e84064d": "works",

@@ -17,6 +17,7 @@ export function Toaster() {
 					data-kind={toast.kind}
 					onMouseEnter={() => toasts.hold(toast.id)}
 					onMouseLeave={() => toasts.release(toast.id)}
+					onClick={toast.kind === "info" ? () => toasts.dismiss(toast.id) : undefined}
 				>
 					<div className={styles.body}>
 						{toast.title && <div className={styles.title}>{toast.title}</div>}

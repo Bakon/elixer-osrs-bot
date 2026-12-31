@@ -28,6 +28,10 @@
 	animation: enter 150ms ease-out;
 }
 
+.toast[data-kind="info"] {
+	cursor: pointer;
+}
+
 .toast[data-kind="error"] {
 	border-left-color: var(--bad);
 }

@@ -3,7 +3,8 @@
 // Shared (runtime/script-library.json, ships with the repo and the release
 // zip): display names, skills, descriptions, images, works/partly broken/broken
 // verdicts with a note on what doesn't work, the scripts disabled for other
-// users and the beta scripts. Every install shows the same catalog;
+// users, the beta scripts and news about new and fixed scripts (each shown
+// once per install, as a toast). Every install shows the same catalog;
 // only the author's install (the runtime inside the git checkout) can edit it.
 //
 // Personal (library.json via the Tauri store, per install): favorites,
@@ -21,6 +22,12 @@ export interface ScriptOverride {
 	image?: string // data URL
 	category?: string // category key from categories.ts
 	also?: string[] // more skills it shows under (category keys)
+}
+
+export interface Announcement {
+	id: string
+	title: string
+	text: string
 }
 
 interface ScriptLibraryFile {
@@ -49,6 +56,7 @@ class Library extends Store {
 	// Beta scripts are in disabled too, so launchers from before beta existed
 	// leave them out; this one shows them to whoever turns beta scripts on.
 	beta: string[] = []
+	announcements: Announcement[] = []
 	author = false
 	#store: TauriStore | null = null
 
@@ -82,6 +90,7 @@ class Library extends Store {
 			this.overrides = shared.overrides ?? {}
 			this.disabled = shared.disabled ?? []
 			this.beta = shared.beta ?? []
+			this.announcements = shared.announcements ?? []
 		} catch (e) {
 			console.error("script-library.json is not valid JSON", e)
 		}
@@ -92,6 +101,7 @@ class Library extends Store {
 		if (!this.author) return
 		const content = JSON.stringify(
 			{
+				announcements: this.announcements,
 				verdicts: sortedRecord(this.verdicts),
 				verdictNotes: sortedRecord(this.verdictNotes),
 				disabled: [...this.disabled].sort(),

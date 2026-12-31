@@ -6,7 +6,9 @@
 import { getVersion } from "@tauri-apps/api/app"
 import { invoke } from "@tauri-apps/api/core"
 import { load as storeLoad, type Store as TauriStore } from "@tauri-apps/plugin-store"
+import type { Announcement } from "./library"
 import { Store } from "./store"
+import { toasts } from "./toasts"
 
 export interface UpdateEntry {
 	at: number
@@ -33,6 +35,7 @@ export interface UpdateReport {
 const MAX_ENTRIES = 200
 const NOTE_MS = 8000
 const JUST_UPDATED_MS = 5_000
+const ANNOUNCE_MS = 5_000
 
 class Updates extends Store {
 	log: UpdateEntry[] = [] // newest first
@@ -44,6 +47,8 @@ class Updates extends Store {
 	justUpdated: "" | "scripts" | "launcher" = "" // what was updated a moment ago
 	note = "" // how the last clicked update went, for a moment
 	noteTone: "ok" | "error" | "" = ""
+	announced: string[] = [] // the announcements already shown
+	#newInstall = false
 	#store: TauriStore | null = null
 
 	async init() {
@@ -52,17 +57,32 @@ class Updates extends Store {
 		this.log = ((await this.#store.get("log")) as UpdateEntry[]) ?? []
 		this.seen = ((await this.#store.get("seen")) as number) ?? 0
 		this.auto = ((await this.#store.get("auto")) as boolean) ?? true
+		this.announced = ((await this.#store.get("announced")) as string[]) ?? []
 
 		// A launcher version this install hasn't run before means it was updated.
 		// A version picked on the Updates page also explains a launcher change.
 		const picked = await this.syncPin()
 		const version = await getVersion().catch(() => "")
 		const last = (await this.#store.get("launcher")) as string | undefined
+		this.#newInstall = !last
 		if (version && last && last !== version && !picked)
 			this.#add({ at: Date.now(), kind: "launcher", version, notes: [] })
 		if (version && last && last !== version) this.#flashUpdated("launcher")
 		if (version && last !== version) void this.#store.set("launcher", version)
 		this.emit()
+	}
+
+	// News that comes with the scripts, each shown once as a toast. A new
+	// install takes what's there already as seen.
+	announce(list: Announcement[]) {
+		if (!this.#store) return
+		const quiet = this.#newInstall
+		this.#newInstall = false
+		const fresh = list.filter((a) => !this.announced.includes(a.id))
+		if (fresh.length === 0) return
+		this.announced = [...this.announced, ...fresh.map((a) => a.id)]
+		void this.#store.set("announced", this.announced)
+		if (!quiet) for (const a of fresh) toasts.info(a.title, a.text, ANNOUNCE_MS)
 	}
 
 	get unseen() {
