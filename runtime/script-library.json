@@ -4,6 +4,11 @@
 			"id": "giants-foundry-new",
 			"title": "New script: Giants' Foundry",
 			"text": "Makes swords for Kovac: moulds, crucible, heating, cooling and bonuses. Under Minigame."
+		},
+		{
+			"id": "blast-furnace-fixed",
+			"title": "Blast Furnace fixed",
+			"text": "Finds the bank and the ore's bank tab every trip, and no longer stops on a misread coffer."
 		}
 	],
 	"verdicts": {
@@ -16,7 +21,7 @@
 		"76a32464-6be0-40df-8ee7-4d1d9c05be6c": "works",
 		"7bc987a4-3f39-4dd1-840a-6c298132db22": "works",
 		"9bc73a97-4b58-47c9-a43a-f20c182fcd86": "works",
-		"a17eeda7-b3e7-4aba-9d9a-cc2d338e41ba": "broken",
+		"a17eeda7-b3e7-4aba-9d9a-cc2d338e41ba": "works",
 		"a3626cb3-395a-4b68-a793-921c8f3c20f0": "works",
 		"b97a7bdf-4d8b-4cfb-ae20-736a5f238c1e": "partial",
 		"cooking": "works",
@@ -116,6 +121,7 @@
 			"title": "Hunter (Kebbits)"
 		},
 		"a17eeda7-b3e7-4aba-9d9a-cc2d338e41ba": {
+			"description": "**What it does:** Makes bars at the Blast Furnace. It withdraws ore and coal from the bank chest, puts them on the conveyor belt, takes the bars from the dispenser and banks them. It checks the melting pot to keep its coal count right, puts coins in the coffer and, below 60 Smithing, pays the foreman.\n\n**Requirements:** Membership and access to the Blast Furnace in Keldagrim. Smithing level for the bar: Bronze 1, Iron 15, Silver 20, Steel 30, Gold 40, Mithril 50, Adamantite 70, Runite 85. Below 60 Smithing: coins in the bank for the foreman (2,500 every 10 minutes). Ore and coal in the bank (copper and tin ore for bronze). Gold: Goldsmith gauntlets. Client: the RuneLite Blast Furnace plugin, because the coffer amount is read from its overlay (wherever it is on the screen).\n\n**Setup:** Start inside the Blast Furnace with the bank closed. To fund the coffer, have coins in your inventory: they are never banked and go into the coffer (it never withdraws coins for the coffer). Below 60 Smithing it pays the foreman from those coins first, and holds on to 2,500 coins or fewer for the next payment instead of putting them in the coffer. Carry or wear Ice gloves (or Smiths gloves (i)) to take bars straight away. With Coal bag on, have the coal bag in the inventory or bank. If the game asks for confirmation when you put ore on the belt, answer it once by hand with 'Yes and don't ask again'.\n\n**Script Settings**\n- **Bar type**: Bronze, Iron, Silver, Steel, Gold, Mithril, Adamantite or Runite. Coal per ore is handled for you (Steel 1, Mithril 2, Adamantite 3, Runite 4; Bronze loads tin the same way). Default: Gold (remembers your last choice).\n- **Coal bag**: fills the coal bag at the bank and empties it on the belt for an extra load of coal per trip (27, or 36 when wearing a Smithing cape or Max cape). Only available for Steel, Mithril, Adamantite and Runite. Default: off (remembers your last choice).\n- **Energy boosts**: drinks the potions it carries as soon as a whole dose fits in the run energy, so they're used up quickly (a stamina potion at most once per 2 minutes), and keeps them together at the front of the inventory. New ones come from the bank once the run energy drops below the level you set. Default: off (remembers your last choice).\n- **Energy potion**: Stamina potion, Energy potion or Super energy. Default: Stamina potion.\n- **Restock below run energy**: Default 20.\n- **Potions per bank visit**: Default 2.\n\n**Features:**\n- Below 60 Smithing: pays the Blast Furnace Foreman 2,500 coins every 10 minutes with his Pay option, taking the coins from the bank shortly before each payment is due. It pays once right at the start, because it cannot see a payment made before it started, and stops paying once you reach 60.\n- Gold: puts on Goldsmith gauntlets before loading ore (withdrawing them if you carry no gloves) and swaps back to Ice gloves before taking bars.\n- Ice gloves in the inventory are put on before taking bars for every bar type.\n- Re-checks the melting pot to resync the coal count when something goes wrong.\n- Zooms out at the start if needed, and checks the zoom again after the camera antiban zooms or after a few missed clicks, so the belt, the dispenser and the bank chest stay clickable.\n- Finds the bank tab with the ore by looking through your tabs the first time, then keeps that tab open.\n- Walks to the dispenser by clicking the floor next to it, and takes the bars with the space bar (now and then with a click).\n- Warns at start if the coffer overlay is not on the screen, but keeps going.\n- The profit in the report subtracts the coffer fee (and the foreman fee below 60 Smithing).\n- Stops when the coffer reads 0, when the bank and collection box (the bank chest's Collect option) are out of ore or coal, or when the bank has no coins left for the foreman, and logs out when it stops.",
 			"title": "Smithing (Blast Furnace)"
 		},
 		"a3626cb3-395a-4b68-a793-921c8f3c20f0": {

@@ -4,6 +4,52 @@
 {$I SRL-T/main.simba}
 {$I WaspLib/main.simba}
 
+procedure TAntiban.Setup(); override;
+begin
+  Self.Skills := [ESkill.SMITHING, ESkill.TOTAL];
+  // Zoomed out, so the belt, the dispenser and the bank chest are on screen
+  // from anywhere in the room.
+  Self.MinZoom := 0;
+  Self.MaxZoom := 10;
+
+  inherited;
+end;
+
+// Where the belt, the dispenser and the bank chest show on screen is worked
+// out from the zoom. A zoom that changed behind the script's back puts the
+// mouse a few tiles off (on the deposit box instead of the bank chest), so it
+// is read from the settings, and set when it's out of range.
+procedure SyncZoom();
+var
+  zoom: Int32;
+begin
+  zoom := Options.GetZoomLevel();
+  if not InRange(zoom, Antiban.MinZoom, Antiban.MaxZoom) then
+  begin
+    Options.SetZoomLevel(Random(Antiban.MinZoom, Antiban.MaxZoom));
+    zoom := Options.GetZoomLevel();
+  end;
+
+  if zoom >= 0 then
+    MM2MS.ZoomLevel := zoom;
+  RSMouseZoom.ZoomLevel := -1;
+end;
+
+// Zooming with the mouse wheel only estimates the new zoom: read it back.
+procedure TAntiban.AdjustZoom(); override;
+begin
+  inherited;
+  SyncZoom();
+end;
+
+// At the zoom it keeps, the whole room is on screen, so walking to or hovering
+// something never needs to zoom. Doing so with the mouse wheel, without reading
+// the zoom back, made it hover beside the dispenser for minutes.
+function TMinimap.SetZoomToPoint(p: TPoint; randomness: Int32 = 0): Boolean; override;
+begin
+  Result := True;
+end;
+
 //YES AND DON'T ASK IT AGAIN when depositing ORES on the belt.
 type
   EBarType = (BRONZE, IRON, SILVER, STEEL, GOLD, MITHRIL, ADAMANTITE, RUNITE);
@@ -12,6 +58,12 @@ var
   CurrentBar: EBarType = EBarType.GOLD;
   UseCoalBag: Boolean = False;
   UseEnergyBoosts: Boolean = False;
+  EnergyItem: TItem = 'Stamina potion(1..4)';
+  RestockBelow: Int32 = 20;
+  EnergyPotions: Int32 = 2;
+
+const
+  ENERGY_POTIONS: TItemArray = ['Stamina potion(1..4)', 'Energy potion(1..4)', 'Super energy(1..4)'];
 
 const
   FOREMAN_FEE  = 2500;
@@ -53,7 +105,7 @@ type
     BarB, OreB, CoalB, GoldGlovesB, CoalBagB: TBankItem;
 
     CoalRatio, LoadedCoal, AvailableSlots, MinEnergy,
-    CoalBagAmount, MaxCoalBag, Attempts: Int32;
+    CoalBagAmount, MaxCoalBag, Attempts, Misses: Int32;
 
     Prices: record
       Ore, Coal, Bar: Int32;
@@ -64,7 +116,6 @@ type
     ForemanTimer: TCountDown;
 
     DispenserWaitTiles: TPointArray;
-    MoneyBounds: TBox;
 
     BarDispenser, MeltingPot, ConveyorBelt, Coffer, BankChest: TGameObjectV2;
     Foreman: TNPCV2;
@@ -150,6 +201,10 @@ begin
   if CurrentBar = EBarType.GOLD then
     Self.ItemList += Self.GoldGloves;
 
+  // Potions with doses left stay in the inventory until they're empty.
+  if UseEnergyBoosts then
+    Self.ItemList += EnergyItem;
+
   if UseCoalBag then
   begin
     Self.ItemList += Self.CoalBag;
@@ -179,18 +234,29 @@ begin
     Self.Fee := 0.02;
 end;
 
-procedure TBlastFurnace.SetMoneyBounds(); //updated bounds 17 August 2024
+// The coffer as the RuneLite Blast Furnace plugin shows it ("Coffer: 212K gp"),
+// wherever its overlay is on the screen. -1 when it can't be found.
+function TBlastFurnace.ReadCoffer(): Int32;
+var
+  area, b: TBox;
+  s: String;
+  mult: Double;
 begin
-  Self.MoneyBounds := InterfaceArea.Bounds;
-  Self.MoneyBounds.Y1 += 48;
-  Self.MoneyBounds.X2 -= 4;
-  Self.MoneyBounds.X1 := Self.MoneyBounds.X2 - 43;
-  Self.MoneyBounds.Y2 := Self.MoneyBounds.Y1 + 53;
-end;
+  Result := -1;
+  area := GetClientBounds();
+  if OCR.LocateText(area, 'Coffer:', FONT_PLAIN_12, TOCRColorFilter.Create([$FFFFFF]), b) < 1 then
+    Exit;
 
-function TBlastFurnace.ContainsOverlay(): Boolean;
-begin
-  Result := SRL.CountColor(CTS0(4148052, 1), Self.MoneyBounds) > 0;    // for some reason has 2 different browns. 4213588 & 4082259, 4148052 the combo and is only present in the overlay
+  s := OCR.Recognize([b.X2 + 2, b.Y1 - 2, Min(b.X2 + 110, area.X2), b.Y2 + 2], TOCRColorFilter.Create([$FFFFFF]), FONT_PLAIN_12);
+  s := s.Before(' gp').Replace(',', '');
+  mult := 1;
+  if s.EndsWith('K') then mult := 1000;
+  if s.EndsWith('M') then mult := 1000000;
+  if mult > 1 then
+    s := Copy(s, 1, Length(s) - 1);
+  Result := Round(StrToFloatDef(s, -1) * mult);
+  if Result < 0 then
+    Result := -1;
 end;
 
 procedure TBlastFurnace.ReSyncPot();
@@ -206,12 +272,18 @@ begin
   progress.TotalProfit -= Round(Self.Fee * Self.TimeRunning.ElapsedTime);
 end;
 
+// After a few misses in a row the zoom is checked again.
+procedure TBlastFurnace.Missed();
+begin
+  Inc(Self.Misses);
+  if Self.Misses < 3 then
+    Exit;
+  Self.Misses := 0;
+  SyncZoom();
+end;
+
 procedure TBlastFurnace.Init(maxActions: UInt32; maxTime: UInt64); override;
 begin
-  Antiban.Skills := [ESkill.SMITHING, ESkill.TOTAL];
-  Antiban.MinZoom := 0;
-  Antiban.MaxZoom := 10;
-
   inherited;
 
   Self.OnReport := @Self.ReportFee;
@@ -253,26 +325,25 @@ begin
   Self.Foreman := NPCs.Get('Blast Furnace Foreman');
 
   Self.SetupVariables();
-  Self.SetMoneyBounds();
 
   Self.HasGloves := (CurrentBar = GOLD) and Inventory.ContainsAny([Self.GoldGloves, Self.IceGloves]);
 
-  // The overlay check is a single exact color in a small fixed box, which
-  // also fails on a proper BF world when the RuneLite Blast Furnace plugin is
-  // off or its overlay was dragged. So: warn, don't terminate. If the overlay
-  // is genuinely absent the coffer can't be read and the script stops later
-  // with an out-of-money reason.
-  if not Self.ContainsOverlay() then
+  if Self.CountMoney() < 0 then
+    Self.DebugLn('WARNING: the coffer is not on the screen. Turn on the RuneLite Blast Furnace plugin; without it the script can''t tell when the coffer runs empty.');
+
+  // Only the potion picked in the settings is used: the bank withdraws a
+  // few of it at a time and they're drunk down to the last dose.
+  if UseEnergyBoosts then
   begin
-    Self.DebugLn('WARNING: Blast Furnace coffer overlay not found. If you are not on an');
-    Self.DebugLn('official Blast Furnace world the script cannot work. If you ARE, enable');
-    Self.DebugLn('the RuneLite Blast Furnace plugin and keep its overlay in the default spot.');
-    Self.DebugLn('Continuing anyway...');
+    EnergyHandler.ConsumableType := EConsumable.ENERGY;
+    EnergyHandler.Name := 'EnergyHandler';
+    EnergyHandler.ConsumableArray := [EnergyHandler.Setup(EnergyItem)];
+    EnergyHandler.IsSetup := True;
+    EnergyHandler.MinInvPoints := 1;
+    EnergyHandler.Amount := EnergyPotions;
   end;
 
-  if UseEnergyBoosts then
-    EnergyHandler.MinInvPoints := 1;
-
+  SyncZoom();
   Self.ForemanTimer.Init(0);
   Self.ReSyncPot();
 end;
@@ -344,22 +415,19 @@ begin
   Result := WaitUntil(not Self.GaugeIsOpen(), 300, 2000);
 end;
 
-function TBlastFurnace.CountMoney(attempt: Int32 = 0): Int32;
+// A tooltip or a menu can be over the overlay for a moment: a few tries.
+function TBlastFurnace.CountMoney(): Int32;
+var
+  i: Int32;
 begin
-  while XPBar.Bounds.Expand(0, 10).Contains(Mouse.Position()) do
+  for i := 1 to 5 do
   begin
-    WriteLn(SRL.LogPrefix(Self.Name), 'Moving mouse out of the XPBar');
-    Mouse.Move(MainScreen.Bounds, True);
-  end;
-
-  Result := SRL.GetItemAmount(Self.MoneyBounds);
-
-  if (Result = 0) and (attempt < 20) then   // increased to 20 attemps to count money
-  begin
+    Result := Self.ReadCoffer();
+    if Result >= 0 then
+      Exit;
     if GameInterface.IsOpen() then
       GameInterface.Close();
     Wait(600);
-    Exit(Self.CountMoney(attempt+1));
   end;
 end;
 
@@ -377,6 +445,20 @@ begin
   end;
 end;
 
+// Waits for the bars with the mouse on the dispenser. A miss doesn't hold it
+// up: it waits without, and the bars are clicked when they're ready.
+procedure TBlastFurnace.HoverDispenser();
+begin
+  if Self.BarDispenser.Hover(0) then
+  begin
+    Self.Misses := 0;
+    Exit;
+  end;
+
+  Self.Missed();
+  Self.WaitBars();
+end;
+
 function TBlastFurnace.WalkOpenBank(): Boolean;
 begin
   if GameInterface.IsOpen() then
@@ -386,8 +468,11 @@ begin
     GameInterface.Close();
   end;
 
-  if Self.BankChest.WalkSelectOption(['Use B']) then
+  if not Self.BankChest.WalkSelectOption(['Use B']) then
+    Self.Missed()
+  else
   begin
+    Self.Misses := 0;
     if Inventory.ContainsItem(Self.Bar) then
       Inventory.MouseItem(Self.Bar)
     else if Inventory.ContainsItem(Self.CoalBag) then
@@ -395,6 +480,32 @@ begin
 
     Minimap.WaitMoving();
     Result := WaitUntil(GameInterface.IsOpen(), 300, 6000) and (Bank.IsOpen() or BankPin.IsOpen());
+  end;
+end;
+
+// Opens the bank tab the item is in. The first time it looks through the
+// tabs; after that the bank opens on that tab by itself. A search doesn't work
+// well here: "gold" lists a page of other gold items before the ore.
+function TBlastFurnace.ShowInBank(item: TItem): Boolean;
+var
+  tab, cached: Int32;
+begin
+  if Bank.ContainsItem(item) then
+    Exit(True);
+
+  cached := Bank._GetCachedPosition(item).Tab;
+  if (cached > 0) and Bank.OpenTab(cached) and WaitUntil(Bank.ContainsItem(item), 100, 800) then
+    Exit(True);
+
+  for tab := 1 to Bank.CountTabs() do
+  begin
+    if (tab = cached) or not Bank.OpenTab(tab) then
+      Continue;
+    if WaitUntil(Bank.ContainsItem(item), 100, 800) then
+    begin
+      Bank._CachePosition(item, [tab, Bank.GetScrollPosition()]);
+      Exit(True);
+    end;
   end;
 end;
 
@@ -475,10 +586,16 @@ begin
   XPBar.EarnedXP(); //Reset xp cache.
   Self.DispenserFull := False;
 
-  if Self.ConveyorBelt.WalkSelectOption(['Put-ore']) then
+  if not Self.ConveyorBelt.WalkSelectOption(['Put-ore']) then
+    Self.Missed()
+  else
   begin
+    Self.Misses := 0;
     Minimap.WaitMoving();
-    Result := WaitUntil((newCount := Inventory.Count()) < 3, 300, 6000);
+    // Gloves, a coal bag and energy potions stay behind: done once the ore
+    // and coal are gone.
+    Result := WaitUntil(not Inventory.ContainsAny([Self.Ore, Self.Coal]), 300, 6000);
+    newCount := Inventory.Count();
     if Result then count := count - newCount;
   end;
 end;
@@ -542,13 +659,33 @@ begin
   until timeout.IsFinished() or (not moving and countdown.IsFinished()) or not Minimap.HasFlag();
 end;
 
+// Clicks the floor next to the dispenser on the main screen, and the minimap
+// when no free floor tile shows there.
 function TBlastFurnace.WalkDispenser(): Boolean;
 var
   p: TPoint;
+  tile: TRectangle;
+  i: Int32;
 begin
-  p := Map.Map2MM(Self.DispenserWaitTiles.RandomValue());
+  Result := False;
+  for i := 1 to 3 do
+  begin
+    p := Map.Map2MM(Self.DispenserWaitTiles.RandomValue());
+    tile := Minimap.GetTileMS(p);
+    if not MainScreen.IsVisible(tile.Mean()) then
+      Continue;
 
-  Result := Map.Walker.Click(p, 2);
+    Mouse.Move(tile);
+    if not MainScreen.IsUpText('Walk here') then
+      Continue;
+
+    Mouse.Click(MOUSE_LEFT);
+    Result := True;
+    Break;
+  end;
+
+  if not Result then
+    Result := Map.Walker.Click(p, 2);
 
   if Inventory.ContainsItem(Self.IceGloves) then
     Inventory.MouseItem(Self.IceGloves);
@@ -560,7 +697,12 @@ var
   upText: String;
 begin
   Self.DispenserFull := False;
-  if not Self.BarDispenser.WalkHover() then Exit;
+  if not Self.BarDispenser.WalkHover() then
+  begin
+    Self.Missed();
+    Exit;
+  end;
+  Self.Misses := 0;
 
   upText := MainScreen.GetUpText();
 
@@ -606,8 +748,9 @@ var
 begin
   i := High(Make.GetItemButtons());
 
-  if Make.Select(i, Make.QUANTITY_ALL, Antiban.BioDice(EBioBehavior.KEYBOARD_CHAT_CHANCE)) then
-    Result := WaitUntil(Inventory.IsFull(), 300, 5000);
+  // The keyboard most of the time, a click on the button now and then.
+  if Make.Select(i, Make.QUANTITY_ALL, not SRL.Dice(12)) then
+    Result := WaitUntil(Inventory.ContainsItem(Self.Bar), 300, 5000);
 
   if Result then
   begin
@@ -627,7 +770,57 @@ begin
     Exit;
 
   if WaitUntil(not Inventory.IsSlotUsed(slot), 300, 2400) then
-    Self.BarDispenser.Hover();
+    Self.BarDispenser.Hover(0);
+end;
+
+// A stamina potion is drunk at most once per its 2 minutes: drinking waits
+// that out, which would stall the run.
+function TBlastFurnace.CanDrink(): Boolean;
+begin
+  Result := (EnergyHandler.Delay.Length = 0) or EnergyHandler.Delay.IsFinished();
+end;
+
+// Below this, the bank visit brings new potions.
+function TBlastFurnace.NeedsEnergy(): Boolean;
+begin
+  Result := UseEnergyBoosts and (Minimap.GetRunEnergy() < RestockBelow);
+end;
+
+// The potions it carries are drunk as soon as a whole dose fits, so they are
+// used up quickly and free their slots.
+function TBlastFurnace.ShouldDrink(): Boolean;
+begin
+  Result := UseEnergyBoosts and Self.CanDrink() and
+            (Minimap.GetRunEnergy() <= 100 - EnergyHandler.ConsumableArray[0].Points) and
+            Inventory.ContainsItem(EnergyItem);
+end;
+
+procedure TBlastFurnace.DrinkEnergy();
+var
+  potions, empty: TIntegerArray;
+  last: Int32;
+begin
+  if not Inventory.Consume(EConsumable.ENERGY) then
+    Exit;
+
+  // Like a player, it keeps the potions together at the front: one behind a
+  // slot that just emptied moves into it.
+  empty := Inventory.GetEmptySlots();
+  if (empty = []) or not Inventory.FindItems([EnergyItem], potions) then
+    Exit;
+  last := potions.Max();
+  if empty.Min() < last then
+    if Inventory.Drag(last, empty.Min()) then
+      WaitUntil(Inventory.IsSlotUsed(empty.Min()), 100, 1200);
+end;
+
+function TBlastFurnace.WithdrawEnergy(): Boolean;
+begin
+  Result := Bank.WithdrawConsumable(EConsumable.ENERGY);
+  if Result or Bank.ContainsItem(EnergyHandler.ConsumableArray[0].BankItem) then
+    Exit;
+  Self.DebugLn('No ' + ToStr(EnergyItem).Before('(') + ' left in the bank: carrying on without.');
+  UseEnergyBoosts := False;
 end;
 
 function TBlastFurnace.EnableRun(): Boolean;
@@ -732,14 +925,13 @@ end;
 function TBlastFurnace.AddMoney(): Boolean;
 var
   query: String;
-  currentMoney, totalMoney: Int32;
+  totalMoney: Int32;
   letters: TCharArray;
   letter: Char;
 begin
   query := Chat.GetQuery();
   if not ('Deposit how' in query) then Exit;
 
-  currentMoney := Self.CountMoney();
   totalMoney := query.Before(',').ExtractNumber(0);
 
   case totalMoney of
@@ -754,7 +946,7 @@ begin
   totalMoney := Random(totalMoney, 999);
 
   if Chat.AnswerQuery('Deposit how', ToString(totalMoney) + letter, 3000) then
-    Result := WaitUntil(currentMoney < Self.CountMoney(), 300, 5000);
+    Result := WaitUntil(not Inventory.ContainsItem('Coins'), 300, 5000);
 end;
 
 function TBlastFurnace.ForemanCoinsNeeded(): Boolean;
@@ -857,14 +1049,12 @@ begin
           Exit(EBFState.DEPOSIT_COAL);
         end;
 
-        if UseEnergyBoosts then
+        if Self.NeedsEnergy() then
         begin
-          if (Minimap.GetRunEnergy() < Self.MinEnergy) and not Minimap.HasStamina() then
-          begin
-            if Inventory.ContainsConsumable(EConsumable.ENERGY) then
-              Exit(EBFState.DRINK_ENERGY);
+          if not Inventory.ContainsItem(EnergyItem) then
             Exit(EBFState.WITHDRAW_ENERGY);
-          end;
+          if Self.CanDrink() then
+            Exit(EBFState.DRINK_ENERGY);
         end;
 
         if Inventory.ContainsRandomItems(Self.ItemList) then
@@ -888,9 +1078,6 @@ begin
         if CurrentBar in [EBarType.BRONZE, EBarType.STEEL, EBarType.MITHRIL, EBarType.ADAMANTITE, EBarType.RUNITE] then
           Exit(EBFState.WITHDRAW_COAL);
       end;
-
-      if UseEnergyBoosts and not Minimap.HasStamina() and Inventory.ContainsConsumable(EConsumable.ENERGY) then
-        Exit(EBFState.DRINK_ENERGY);
 
       if Self.OutOfSync then
       begin
@@ -943,19 +1130,11 @@ begin
     if not ('coal bag' in Chat.GetChat()) then Exit(EBFState.HANDLE_CHAT);
   end;
 
-  if (Minimap.GetRunEnergy() >= Self.MinEnergy) then
-  begin
-    if not Minimap.IsRunEnabled()  then
-      Exit(EBFState.ENABLE_RUN);
-  end
-  else if UseEnergyBoosts then
-  begin
-    if not Inventory.ContainsConsumable(EConsumable.ENERGY) then
-      Exit(EBFState.OPEN_BANK);
+  if Self.ShouldDrink() then
+    Exit(EBFState.DRINK_ENERGY);
 
-    if not Minimap.HasStamina() then
-      Exit(EBFState.DRINK_ENERGY);
-  end;
+  if (Minimap.GetRunEnergy() >= Self.MinEnergy) and not Minimap.IsRunEnabled() then
+    Exit(EBFState.ENABLE_RUN);
 
   if Self.NeedsForeman and Self.ForemanTimer.IsFinished() then
   begin
@@ -1012,9 +1191,7 @@ begin
     Exit(EBFState.OPEN_BANK);
   end;
 
-  // No mid-run BAD_WORLD exit: a missing overlay surfaces as an unreadable
-  // coffer (OUT_OF_MONEY) with its own clear stop reason.
-
+  // Only a coffer that reads 0 stops it; one that can't be found doesn't.
   if (Self.CountMoney() = 0) then
     Exit(EBFState.OUT_OF_MONEY);
 
@@ -1051,11 +1228,19 @@ begin
 
       EBFState.OPEN_BANK: Self.WalkOpenBank();
 
-      EBFState.WITHDRAW_ORE:      Self.Withdraw(Self.OreB);
-      EBFState.WITHDRAW_COAL:     Self.Withdraw(Self.CoalB);
+      EBFState.WITHDRAW_ORE:
+      begin
+        Self.ShowInBank(Self.Ore);
+        Self.Withdraw(Self.OreB);
+      end;
+      EBFState.WITHDRAW_COAL:
+      begin
+        Self.ShowInBank(Self.Coal);
+        Self.Withdraw(Self.CoalB);
+      end;
       EBFState.WITHDRAW_GLOVES:   Self.WithdrawTool(Self.GoldGlovesB);
       EBFState.WITHDRAW_COAL_BAG: Self.WithdrawTool(Self.CoalBagB);
-      EBFState.WITHDRAW_ENERGY:   Bank.WithdrawConsumable(EConsumable.ENERGY);
+      EBFState.WITHDRAW_ENERGY:   Self.WithdrawEnergy();
       EBFState.WITHDRAW_COINS:
         if not Self.WithdrawCoins() and (Bank.CountItemStack('Coins') < 1) then
         begin
@@ -1090,12 +1275,12 @@ begin
       EBFState.EQUIP_ICE_GLOVES: Self.EquipIceGloves();
 
       EBFState.ENABLE_RUN: Self.EnableRun();
-      EBFState.DRINK_ENERGY: Inventory.Consume(EConsumable.ENERGY);
+      EBFState.DRINK_ENERGY: Self.DrinkEnergy();
 
       EBFState.LOAD_ORE: Self.LoadOre();
       EBFState.LOAD_COAL: Self.LoadCoal();
       EBFState.WALK_DISPENSER: Self.WalkDispenser();
-      EBFState.HOVER_DISPENSER: Self.BarDispenser.Hover();
+      EBFState.HOVER_DISPENSER: Self.HoverDispenser();
       EBFState.WAIT_BARS: Self.WaitBars();
       EBFState.GET_BARS, EBFState.GET_BARS_RESYNC: Self.GetBars();
 
@@ -1107,7 +1292,7 @@ begin
 
       EBFState.OUT_OF_MONEY:
       begin
-        Self.DebugLn('Stopping: could not read coins in the coffer overlay (out of money, or the overlay is missing/moved).');
+        Self.DebugLn('Stopping: the coffer is empty.');
         Break;
       end;
 
@@ -1140,6 +1325,8 @@ type
   TBlastFurnaceConfig = record(TScriptForm)
     BarSelector: TLabeledCombobox;
     CoalBagCheckbox, EnergyBoostsCheckbox: TLabeledCheckBox;
+    EnergySelector: TLabeledCombobox;
+    RestockBelowEdit, PotionsEdit: TLabeledEdit;
     Config: TConfigJSON;
   end;
 
@@ -1148,10 +1335,16 @@ begin
   CurrentBar      := EBarType(Self.BarSelector.getItemIndex());
   UseCoalBag      := Self.CoalBagCheckbox.IsChecked();
   UseEnergyBoosts := Self.EnergyBoostsCheckbox.IsChecked();
+  EnergyItem      := ENERGY_POTIONS[Max(0, Self.EnergySelector.GetItemIndex())];
+  RestockBelow    := EnsureRange(StrToIntDef(Self.RestockBelowEdit.GetText(), 20), 1, 99);
+  EnergyPotions   := EnsureRange(StrToIntDef(Self.PotionsEdit.GetText(), 2), 1, 10);
 
   Self.Config.Put('bar', Ord(CurrentBar));
   Self.Config.Put('coal_bag', UseCoalBag);
   Self.Config.Put('energy_boosts', UseEnergyBoosts);
+  Self.Config.Put('energy_potion', Self.EnergySelector.GetItemIndex());
+  Self.Config.Put('drink_below', RestockBelow);
+  Self.Config.Put('energy_potions', EnergyPotions);
 
   if not Self.CoalBagCheckbox.CheckBox.getEnabled() then
     UseCoalBag := False;
@@ -1222,6 +1415,46 @@ begin
       SetChecked(Self.Config.GetBoolean('energy_boosts'))
     else
       SetChecked(UseEnergyBoosts);
+  end;
+
+  with Self.EnergySelector do
+  begin
+    Create(tab);
+    SetCaption('Energy potion:');
+    SetLeft(Self.BarSelector.GetLeft());
+    SetTop(Self.BarSelector.GetBottom() + TControl.AdjustToDPI(15));
+    SetStyle(csDropDownList);
+    AddItemArray(['Stamina potion', 'Energy potion', 'Super energy']);
+    if Self.Config.Has('energy_potion') then
+      SetItemIndex(Self.Config.GetInt('energy_potion'))
+    else
+      SetItemIndex(0);
+  end;
+
+  with Self.RestockBelowEdit do
+  begin
+    Create(tab);
+    SetCaption('Restock below run energy:');
+    SetToolTip('Takes new potions at the bank when the run energy is under this. The ones it carries are drunk as soon as a dose fits');
+    SetLeft(Self.EnergySelector.GetRight() + TControl.AdjustToDPI(10));
+    SetTop(Self.EnergySelector.GetTop());
+    if Self.Config.Has('drink_below') then
+      SetText(ToStr(Self.Config.GetInt('drink_below')))
+    else
+      SetText(ToStr(RestockBelow));
+  end;
+
+  with Self.PotionsEdit do
+  begin
+    Create(tab);
+    SetCaption('Potions per bank visit:');
+    SetToolTip('Taken from the bank when none are left in the inventory');
+    SetLeft(Self.RestockBelowEdit.GetRight() + TControl.AdjustToDPI(10));
+    SetTop(Self.EnergySelector.GetTop());
+    if Self.Config.Has('energy_potions') then
+      SetText(ToStr(Self.Config.GetInt('energy_potions')))
+    else
+      SetText(ToStr(EnergyPotions));
   end;
 
   Self.CreateAntibanManager();
