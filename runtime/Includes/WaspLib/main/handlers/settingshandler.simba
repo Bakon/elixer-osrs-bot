@@ -141,13 +141,8 @@ begin
     Exit;
   end;
 
-  // osrs-bot: also accept the suite's own "Bare" profile.
-  if ((Length(activeName) <> 8) and (LowerCase(activeName) <> 'bare')) or (LowerCase(activeName) = 'default') then
-  begin
-    Self.DebugLn('FindActiveProfile -> Active profile does not appear to be an Elixer profile, skipping:' + activeName);
-    Exit;
-  end;
-
+  // osrs-bot: whatever profile is active gets checked, by any name: users
+  // rename the imported Bare profile, and GPU breaks a script in any profile.
   Self.DebugLn('FindActiveProfile -> Active profile identified: ' + activeName);
 
   if not FileExists(path + DirectorySeparator + candidateFile) then
