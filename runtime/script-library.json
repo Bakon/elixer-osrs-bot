@@ -1,6 +1,11 @@
 {
 	"announcements": [
 		{
+			"id": "slayer-moonlight-moth-mix",
+			"title": "Slayer: Moonlight moth mixes",
+			"text": "The Slayer script now drinks Moonlight moth mixes to restore prayer."
+		},
+		{
 			"id": "giants-foundry-new",
 			"title": "New script: Giants' Foundry",
 			"text": "Makes swords for Kovac: moulds, crucible, heating, cooling and bonuses. Under Minigame."

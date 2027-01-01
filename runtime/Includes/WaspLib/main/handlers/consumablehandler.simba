@@ -220,6 +220,9 @@ Global handler variables. This handlers are the ones responsible for handling co
   RangingBoostHandler:  TConsumableHandler;
   MagicBoostHandler:    TConsumableHandler;
 
+  // osrs-bot: when anything was last eaten or drunk
+  LastConsumeTime: UInt64;
+
   CONSUMABLE_HANDLER_ARRAY: array [EConsumable] of PConsumableHandler := [
     @FoodHandler, @PrayerHandler, @EnergyHandler, @PoisonHandler,
     @AntifireHandler, @BoostHandler, @StrengthBoostHandler, @AttackBoostHandler,
@@ -341,6 +344,7 @@ var
   startingPoints: Int32;
   trashSlots: TIntegerArray;
   slotBox: TBox;
+  dose, item: TItem;
 begin
   consumableHandler := TConsumableHandler.GetHandler(consumableType);
   if not consumableHandler^.IsSetup then
@@ -367,10 +371,26 @@ begin
     while not consumableHandler^.Delay.IsFinished() do
       Wait(50, 100);
   slotBox := Self.GetSlotBox(slots[0]);
+
+  // osrs-bot: the dose in the slot, to see whether the click drank it
+  dose := '';
+  if not (consumableType in [EConsumable.FOOD, EConsumable.PRAYER, EConsumable.ENERGY]) then
+    for item in foundConsumables[0].Item.GetArray() do
+      if Self.Items.IndicesOf([item]).Contains(slots[0]) then
+      begin
+        dose := item;
+        Break;
+      end;
+
+  // osrs-bot: the game ignores a second eat or drink within 3 ticks (1.8s)
+  if GetTickCount() < LastConsumeTime + 1800 then
+    Wait(LastConsumeTime + 1800 - GetTickCount() + Random(50, 250));
+
   Result := Self.ClickSlot(slots[0], ['Eat', 'Drink', 'Invigorate']);
 
   if Result then
   begin
+    LastConsumeTime := GetTickCount();
     case consumableType of
       EConsumable.FOOD:
         Result := WaitUntil(startingPoints < Minimap.GetHPLevel(), 100, 3000);
@@ -379,20 +399,26 @@ begin
       EConsumable.ENERGY:
         Result := WaitUntil(startingPoints < Minimap.GetRunEnergy(), 100, 3000);
       else
-        Result := (SRL.PercentShift(slotBox, 150) >= 25);
+        // osrs-bot: a potion clicked right after another one isn't drunk; only a
+        // dose that left its slot counts
+        Result := (dose <> '') and WaitUntil(not Self.Items.IndicesOf([dose]).Contains(slots[0]), 100, 2400);
     end;
 
-    consumableHandler^.Delay.Init(foundConsumables[0].Timer);
-
-    if foundConsumables[0].Timer > 0 then
+    // osrs-bot: a missed boost leaves its timers alone, so it's tried again right away
+    if Result or (consumableType in [EConsumable.FOOD, EConsumable.PRAYER, EConsumable.ENERGY]) then
     begin
-      if consumableHandler^.Timer.Length <> foundConsumables[0].Timer then
-        consumableHandler^.Timer.Setup(foundConsumables[0].Timer);
+      consumableHandler^.Delay.Init(foundConsumables[0].Timer);
 
-      if consumableType = EConsumable.ANTI_FIRE then
-        consumableHandler^.Timer.Restart(Random(-50000, -20000))
-      else
-        consumableHandler^.Timer.Restart(Random(-3000, 3000));
+      if foundConsumables[0].Timer > 0 then
+      begin
+        if consumableHandler^.Timer.Length <> foundConsumables[0].Timer then
+          consumableHandler^.Timer.Setup(foundConsumables[0].Timer);
+
+        if consumableType = EConsumable.ANTI_FIRE then
+          consumableHandler^.Timer.Restart(Random(-50000, -20000))
+        else
+          consumableHandler^.Timer.Restart(Random(-3000, 3000));
+      end;
     end;
 
     TotalConsumableCost += foundConsumables[0].Cost;

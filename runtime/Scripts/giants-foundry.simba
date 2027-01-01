@@ -29,11 +29,9 @@ type
     Found: Boolean;
     Origin, LastOrigin: TPoint;
     Heat, Progress, Sections, BlockWidth: Int32;
+    Current: Int32;
     Tool: ETool;
     HeatRight, Bonus: Boolean;
-    // The game said the section before this one is done: right on a section's
-    // edge the arrow can still read as the old one.
-    MinSection: Int32;
   end;
 
   TFoundry = record(TBaseScript)
@@ -361,9 +359,40 @@ begin
     end;
 end;
 
+// The stage Easy Giants' Foundry's panel names, by the colour it writes it in.
+function THud.PanelTool(): ETool;
+var
+  b, row: TBox;
+  tpa: TPointArray;
+begin
+  if OCR.LocateText(MainScreen.Bounds, 'Stage', FONT_PLAIN_12, TOCRColorFilter.Create([$FFFFFF]), b) < 0.9 then
+    Exit(TOOL_NONE);
+  row := InScreen(Box(b.X2 + 4, b.Y1 - 2, b.X2 + 130, b.Y2 + 2));
+  if SRL.FindColors(tpa, CTS0(EGF_RED), row) > 20 then Exit(TOOL_HAMMER);
+  if SRL.FindColors(tpa, CTS0(EGF_ORANGE), row) > 20 then Exit(TOOL_GRIND);
+  if SRL.FindColors(tpa, CTS0(EGF_GREEN), row) > 20 then Exit(TOOL_POLISH);
+  Result := TOOL_NONE;
+end;
+
+// The section being worked. Right on a section's edge the arrow can be a pixel
+// off either way, so the stage the plugin's panel names settles it.
+function THud.FindSection(): Int32;
+var
+  tool: ETool;
+begin
+  Result := EnsureRange(Self.Progress * Self.Sections div 1000, 0, Self.Sections - 1);
+  tool := Self.PanelTool();
+  if (tool = TOOL_NONE) or (Self.SectionTool(Result) = tool) then
+    Exit;
+  if Self.SectionTool(Result + 1) = tool then
+    Inc(Result)
+  else if Self.SectionTool(Result - 1) = tool then
+    Dec(Result);
+end;
+
 function THud.Section(): Int32;
 begin
-  Result := Max(Self.Progress * Self.Sections div 1000, Self.MinSection);
+  Result := Self.Current;
 end;
 
 function THud.Read(): Boolean;
@@ -387,6 +416,7 @@ begin
   Self.LastOrigin := Self.Origin;
   Self.Heat := EnsureRange(Self.ToScale(hx), 0, 1000);
   Self.Progress := EnsureRange(Self.ToScale(px), 0, 1000);
+  Self.Current := Self.FindSection();
 
   Self.Tool := Self.SectionTool(Self.Section());
 
@@ -444,9 +474,6 @@ begin
     if line.Contains('too damaged') then Self.Ruined := True;
     if line.Contains('too hot to pick') or line.Contains('still molten') then Self.TooHot := True;
     if line.Contains('free your hands') then Self.HandsFull := True;
-    // Working a section that is already done: the next one has started.
-    if line.Contains('overwork') then
-      Self.Hud.MinSection := Max(Self.Hud.MinSection, Self.Hud.Progress * Self.Hud.Sections div 1000 + 1);
   end;
 
   Self.ChatLines := lines;
@@ -1381,7 +1408,6 @@ begin
   Self.Finished := False;
   Self.Ruined := False;
   Self.Hud.Found := False;
-  Self.Hud.MinSection := 0;
   XPBar.Read();
   Result := True;
 end;

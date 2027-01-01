@@ -593,10 +593,16 @@ end;
 
 
 function TCombatHandler.Terminate(): Boolean;
+var
+  cape: TItem;
 begin
   if not MainScreen.FindGrave() then
   begin
-    Magic.CastSpell(ESpell.VARROCK_TELEPORT);
+    // osrs-bot: no Varrock Teleport to cast: a construction cape's Tele to POH
+    if not Magic.CastSpell(ESpell.VARROCK_TELEPORT) then
+      for cape in ['Construct. cape(t)', 'Construct. cape'] do
+        if Inventory.ContainsItem(cape) and Inventory.ClickItem(cape, 'Tele to POH') then
+          Break;
     Wait(10000);
   end;
 
