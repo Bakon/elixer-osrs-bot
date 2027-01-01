@@ -40,6 +40,7 @@ Type
     PayDirtLimit,
     FailCount,MsgCount,
     PrevCount,SackMod,
+    SackFails,
     ActionLimit           : Int32;
     ShutdownTime          : Int64;
     PrevZone              : TZone;
@@ -1461,11 +1462,20 @@ begin
     Inc(Self.FailCount);
     if DEBUGMODE then
       Self.WriteMsg('Ore sack clicked but never took ores');
+
+    Inc(Self.SackFails);
+    if Self.SackFails >= 3 then
+    begin
+      Self.WriteMsg('Searched the ore sack 3 times without getting ores, stopping');
+      Logout.ClickLogout();
+      TerminateScript('Ore sack never gave ores');
+    end;
     Exit;
   end else
   begin
     Self.FailCount := 0;
     Self.SackMod   := 0;
+    Self.SackFails := 0;
   end;
 end;
 

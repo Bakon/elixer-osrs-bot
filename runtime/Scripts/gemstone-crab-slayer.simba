@@ -1111,6 +1111,7 @@ begin
   breakMs := countdown.TimeRemaining();
 
   WriteLn(SRL.LogPrefix('Script'), 'Taking a break for ' + SRL.MsToTime(countdown.TimeRemaining(), TIME_FORMAL));
+  WriteLn('##elixer-stat break-start');
 
   if GemStoneCrabBot.UseQuickPrayers and Minimap.IsPrayerEnabled() then
   begin
@@ -1163,6 +1164,7 @@ begin
   end;
 
   WriteLn(SRL.LogPrefix('Script'), 'Break finished');
+  WriteLn('##elixer-stat break-end');
 
   // Real break length (incl. the idle-logout wait) for the progress report,
   // like the library's TakeBreak.
