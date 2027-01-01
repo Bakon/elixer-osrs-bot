@@ -31,6 +31,9 @@ type
     Heat, Progress, Sections, BlockWidth: Int32;
     Tool: ETool;
     HeatRight, Bonus: Boolean;
+    // The game said the section before this one is done: right on a section's
+    // edge the arrow can still read as the old one.
+    MinSection: Int32;
   end;
 
   TFoundry = record(TBaseScript)
@@ -62,6 +65,13 @@ type
 
     Swords: Int32;
     LookArounds: Int32;
+    WithdrawFails, SeenOut: Int32;
+    // The bank tab each metal is in, -1 until a search found it.
+    BarTabs: TIntegerArray;
+    // Poured into the jig, or the jig already had a preform: that comes out next.
+    Poured: Boolean;
+    PouredAt: UInt64;
+    PickUpTries: Int32;
     BankChest: TGameObjectV2;
     Kovac: TNPCV2;
   end;
@@ -89,6 +99,9 @@ const
   HUD_WHITE = $FFFFFF;
   HUD_GOLD = $03D7FC;
 
+  // The Foundry's warnings in the chat ("too damaged", "overwork").
+  CHAT_FOUNDRY_RED = $190AE0;
+
   // Easy Giants' Foundry's default highlight colours, and the darker shade a
   // highlight takes under the mouse.
   EGF_GREEN = $46F037;
@@ -107,6 +120,8 @@ const
   EGF_TOLERANCE_WARM = 20;
 
   MOULD_TITLE = $1F98FF;
+  MOULD_CHOSEN = $1F98FF;    // the frame around a chosen part
+  MOULD_TAB_EDGE = $516472;  // the edge between a closed tab and the list
 
   // Per action: heat change and progress, on the bars' 0-1000 scale.
   HEAT_PER_ACTION: array [ETool] of Int32 = [0, -25, 15, -17];
@@ -348,7 +363,7 @@ end;
 
 function THud.Section(): Int32;
 begin
-  Result := Self.Progress * Self.Sections div 1000;
+  Result := Max(Self.Progress * Self.Sections div 1000, Self.MinSection);
 end;
 
 function THud.Read(): Boolean;
@@ -389,7 +404,7 @@ var
 begin
   SetLength(Result, CHAT_INPUT_LINE);
   for i := 0 to CHAT_INPUT_LINE - 1 do
-    Result[i] := Chat.GetMessage(i);
+    Result[i] := Chat.GetMessage(i, CHAT_MESSAGE_COLORS + [CHAT_FOUNDRY_RED]);
 end;
 
 // Raises the flags for game messages that arrived since the last look.
@@ -429,6 +444,9 @@ begin
     if line.Contains('too damaged') then Self.Ruined := True;
     if line.Contains('too hot to pick') or line.Contains('still molten') then Self.TooHot := True;
     if line.Contains('free your hands') then Self.HandsFull := True;
+    // Working a section that is already done: the next one has started.
+    if line.Contains('overwork') then
+      Self.Hud.MinSection := Max(Self.Hud.MinSection, Self.Hud.Progress * Self.Hud.Sections div 1000 + 1);
   end;
 
   Self.ChatLines := lines;
@@ -849,6 +867,17 @@ begin
 
   Mouse.Click(MOUSE_LEFT);
   Result := MainScreen.DidRedClick();
+  // A click that didn't take: once more right away from just beside it. Walking
+  // off to look for the place again leaves the heat running for seconds.
+  if not Result then
+  begin
+    Mouse.Move(Mouse.Position(), 3, True);
+    if MainScreen.IsUpText(PlaceUpText(place), 150) then
+    begin
+      Mouse.Click(MOUSE_LEFT);
+      Result := MainScreen.DidRedClick();
+    end;
+  end;
 
   Self.AimFor := PLACE_NONE;
   Self.Aimed := False;
@@ -1138,10 +1167,12 @@ begin
       Exit(True);
 end;
 
-// Deposits everything and takes 14 bars of each metal.
+// Deposits everything and takes 14 bars of each metal. A withdraw that fails
+// is tried again on the next loop; the run only ends when the bank shows
+// fewer bars than needed twice in a row.
 function TFoundry.Restock(): Boolean;
 var
-  i, amount: Int32;
+  i, t, amount, need, left: Int32;
 begin
   Self.SetAction('Banking');
   if not (Bank.IsOpen() or BankPin.IsOpen()) then
@@ -1166,11 +1197,45 @@ begin
     amount := 14;
     if Self.Metals[1] = Self.Metals[0] then
       amount := 28;
-    if not Bank.WithdrawItem([Self.Metals[i], amount, False], True) or
-       not WaitUntil(Inventory.CountItem(Self.Metals[i]) >= amount, 100, 4000) then
+    need := amount - Inventory.CountItem(Self.Metals[i]);
+    if need <= 0 then
+      Continue;
+    // Straight to the tab the bars are in, found once with a search, instead
+    // of the library going through the whole bank for it.
+    if Length(Self.BarTabs) <> Length(Self.Metals) then
+    begin
+      SetLength(Self.BarTabs, Length(Self.Metals));
+      for t := 0 to High(Self.BarTabs) do
+        Self.BarTabs[t] := -1;
+    end;
+    if Self.BarTabs[i] < 0 then
+      Self.BarTabs[i] := Bank.FindItemTab(Self.Metals[i], True)
+    else if Bank.GetCurrentTab() <> Self.BarTabs[i] then
+      Bank.OpenTab(Self.BarTabs[i]);
+    if Bank.WithdrawItem([Self.Metals[i], need, False], True) and
+       WaitUntil(Inventory.CountItem(Self.Metals[i]) >= amount, 100, 4000) then
+      Continue;
+
+    if ChooseOption.IsOpen() then
+      ChooseOption.Close();
+    left := 0;
+    if Bank.ContainsItem(Self.Metals[i]) then
+      left := Bank.CountItemStack(Self.Metals[i]);
+    if left < need then
+      Inc(Self.SeenOut)
+    else
+      Self.SeenOut := 0;
+    Inc(Self.WithdrawFails);
+
+    if Self.SeenOut >= 2 then
       Self.Stop('Out of ' + LowerCase(Self.Metals[i]) + 's: the bank has fewer than ' + ToStr(amount) + ' left.');
+    if Self.WithdrawFails >= 5 then
+      Self.Stop('Stopping: ' + LowerCase(Self.Metals[i]) + 's would not come out of the bank after 5 tries.');
+    Exit;
   end;
 
+  Self.WithdrawFails := 0;
+  Self.SeenOut := 0;
   Result := Bank.Close();
 end;
 
@@ -1231,21 +1296,59 @@ begin
   end;
 end;
 
+// The open tab runs into the list; the others have an edge there.
+function TFoundry.MouldTabOpen(tab: Int32): Boolean;
+var
+  b: TBox;
+begin
+  b := Self.MouldBounds();
+  Result := GetColor(b.X1 + 123, b.Y1 + 137 + tab * 40) <> MOULD_TAB_EDGE;
+end;
+
+// A chosen part gets an orange frame around its row.
+function TFoundry.MouldPartChosen(p: TPoint): Boolean;
+var
+  b: TBox;
+  tpa: TPointArray;
+begin
+  b := Self.MouldBounds();
+  Result := SRL.FindColors(tpa, CTS0(MOULD_CHOSEN), Box(b.X1 + 135, p.Y - 10, b.X1 + 139, p.Y + 20)) > 0;
+end;
+
+// Picks the green part on each tab. A click that didn't take is made again,
+// and Set Mould only comes once all three parts are chosen.
 function TFoundry.SetMould(): Boolean;
 var
   b: TBox;
-  tab: Int32;
+  tab, i: Int32;
   p: TPoint;
 begin
   Self.SetAction('Setting up the mould');
   b := Self.MouldBounds();
   for tab := 0 to 2 do
   begin
-    Mouse.Click(Box(b.X1 + 20, b.Y1 + 126 + tab * 40, b.X1 + 112, b.Y1 + 146 + tab * 40), MOUSE_LEFT);
+    for i := 1 to 3 do
+    begin
+      if Self.MouldTabOpen(tab) then
+        Break;
+      Mouse.Click(Box(b.X1 + 20, b.Y1 + 126 + tab * 40, b.X1 + 112, b.Y1 + 146 + tab * 40), MOUSE_LEFT);
+      WaitUntil(Self.MouldTabOpen(tab), 100, 1500);
+    end;
+    if not Self.MouldTabOpen(tab) then
+      Exit;
     Wait(Random(450, 700));
     if not WaitUntil(Self.FindBestMould(p), 100, 2500) then
       Self.Stop('No mould part is marked green. Turn on Easy Giants'' Foundry (RuneLite Plugin Hub), with its default settings.');
-    Mouse.Click(Box(p.X - 25, p.Y - 3, p.X + 25, p.Y + 3), MOUSE_LEFT);
+
+    for i := 1 to 3 do
+    begin
+      if Self.MouldPartChosen(p) then
+        Break;
+      Mouse.Click(Box(p.X - 25, p.Y - 3, p.X + 25, p.Y + 3), MOUSE_LEFT);
+      WaitUntil(Self.MouldPartChosen(p), 100, 1500);
+    end;
+    if not Self.MouldPartChosen(p) then
+      Exit;
     Wait(Random(300, 600));
   end;
 
@@ -1278,11 +1381,49 @@ begin
   Self.Finished := False;
   Self.Ruined := False;
   Self.Hud.Found := False;
+  Self.Hud.MinSection := 0;
   XPBar.Read();
   Result := True;
 end;
 
 // Follows the plugin's cyan and green: whichever station is next, by its up text.
+// The preform in the jig comes out before anything else. With the crucible in
+// front of the jig, hovering only shows the crucible: the right-click menu
+// still has Pick-up. Nothing offers it a few times over: the camera turns.
+function TFoundry.PickUpPreform(): Boolean;
+var
+  targets: TPointArray;
+  i: Int32;
+begin
+  Self.SetAction('Picking up the preform');
+  targets := Self.Targets([EGF_CYAN, EGF_CYAN_DARK, EGF_GREEN, EGF_GREEN_DARK]);
+  for i := 0 to Min(High(targets), 3) do
+  begin
+    Mouse.Move(targets[i], 2);
+    if MainScreen.IsUpText('Pick-up', 200) then
+    begin
+      Mouse.Click(MOUSE_LEFT);
+      if not MainScreen.DidRedClick() then
+        Continue;
+    end else
+    begin
+      Mouse.Click(MOUSE_RIGHT);
+      if not ChooseOption.Select('Pick-up') then
+        Continue;
+    end;
+    Exit(WaitUntil(Self.Hud.Read(), 300, 10000));
+  end;
+
+  Inc(Self.PickUpTries);
+  if Self.PickUpTries mod 3 = 0 then
+    Minimap.SetCompassAngle(Minimap.GetCompassAngle() + Random(70, 110));
+  // Still nothing after a minute: the stations in their usual order again.
+  if GetTickCount() - Self.PouredAt > 60000 then
+    Self.Poured := False;
+  Wait(Random(400, 800));
+  Result := True;
+end;
+
 function TFoundry.NextStation(): Boolean;
 var
   targets: TPointArray;
@@ -1290,6 +1431,9 @@ var
   up: String;
   needBars: Boolean;
 begin
+  if Self.Poured then
+    Exit(Self.PickUpPreform());
+
   targets := Self.Targets([EGF_CYAN, EGF_CYAN_DARK, EGF_GREEN, EGF_GREEN_DARK]);
   for i := 0 to Min(High(targets), 11) do
   begin
@@ -1305,7 +1449,12 @@ begin
       Mouse.Click(MOUSE_LEFT);
       Result := MainScreen.DidRedClick();
       if Result then
+      begin
+        Self.Poured := True;
+        Self.PouredAt := GetTickCount();
+        Self.PickUpTries := 0;
         Wait(Random(3500, 4500));
+      end;
       Exit;
     end;
 
@@ -1320,8 +1469,12 @@ begin
     begin
       Self.SetAction('Setting up the mould');
       Mouse.Click(MOUSE_LEFT);
+      // Once it is open, a setup that didn't finish is simply done again.
       if MainScreen.DidRedClick() and WaitUntil(Self.MouldIsOpen(), 300, 10000) then
-        Result := Self.SetMould();
+      begin
+        Self.SetMould();
+        Result := True;
+      end;
       Exit;
     end;
 
@@ -1421,6 +1574,7 @@ begin
 
   if Self.Hud.Read() then
   begin
+    Self.Poured := False;
     Self.NothingSince := 0;
     Self.SetAction('Smithing the sword');
     Self.Refine();
