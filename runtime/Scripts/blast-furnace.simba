@@ -100,6 +100,7 @@ type
   TBlastFurnace = record(TBaseBankScript)
     State: EBFState;
     HasGloves, PotFull, DispenserFull, OutOfSync, NeedsForeman: Boolean;
+    OreGone, CoalGone: Boolean;
 
     Bar, Ore, Coal, GoldGloves, IceGloves, CoalBag: TItem;
     BarB, OreB, CoalB, GoldGlovesB, CoalBagB: TBankItem;
@@ -507,6 +508,31 @@ begin
       Exit(True);
     end;
   end;
+end;
+
+// Takes ore or coal. When that takes the last of it, the run ends at the next
+// bank visit, after this load is smelted and banked.
+procedure TBlastFurnace.WithdrawSupply(item: TBankItem; var gone: Boolean);
+var
+  left, before: Int32;
+begin
+  Self.ShowInBank(item.Item);
+
+  left := -1;
+  if Bank.ContainsItem(item.Item) then
+    left := Bank.CountItemStack(item.Item);
+  if left = 0 then
+  begin
+    gone := True;
+    Exit;
+  end;
+
+  before := Inventory.CountItem(item.Item);
+  if not Self.Withdraw(item) or (left < 0) or (Inventory.CountItem(item.Item) - before < left) then
+    Exit;
+
+  // Looked at again, so a misread number doesn't end the run.
+  gone := WaitUntil(not Bank.ContainsItem(item.Item) or (Bank.CountItemStack(item.Item) = 0), 100, 1200);
 end;
 
 function TBlastFurnace.WithdrawTool(out item: TBankItem): Boolean;
@@ -1039,15 +1065,19 @@ begin
       begin
         if Inventory.ContainsItem(Self.Ore) then
         begin
-          if Self.RanOut(Self.OreB) then Exit(EBFState.OUT_OF_ORE);
+          if Self.OreGone or Self.RanOut(Self.OreB) then Exit(EBFState.OUT_OF_ORE);
           Exit(EBFState.DEPOSIT_ORE);
         end;
 
         if Inventory.ContainsItem(Self.Coal) then
         begin
-          if Self.RanOut(Self.CoalB) then Exit(EBFState.OUT_OF_COAL);
+          if Self.CoalGone or Self.RanOut(Self.CoalB) then Exit(EBFState.OUT_OF_COAL);
           Exit(EBFState.DEPOSIT_COAL);
         end;
+
+        // The last of the ore or coal went in on the trip before.
+        if Self.OreGone or Self.CoalGone then
+          Exit(EBFState.OUT_OF_SUPPLIES);
 
         if Self.NeedsEnergy() then
         begin
@@ -1228,16 +1258,8 @@ begin
 
       EBFState.OPEN_BANK: Self.WalkOpenBank();
 
-      EBFState.WITHDRAW_ORE:
-      begin
-        Self.ShowInBank(Self.Ore);
-        Self.Withdraw(Self.OreB);
-      end;
-      EBFState.WITHDRAW_COAL:
-      begin
-        Self.ShowInBank(Self.Coal);
-        Self.Withdraw(Self.CoalB);
-      end;
+      EBFState.WITHDRAW_ORE:      Self.WithdrawSupply(Self.OreB, Self.OreGone);
+      EBFState.WITHDRAW_COAL:     Self.WithdrawSupply(Self.CoalB, Self.CoalGone);
       EBFState.WITHDRAW_GLOVES:   Self.WithdrawTool(Self.GoldGlovesB);
       EBFState.WITHDRAW_COAL_BAG: Self.WithdrawTool(Self.CoalBagB);
       EBFState.WITHDRAW_ENERGY:   Self.WithdrawEnergy();
@@ -1298,7 +1320,12 @@ begin
 
       EBFState.OUT_OF_SUPPLIES:
       begin
-        Self.DebugLn('Stopping: out of supplies (bank and collection box are empty).');
+        if Self.OreGone then
+          Self.DebugLn('Stopping: no ' + ToStr(Self.Ore) + ' left in the bank.')
+        else if Self.CoalGone then
+          Self.DebugLn('Stopping: no coal left in the bank.')
+        else
+          Self.DebugLn('Stopping: out of supplies (bank and collection box are empty).');
         Break;
       end;
 

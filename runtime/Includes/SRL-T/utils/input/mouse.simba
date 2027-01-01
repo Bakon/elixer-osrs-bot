@@ -259,9 +259,20 @@ Mouse.Hold(MOUSE_LEFT); // The mouse is now holding down left click.
 ```
 *)
 procedure TMouse.Hold(Button: Int32);
+var
+  p: TPoint;
 begin
-  with Self.Position() do
-    HoldMouse(X, Y, Button);
+  // osrs-bot: tell the game where the mouse is before pressing. When the real
+  // cursor passes over the client the game drops the script's position, and a
+  // mouse that already sits on its target never moves to send it again: no
+  // mouse-over text, and every right-click menu closed as soon as it opened.
+  p := Self.Position();
+  if p.X > 0 then
+    MoveMouse(p.X - 1, p.Y)
+  else
+    MoveMouse(p.X + 1, p.Y);
+  MoveMouse(p.X, p.Y);
+  HoldMouse(p.X, p.Y, Button);
 end;
 
 (*
